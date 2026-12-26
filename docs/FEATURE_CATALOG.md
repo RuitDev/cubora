@@ -6,6 +6,15 @@ Besides these there are [several worlds on one server](WORLDS.md) (module `world
 
 This page is made by `tools/list-features.py`; don't edit it by hand.
 
+## Main rules
+
+What you keep when you die, whether the Nether and the End are open, and gear that unlocks day by day.
+
+| Feature | What it does | Module |
+|---|---|---|
+| Keep inventory, Nether and End | Decide whether players keep their items when they die, and open or close the Nether and the End: /keepinventory, /nether, /end. | `mainrules` |
+| Gear unlocks by day | Diamond, netherite and the elytra unlock on later days, so nobody is far ahead of friends who play less. You choose the days: /unlocks. | `unlocks` |
+
 ## Basics
 
 What most groups of friends want: homes, a spawn, teleporting, private messages, parties and statistics.
@@ -21,7 +30,7 @@ What most groups of friends want: homes, a spawn, teleporting, private messages,
 
 ## Free rewards
 
-Kits, a daily reward, quests and crates: what players get for free. Do you want to give things away?
+Kits, a daily reward, quests and crates: what players get for free.
 
 | Feature | What it does | Module |
 |---|---|---|
@@ -43,13 +52,13 @@ Warps, random teleport, a bigger ender chest and workstations.
 
 ## Chat and friends
 
-Friend lists, mail, clans and a nicer chat.
+Friend lists, mail, teams and a nicer chat.
 
 | Feature | What it does | Module |
 |---|---|---|
 | Friends | A friend list that tells you who is on: /friend. | `friends` |
 | Mail | Leave a message for someone who is not on: /mail. | `mail` |
-| Clans | Lasting groups with a home, a bank and levels: /clan. | `clans` |
+| Teams | Lasting groups with a home, a bank and levels: /team. | `clans` |
 | Nicer chat | Ranks and colours in front of names. | `chat` |
 | On-screen panel | A panel at the side of the screen with the name, rank, money and world: /panel. | `panel` |
 | Player list and server list | Your own text in the player list and the server list. | `visuals` |
@@ -87,6 +96,7 @@ Keep builds and items safe.
 
 | Feature | What it does | Module |
 |---|---|---|
+| Old combat (1.8) | Fight like in Minecraft 1.8: no waiting between hits, fast clicking counts. | `oldcombat` |
 | Combat log protection | Leaving in the middle of a fight counts as dying. | `combatlog` |
 | Land claims | Claim land so others can not build there: /claim. | `claims` |
 | Block history | See who broke what, and undo it. | `blocklog` |
@@ -94,11 +104,12 @@ Keep builds and items safe.
 | World rules | Fighting, hunger, explosions and lost items, set for each world. | `worldrules` |
 | Chat filter | Stops bad words, spam and links. | `chatfilter` |
 | Join protection | Notices when many strangers join at once. | `joinguard` |
-| Password login | Everyone types their own password when they join. For servers with online mode off: /password. | `login` |
+| Password login | Everyone types their own password when they join. The first time /register, then /login. For servers with online mode off. | `login` |
+| Skins | With online mode off, everyone gets the skin of the Minecraft account with their name. | `skins` |
 
 ## Harder survival
 
-Lifesteal, hardcore lives or factions in your survival world.
+Lifesteal or hardcore lives in your survival world.
 
 | Feature | What it does | Module |
 |---|---|---|
@@ -106,8 +117,8 @@ Lifesteal, hardcore lives or factions in your survival world.
 | Hardcore lives | Three lives, then you can only watch. | `hardcore` |
 | Factions | Groups fight over land and power: /faction. | `factions` |
 | Creative plots | A world where everyone builds on their own plot: /plot. | `plots` |
-| Funny twists | Something is different in a world: tiny players, random drops and more: /twist. | `twists` |
-| One Block | Start on a single block in the sky that comes back each time you break it. | `oneblock` |
+| Challenges | Something is different in a world: drops x100, super luck, tiny players and more: /challenge. | `twists` |
+| One Block | A single block in the sky that comes back each time you break it: one island for all, or one for each player. | `oneblock` |
 | Manhunt | One runs, the others hunt: /manhunt. | `manhunt` |
 | Skyblock | A world where every team grows its own island: /island. | `islands` |
 | Prison mines | Mines that refill, and ranks to climb: /mine. | `mines` |
@@ -125,7 +136,7 @@ Minigames, events and harmless pranks.
 
 ## Challenges
 
-The wild modes from videos: hide among the sheep, and sounds you recorded yourself.
+The wild ideas from videos: hide among the sheep, and sounds you recorded yourself.
 
 | Feature | What it does | Module |
 |---|---|---|
@@ -207,10 +218,11 @@ What connects your Discord with the game.
 | Private messages | Players choose what the bot tells them about the game: /notify. | `notifications` |
 | Discord events in the game | Players see and answer Discord events in Minecraft: /events. | `eventsync` |
 | Game events on Discord | Posts events of the game with sign-up buttons: /gameevent. | `eventcast` |
-| Clans on Discord | Every clan gets a role and a private channel: /clan. | `clansync` |
+| Teams on Discord | Every team gets a role and a private channel: /team. | `clansync` |
 | Shared punishments | One history for each person, and bans that count on both sides: /modsync. | `modsync` |
 | Appeals on Discord | Banned players can ask for another chance on Discord: /mcappeal. | `mcappeals` |
 | Money on Discord | See and send the money of the game: /money. | `discordmoney` |
+| Votes on server settings | Let members vote on keep inventory, the Nether, PvP and more. The result is carried out on the server: /settingvote. | `settingvotes` |
 | Settings on Discord | Change features and worlds of the Minecraft server on Discord: /settings. | `discordsettings` |
 | Remote control | Kick, mute, announce and more from Discord: /remote. | `remote` |
 | Server health on Discord | Warnings, backups and speed for your staff: /ops. | `opscast` |

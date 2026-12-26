@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## [1.0.0-beta.8] - 2026-12-26
+
+Fixes for sharing and sign-in, new challenges, and clearer setup. Still a **beta**: keep backups.
+
+### Updating from beta 7
+- Let the launcher update itself on the Launcher page. Then update the server's plugin on the Updates page, with the server off.
+- AutoMod now checks messages on servers that never switched this, so it can start removing them.
+- On a server without Microsoft accounts, an operator without a password loses op when first registering. Give it back from the launcher's console with `op <name>`.
+
 ### Added
 - New server: choose the main world (Survival, One Block, Manhunt, a Challenge and more), name it, turn everything on with one button, and choose the language players read.
 - New challenges: Drops x100, Super luck, Start gift, Random item, Item hunt, Faster, Levels are hearts, One breaks them all, The world copies you, Bigger every minute, Crafted things explode, Random block gone and Mobs double.

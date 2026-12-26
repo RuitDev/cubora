@@ -902,6 +902,8 @@ permissions:
       cubora.sheep.manage: true
       cubora.troll: true
       cubora.troll.exempt: false
+      cubora.mainrules.bypass: false
+      cubora.unlocks.bypass: false
       cubora.sounds: true
       cubora.login.code: true
       cubora.arenas: true
