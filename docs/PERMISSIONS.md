@@ -68,6 +68,7 @@ to everyone, whatever they may do.
 | `cubora.lives.give` | Give one of your lives to someone |  |
 | `cubora.mail` | Read your mail | `/mail` |
 | `cubora.mail.send` | Send mail |  |
+| `cubora.mainrules` | See whether items are kept and the Nether and the End are open | `/keepinventory` `/nether` `/end` |
 | `cubora.manhunt` | Play Manhunt | `/manhunt` |
 | `cubora.menus` | Open custom menus | `/menu` |
 | `cubora.mines` | Use mines, /rankup and /prestige | `/mine` `/rankup` `/prestige` |
@@ -93,8 +94,9 @@ to everyone, whatever they may do.
 | `cubora.spawn` | Use /spawn | `/spawn` |
 | `cubora.tpa` | Send and answer teleport requests | `/tpa` `/tpahere` `/tpaccept` `/tpdeny` `/tpcancel` |
 | `cubora.trade` | Use /trade | `/trade` |
-| `cubora.twist` | See which funny twist a world has | `/twist` |
+| `cubora.twist` | See, choose and start the challenge of a world | `/twist` |
 | `cubora.unlink` | Use /unlink to remove your Discord link | `/unlink` |
+| `cubora.unlocks` | See when gear unlocks | `/unlocks` |
 | `cubora.warp` | Use /warp and /warps | `/warp` `/warps` |
 | `cubora.workstations` | Open workstations by command | `/smithing` `/stonecutter` `/loom` `/cartography` `/grindstone` |
 | `cubora.worlds` | Go to the worlds of the server | `/worlds` |
@@ -182,6 +184,7 @@ to everyone, whatever they may do.
 | `cubora.kitreset` | Use /kitreset to let a player claim a kit again | `/kitreset` |
 | `cubora.lives.admin` | Set lives |  |
 | `cubora.login.code` | Make a code with which a player chooses a new password |  |
+| `cubora.mainrules.change` | Change keep inventory, and open or close the Nether and the End |  |
 | `cubora.manhunt.manage` | Start and stop a Manhunt and choose who runs |  |
 | `cubora.menus.admin` | Make and change custom menus |  |
 | `cubora.messages` | Look up Cubora's messages and load your own wording again | `/messages` |
@@ -227,9 +230,10 @@ to everyone, whatever they may do.
 | `cubora.teleport.unsafe` | Skip the safe-destination check |  |
 | `cubora.trade.bypass-distance` | Trade from any distance |  |
 | `cubora.troll` | Prank players with /troll | `/troll` |
-| `cubora.twist.admin` | Choose and draw the funny twist of a world |  |
+| `cubora.twist.admin` | Change, start and stop the challenge of any world |  |
 | `cubora.unban` | Use /unban | `/unban` |
 | `cubora.unfreeze` | Use /unfreeze | `/unfreeze` |
+| `cubora.unlocks.restart` | Start the days of a world again |  |
 | `cubora.unmute` | Use /unmute | `/unmute` |
 | `cubora.warn` | Use /warn, and see every warning staff issue | `/warn` |
 | `cubora.warp.*` | Use every warp when warps ask for their own permission, cubora.warp.<name> |  |
@@ -242,4 +246,6 @@ to everyone, whatever they may do.
 | Permission | What it is for | Commands |
 |---|---|---|
 | `cubora.bounty.exempt` | Nobody can place a bounty on you |  |
+| `cubora.mainrules.bypass` | Go to the Nether and the End while they are closed |  |
 | `cubora.troll.exempt` | Can't be pranked |  |
+| `cubora.unlocks.bypass` | Use gear before its day |  |
