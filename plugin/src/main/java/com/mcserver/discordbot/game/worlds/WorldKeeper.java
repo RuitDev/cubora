@@ -211,9 +211,13 @@ public final class WorldKeeper implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onTeleport(PlayerTeleportEvent e) {
-        Location to = e.getTo();
-        if (to == null || busy.test(e.getPlayer()) || worldId.apply(e.getFrom().getWorld().getName()).equals(worldId.apply(to.getWorld().getName()))) return;
-        left.put(e.getPlayer().getUniqueId(), SavedLocation.of(e.getFrom()));
+        if (e.getTo() != null) left(e.getPlayer(), e.getFrom(), e.getTo());
+    }
+
+    /** Keeps where someone stood in the world they leave. */
+    void left(Player p, Location from, Location to) {
+        if (busy.test(p) || worldId.apply(from.getWorld().getName()).equals(worldId.apply(to.getWorld().getName()))) return;
+        left.put(p.getUniqueId(), SavedLocation.of(from));
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

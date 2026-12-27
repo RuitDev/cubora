@@ -94,7 +94,7 @@ Minecraft on phones, tablets, Windows ("Bedrock edition") and consoles is anothe
 
 Under **Server settings**, **Accounts and passwords**, you can switch online mode off. Minecraft then no longer checks who somebody is, so anyone can join under anyone's name. The launcher says so and offers **password login**:
 
-- At the first join a player types `/register <password>`, and `/login <password>` at each later join, in the lobby or, on a server with one world, right there. Until then they can't move, use anything or type other commands. Nobody else sees what they type.
+- At the first join a player types `/register <password>`, and `/login <password>` at each later join, in the lobby or, on a server with one world, right there. Until then they can't move, use anything or type other commands, and see only darkness (`login.blindness`). Nobody else sees what they type.
 - **Operators register like everyone, but their rights wait**, or a stranger could take their name first and run the server. Make them an operator again on the **Players** page (or `op <player>` in the console) once you know it is them.
 - **Forgotten?** On the **Players** page press **Password code** while the server is on. The player types `/login <code>` and then `/register <new password>`. A code works once, for an hour. In the console it is `/password code <player>`.
 - Everyone else can choose a password for a name that has none yet, also for the name of a friend who played before. If you don't want that, switch on `login.code-for-known` under Features, Password login.

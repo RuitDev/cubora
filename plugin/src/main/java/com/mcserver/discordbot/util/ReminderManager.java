@@ -1,8 +1,10 @@
 package com.mcserver.discordbot.util;
 
+import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.middleman.MessageChannel;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -24,6 +26,8 @@ public class ReminderManager {
     public void schedule(MessageChannel channel, String userId, String reminderText, Duration delay) {
         scheduler.schedule(() ->
                 channel.sendMessage("<@" + userId + "> ⏰ Reminder: " + reminderText)
+                        // Anyone can write the text: it must not ping somebody else through the bot.
+                        .setAllowedMentions(List.<Message.MentionType>of()).mentionUsers(userId)
                         .queue(unused -> { }, error -> { /* channel may be gone by now - nothing to do */ }),
                 delay.toMillis(), TimeUnit.MILLISECONDS);
     }

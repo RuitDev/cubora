@@ -109,6 +109,7 @@ public final class ExtraModules {
         integer(r, "login.min-length", 6, 4, 32, "Shortest password.");
         integer(r, "login.tries", 5, 2, 20, "Wrong passwords before the name has to wait, each time longer.");
         bool(r, "login.code-for-known", false, "Who played here before needs a code from the owner for a first password.");
+        bool(r, "login.blindness", true, "Players see only darkness around them until they have logged in.");
 
         r.register(new ModuleDefinition("skins", "Skins", "With online mode off, players get the skin of the Minecraft account with their name.", ModuleSide.MINECRAFT, true, "gameplay.skins.enabled"));
 

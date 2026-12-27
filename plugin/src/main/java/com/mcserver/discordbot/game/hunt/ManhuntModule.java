@@ -147,7 +147,11 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
     }
 
     public boolean hunting(Player p) {
-        return hunt != null && hunt.plays(p.getUniqueId());
+        return hunting(p.getUniqueId());
+    }
+
+    public boolean hunting(UUID player) {
+        return hunt != null && hunt.plays(player);
     }
 
     private int number(String key) {

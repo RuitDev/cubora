@@ -108,7 +108,8 @@ public final class WarpSpawnCommands implements CommandExecutor, TabCompleter, L
         Player player = event.getPlayer();
         if (!config.spawnEnabled() || !config.bool("spawn.on-first-join", true) || player.hasPlayedBefore()) return;
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (player.isOnline()) player.teleportAsync(spawnLocation());
+            // Who came in at the hub stays there.
+            if (player.isOnline() && !player.getWorld().getName().equals(com.mcserver.discordbot.game.mode.ModeWorlds.hub())) player.teleportAsync(spawnLocation());
         }, 2L);
     }
 

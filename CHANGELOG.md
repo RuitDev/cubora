@@ -31,6 +31,14 @@
 - Discord: the "Account linked" message is short and shows only the head.
 - Launcher: Discord shows "Playing Cubora" while the launcher is open.
 
+### Added
+- Password login: players are blind until they have registered or logged in (`login.blindness`).
+
+### Fixed
+- The game no longer loads two worlds in a row at every join: players come in at the lobby itself instead of being brought there a moment later.
+- Own sounds are loaded before a player is in the world, so the game does not stand still after joining (recent Minecraft versions; older ones get them after joining).
+- Security: a reminder or another text written by a member can no longer make the Discord bot ping everyone or a role.
+
 ### Launcher and phone app
 - **A shorter setup.** One world or several, chosen with small tiles. Then server basics with simple ticks, a step for the Nether, the End and gear (they can open on a later day), and a step for money, kits and the other basics.
 - **A cleaner Home page:** console with a command line, the addresses side by side, the phone QR code right there, and the numbers only once the server is ready.

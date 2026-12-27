@@ -33,6 +33,8 @@ import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionAttachment;
 import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.plugin.Plugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.time.Duration;
@@ -71,6 +73,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
     private static final long CHANGE_SECONDS = 120;
     private static final long ARRIVING_SECONDS = 600;
     private static final int LOOK_SECONDS = 10;
+    private static final int BLIND_TICKS = 80;
 
     private enum Step { CODE, NEW, AGAIN, ENTER }
 
@@ -288,6 +291,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
         g.held = p.addAttachment(plugin);
         g.held.setPermission(heldBack(), true);
         p.updateCommands();
+        blind(p);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (GUESTS.get(p.getUniqueId()) != g || !p.isOnline()) return;
             if (g.until == 0) p.kick(Component.text(Msg.tr(p, "Please join again.")));
@@ -325,6 +329,14 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
 
     private void release(Player p, Typist g) {
         if (g.held != null) p.removeAttachment(g.held);
+        PotionEffect blind = p.getPotionEffect(PotionEffectType.BLINDNESS);
+        // A longer one is not ours.
+        if (blind != null && !blind.isInfinite() && blind.getDuration() <= BLIND_TICKS) p.removePotionEffect(PotionEffectType.BLINDNESS);
+    }
+
+    /** Short and given anew every second, so nothing is left over when the server crashes. */
+    private void blind(Player p) {
+        if (settings.getBoolean("login.blindness")) p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, BLIND_TICKS, 0, false, false, false));
     }
 
     private void enter(Player p, Typist g) {
@@ -378,6 +390,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
                 p.kick(Component.text(Msg.tr(p, "You did not log in in time. Join again to try once more.")));
                 continue;
             }
+            blind(p);
             p.sendActionBar(text("§e" + Msg.tr(p, hint(g.step)) + " §7(" + (g.until - now) + ")"));
         }
     }

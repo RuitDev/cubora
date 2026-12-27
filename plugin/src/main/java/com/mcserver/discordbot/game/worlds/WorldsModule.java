@@ -362,6 +362,11 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         return keeper.settled(p);
     }
 
+    /** Someone came in at the hub instead of where they left. */
+    public void left(Player p, Location from) {
+        keeper.left(p, from, p.getLocation());
+    }
+
     /** True in the server's first game world, and everywhere while this module is off. */
     public boolean inMain(Player p) {
         return !running || at(p).equals(WorldBook.MAIN);

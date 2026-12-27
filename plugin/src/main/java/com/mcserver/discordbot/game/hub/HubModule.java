@@ -113,6 +113,9 @@ public final class HubModule implements CommandExecutor, TabCompleter {
     private SavedLocation plate;
     private boolean built;
     private boolean building;
+    private final Arrival arrival = new Arrival(this::arriving);
+    /** Who comes in where they left, because something goes on there. */
+    private java.util.function.BiPredicate<UUID, World> stays = (player, world) -> false;
     /** Players arrive in a lobby the owner uploaded, not in the village. */
     private boolean own;
     /** The season whose decorations stand, or {@code off}. */
@@ -166,6 +169,11 @@ public final class HubModule implements CommandExecutor, TabCompleter {
     /** The worlds players can choose from: who is in them and how to get there. */
     public void worlds(WorldsModule worlds) {
         this.worlds = worlds;
+    }
+
+    /** @param rule who comes in where they left, and not at the hub. */
+    public void stays(java.util.function.BiPredicate<UUID, World> rule) {
+        stays = rule;
     }
 
     /** @param before called when the hub begins to be built */
@@ -281,6 +289,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         npcs.clear();
         for (HubNpc n : store.npcs()) npcs.put(n.id(), n);
         parkour.load();
+        arrival.start(plugin);
         String stands = store.get("season");
         season = stands == null ? "off" : stands;
         seconds = 0;
@@ -334,6 +343,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
     public void stop() {
         for (BukkitTask t : tasks) t.cancel();
         tasks.clear();
+        arrival.stop();
         parkour.stop();
         perks.stop();
         blocks.stop();
@@ -410,15 +420,40 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         editing.remove(p.getUniqueId());
     }
 
+    /** Where someone comes in who would come in at {@code from}, or null to leave it. */
+    private Location arriving(UUID player, Location from) {
+        SavedLocation at = building ? null : hub;
+        Location to = at == null ? null : at.toLocation();
+        if (to == null || from.getWorld() == null || !settings.getBoolean("hub.on-join") || stays.test(player, from.getWorld())) return null;
+        return to;
+    }
+
     void joined(Player p) {
+        Location from = arrival.from(p.getUniqueId());
+        if (from != null && !p.isDead() && p.hasPlayedBefore() && p.getWorld().getName().equals(ModeWorlds.hub())) {
+            if (!p.hasPermission(USE) || busy.apply(p) != null) {
+                Tasks.sync(plugin, () -> {
+                    if (p.isOnline() && !p.isDead()) p.teleport(from);
+                });
+            } else {
+                remember(p, from);
+                worlds.left(p, from);
+            }
+        }
+        bring(p);
+    }
+
+    /** Who did not come in at the hub is brought there now. */
+    private void bring(Player p) {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline() && p.isDead()) { // left while dead: once they are alive again
-                joined(p);
+                bring(p);
                 return;
             }
             Location to = hub == null || building ? null : hub.toLocation();
             if (!p.isOnline() || to == null || p.isDead() || busy.apply(p) != null || inMatch.test(p)) return;
             boolean here = p.getWorld().getName().equals(ModeWorlds.hub()) && atHub(p.getLocation());
+            if (here && p.getLocation().distanceSquared(to) < 4) return;
             if (here || settings.getBoolean("hub.on-join") && p.hasPermission(USE)) {
                 remember(p, p.getLocation());
                 p.teleport(to);
