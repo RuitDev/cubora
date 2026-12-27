@@ -219,7 +219,7 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
     }
 
     /** Not in the lobby, and not where nobody can die. */
-    private static boolean playing(Player p) {
+    private boolean playing(Player p) {
         return p.getGameMode() == org.bukkit.GameMode.SURVIVAL && !worlds.isManhunt(String.valueOf(worlds.at(p))) && !p.getWorld().getName().equals(com.mcserver.discordbot.game.mode.ModeWorlds.hub());
     }
 

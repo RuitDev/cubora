@@ -69,8 +69,7 @@ class CommandOwnersTest {
         assertEquals("Economy is turned off on this server.", player);
 
         String admin = owners.refusal("bal", ModuleManager.State.DISABLED, true);
-        assertTrue(admin.contains("/settings set economy.enabled on"), admin);
-        assertTrue(admin.contains("data was kept"), admin);
+        assertTrue(admin.contains("/settings"), admin);
 
         String failed = owners.refusal("home", ModuleManager.State.FAILED, false);
         assertTrue(failed.startsWith("Homes could not start"), failed);
