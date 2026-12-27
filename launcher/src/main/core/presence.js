@@ -5,8 +5,8 @@
 const net = require('node:net');
 const path = require('node:path');
 
-/** The public id of the Discord application named Cubora. While it is empty, nothing is shown. */
-const APP_ID = '';
+/** The public id of the Discord application named Cubora. */
+const APP_ID = '1586747649015414869';
 
 const sockets = () => Array.from({ length: 10 }, (_, i) => (process.platform === 'win32'
   ? `\\\\?\\pipe\\discord-ipc-${i}`
