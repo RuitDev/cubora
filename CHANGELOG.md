@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Menus
+- Choosing an item is now a tidy chest with glass and category tabs: the shop, buy orders, the auction house and the game modes in the lobby. Everything else is a button screen with pictures and few words.
+- Shop: click an item to buy 1, 16, 64 or any amount, or to sell. Seven categories, with crystal gear first. Sell everything asks first.
+- Orders and the auction house: search, sort and choose any item from a list, and sell by clicking what you carry.
+- `/worlds`, `/challenge`, `/games`, `/duels` and the setup are new screens.
+
+### Game modes
+- New: **Crystal SMP**, with money, shop, orders, auction house, bounties, homes, `/tpa`, `/rtp` and teams.
+- New: **Parkour** as a game mode with a world of its own.
+- New: game modes of your own. `/worlds`, New game mode: choose what it is like, a name, a picture and what it has.
+- Duels: more kits, among them sword, axe and shield, crystal, potion and bow, beside Bridge and Fireball. `/games` shows every minigame that is switched on.
+- Nothing starts by itself any more: a new Challenges world is quiet until somebody picks one.
+- Walking into the Manhunt world puts you in the waiting area.
+- New worlds start on open, even ground instead of treetops and gorges.
+- Names: Land Claims, Team Land Claims (was Land claim) and Creative Plots. The "Crystal SMP" server profile is gone, since it is a game mode now.
+
+### Lobby
+- Fewer figures: one for each game mode you have, and one for the minigames.
+- `/hub figures` switches each figure on or off.
+
 ## [1.0.0-beta.10] - 2026-12-27
 
 A small update. Still a **beta**: keep backups.
