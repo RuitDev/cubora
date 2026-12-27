@@ -35,9 +35,10 @@ public class SetupRunner {
      *
      * @param chatId       the shared chat channel an admin picked, or null
      * @param restyleFound also give the theme's names to channels the server already had
+     * @param fresh        make every channel again, also the ones the server already has; roles are used again
      * @param delete       ids of old things to delete: only what the admin saw in a list and agreed to
      */
-    public record Order(SetupChoices choices, String chatId, boolean restyleFound, Set<String> delete) { }
+    public record Order(SetupChoices choices, String chatId, boolean restyleFound, boolean fresh, Set<String> delete) { }
 
     /**
      * A plan and everything the preview says about it.
@@ -179,11 +180,12 @@ public class SetupRunner {
                 // The old address is only known from the channel name; what the launcher says now is newer.
                 String old = Adoption.address(guild, info.get(SetupService.ADDRESS_CHANNEL));
                 if (!old.isEmpty() && service.address(guildId).isEmpty()) service.storeAddress(guildId, old, true);
-                Adoption.findMessages(guild, service, found.result().ids().get("announcements"), () -> Adoption.findMessages(guild, service,
-                        found.result().ids().getOrDefault(SetupContent.JOIN, found.result().ids().get(Blueprint.CHAT)), () -> {
+                List<String> places = java.util.stream.Stream.of(Blueprint.CHAT, "announcements", SetupContent.JOIN, Blueprint.STATUS, Blueprint.WELCOME)
+                        .map(found.result().ids()::get).filter(java.util.Objects::nonNull).toList();
+                Adoption.findMessages(guild, service, places, () -> {
                     refresh(guild);
                     if (launcherAddress != null) addressFromLauncher(guild, launcherAddress, launcherBedrock);
-                }));
+                });
             } catch (RuntimeException e) {
                 warn.accept("Could not take over " + guild.getName() + ": " + e);
             } finally {
@@ -224,9 +226,11 @@ public class SetupRunner {
         if (theme == null) throw new IllegalArgumentException("That theme is not installed any more. Pick another one.");
         ServerMatch.Snapshot now = ServerBuilder.snapshot(guild);
         String chat = order.chatId() != null ? order.chatId() : service.chatChannel(guild);
-        ServerMatch match = new ServerMatch(now, service.made(guild.getId()), chat, order.restyleFound());
+        ServerMatch match = order.fresh() ? new ServerMatch(now.withoutChannels(), service.made(guild.getId()), null, true)
+                : new ServerMatch(now, service.made(guild.getId()), chat, order.restyleFound());
         SetupPlanner.Plan plan = SetupPlanner.plan(theme, Set.copyOf(Theme.FEATURES), match);
-        return new Draft(plan, SetupPreflight.check(plan, facts(guild)), ServerBuilder.missingPermissions(guild), now.untouched(), OldThings.find(guild, plan, service.infoChannels(guild.getId())));
+        return new Draft(plan, SetupPreflight.check(plan, facts(guild)), ServerBuilder.missingPermissions(guild), now.untouched(),
+                OldThings.find(guild, plan, service.infoChannels(guild.getId(), order.fresh()), order.fresh()));
     }
 
     private static SetupPreflight.Facts facts(Guild guild) {
@@ -260,7 +264,7 @@ public class SetupRunner {
                     int total = plan.items().size();
                     BuildControl control = BuildControl.standard();
                     // Later the admin may have put the categories in an order of their own.
-                    boolean sort = draft.untouched() || order.restyleFound() && !service.isConfigured(guildId);
+                    boolean sort = draft.untouched() || order.fresh() || order.restyleFound() && !service.isConfigured(guildId);
                     ServerBuilder.Result result = ServerBuilder.build(guild, plan, control, sort, report -> {
                         String line = BuildControl.progressLine(report.handled(), total);
                         progress.put(guildId, line);
@@ -289,9 +293,8 @@ public class SetupRunner {
                             + (cleaned.deleted().isEmpty() ? "" : ", deleted " + String.join(", ", cleaned.deleted())));
                     content.post(guild, result, look == null ? null : look.color());
                     String chatId = service.chatChannel(guild) != null ? service.chatChannel(guild) : result.ids().get(Blueprint.CHAT);
-                    content.showJoin(guild, result.ids(), chatId, look == null ? null : look.color());
-                    TextChannel chat = chatId == null ? null : guild.getTextChannelById(chatId);
-                    if (chat != null && chat.canTalk()) content.ready(guild, chat, look == null ? null : look.color());
+                    content.showJoin(guild, result, chatId, look == null ? null : look.color());
+                    service.deleteQuestion(guild);
                     // Last, so that a refused channel costs nothing else. Version and player count follow within a minute.
                     try {
                         ServerAddress.show(guild, service, service.address(guildId));
@@ -336,6 +339,7 @@ public class SetupRunner {
         if (!cleaned.deleted().isEmpty()) embed.addField("Deleted (" + cleaned.deleted().size() + ")", SummaryView.lines(cleaned.deleted()), false);
         if (!cleaned.failed().isEmpty()) embed.addField("Could not be deleted (" + cleaned.failed().size() + ")", SummaryView.lines(cleaned.failed()), false);
         if (oldKept) embed.addField("The old ones are still there", "Not everything could be made, so I deleted nothing. Fix the problem and run `/setup` again.", false);
+        embed.addField("What do you think of Cubora?", "[Tell us on GitHub](" + SetupContent.FEEDBACK_URL + ")", false);
         return embed.setFooter(SummaryView.FOOTER).build();
     }
 }

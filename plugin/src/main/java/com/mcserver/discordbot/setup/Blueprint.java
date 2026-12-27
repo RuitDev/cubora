@@ -87,7 +87,12 @@ public final class Blueprint {
 
     /** The key of the one shared chat channel. */
     public static final String CHAT = "chat";
-    /** The category that holds it. */
+    /** The first category, with the bot's own messages: how to join, how the server is, and where to find Cubora. */
+    static final String INFO = "info";
+    static final String WELCOME = "welcome";
+    static final String STATUS = "status";
+    static final String LINKS = "links";
+    /** The category that holds the chat. */
     public static final String TALK = "talk";
     /** The category of the voice rooms, and its first room. */
     public static final String VOICE = "voice-rooms";
@@ -129,10 +134,13 @@ public final class Blueprint {
             new RolePart("bot", "Bot", "🤖", "#9b59b6", false, false, List.of(), ALWAYS));
 
     private static final List<CategoryPart> CATEGORIES = List.of(
-            new CategoryPart("info", "Start here", "📌", Theme.Access.PUBLIC, List.of(
+            new CategoryPart(INFO, "Start here", "📌", Theme.Access.PUBLIC, List.of(
+                    read(WELCOME, "welcome", "👋", "", "How to join, and where everything is.", ALWAYS),
                     read("rules", "rules", "📜", "", "Short and fair. Read them once.", OPEN_ALWAYS, FROM_MEDIUM),
                     read("events", "events", "🎉", "events", "What is coming up.", ALWAYS),
-                    read("giveaways", "giveaways", "🎁", "events", "Win something.", new When(OPEN, Size.MEDIUM)))),
+                    read("giveaways", "giveaways", "🎁", "events", "Win something.", new When(OPEN, Size.MEDIUM)),
+                    read(STATUS, "server-status", "📊", "", "Is the Minecraft server on, and who is playing?", ALWAYS),
+                    read(LINKS, "cubora", "💠", "", "Where to find Cubora.", ALWAYS))),
             new CategoryPart("videos", "Channel", "🎬", Theme.Access.PUBLIC, List.of(
                     read("new-videos", "new-videos", "📺", "", "New videos land here.", new When(FANS_ONLY, Size.SMALL)),
                     read("live-now", "live-now", "🔴", "", "Streams that are on right now.", new When(FANS_ONLY, Size.SMALL)),

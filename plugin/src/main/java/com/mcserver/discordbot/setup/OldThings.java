@@ -1,6 +1,7 @@
 package com.mcserver.discordbot.setup;
 
 import com.mcserver.discordbot.support.TicketRules;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
@@ -36,15 +37,22 @@ final class OldThings {
 
     private OldThings() { }
 
-    /** Everything that is left over. {@code keep} are more ids that are ours. Open tickets, the channels Discord itself needs and roles above the bot are never in it. */
-    static List<Old> find(Guild guild, SetupPlanner.Plan plan, Set<String> keep) {
+    /**
+     * Everything that is left over. Open tickets and roles above the bot are never in it, and neither are the channels
+     * Discord itself needs, unless the bot may point Discord at new ones.
+     *
+     * @param keep  more ids that are ours
+     * @param fresh whether every channel is made again
+     */
+    static List<Old> find(Guild guild, SetupPlanner.Plan plan, Set<String> keep, boolean fresh) {
+        boolean movable = fresh && guild.getSelfMember().hasPermission(Permission.MANAGE_SERVER);
         Set<String> used = new HashSet<>(keep);
         for (SetupPlanner.Item item : plan.items()) if (item.match() != null) used.add(item.match().id());
 
         List<Old> out = new ArrayList<>();
         for (GuildChannel channel : guild.getChannels()) {
-            if (used.contains(channel.getId()) || needed(guild, channel)) continue;
-            if (channel instanceof Category category && category.getChannels().stream().anyMatch(c -> needed(guild, c))) continue;
+            if (used.contains(channel.getId()) || needed(guild, channel, movable)) continue;
+            if (channel instanceof Category category && category.getChannels().stream().anyMatch(c -> needed(guild, c, movable) || keep.contains(c.getId()))) continue;
             out.add(new Old(channel.getId(), kind(channel.getType()), channel.getName()));
         }
         for (Role role : guild.getRoles()) {
@@ -54,8 +62,8 @@ final class OldThings {
         return out;
     }
 
-    private static boolean needed(Guild guild, GuildChannel channel) {
-        return channel.equals(guild.getRulesChannel()) || channel.equals(guild.getCommunityUpdatesChannel())
+    private static boolean needed(Guild guild, GuildChannel channel, boolean movable) {
+        return !movable && (channel.equals(guild.getRulesChannel()) || channel.equals(guild.getCommunityUpdatesChannel()))
                 || channel instanceof TextChannel text && TicketRules.ownerOf(text.getTopic()).isPresent();
     }
 

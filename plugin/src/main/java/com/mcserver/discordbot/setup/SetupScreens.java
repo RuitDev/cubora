@@ -122,14 +122,15 @@ final class SetupScreens {
                         + "\n\n" + SetupPlanner.preview(plan, 3500));
         if (marks) embed.setFooter("➕ new   ✏️ gets a new name   ♻️ stays as it is");
         SetupPlanner.Item chat = plan.item(Blueprint.CHAT);
-        boolean askChat = look != null && c.uses().contains("bridge") && chat != null && !draft.untouched();
+        boolean askChat = !s.fresh && look != null && c.uses().contains("bridge") && chat != null && !draft.untouched();
         if (askChat) {
             embed.addField("💬 One chat for Discord and Minecraft", chat.match() == null
                     ? "I'll make a new channel for it. Do you already have one? Pick it below."
                     : "I'll use <#" + chat.match().id() + ">. Is that not your main chat? Pick the right one below.", false);
         }
         if (!draft.old().isEmpty()) {
-            embed.addField("🧹 Old channels", "There are things here that are no part of this. I'll show you the list and ask before I delete any.", false);
+            embed.addField("🧹 Old channels", s.fresh ? "Every channel is made new. I show you the old ones and ask before I delete them."
+                    : "Some channels here are no part of this. I show you the list and ask before I delete any.", false);
         }
         if (!draft.ready()) embed.addField("❌ I can't build yet", PreflightView.bullets("•", draft.problems(), PreflightView.FIELD_MAX), false);
         if (!draft.check().warnings().isEmpty()) {
@@ -154,8 +155,7 @@ final class SetupScreens {
             more.add(Button.secondary(id(s, "go.size"), "How many people"));
             more.add(Button.secondary(id(s, "go.uses"), "What you use"));
         }
-        if (s.restyleFound) more.add(Button.secondary(id(s, "restyle"), "Keep my old names"));
-        else if (plan.reused() > 0) more.add(Button.secondary(id(s, "restyle"), "Rename my old channels too"));
+        if (!draft.untouched()) more.add(Button.secondary(id(s, "fresh"), s.fresh ? "Keep my old channels" : "Start from zero"));
         more.add(Button.secondary(id(s, "address"), "Server address"));
         if (!more.isEmpty()) rows.add(ActionRow.of(more));
         return new Screen(embed.build(), rows);
@@ -164,18 +164,19 @@ final class SetupScreens {
     // --- the old channels ----------------------------------------------------------------------------
 
     private Screen old(SetupSession s) {
-        StringBuilder text = new StringBuilder("These are no part of the new server. **Delete** removes them for good, with every message in them.\n\n");
+        StringBuilder text = new StringBuilder(s.fresh ? "I make every channel new. These go **for good, with every message in them**, and invite links made for them stop working.\n\n"
+                : "These are no part of the new server. **Delete** removes them for good, with every message in them.\n\n");
         for (OldThings.Old one : s.listed) text.append(OldThings.line(one));
         if (s.oldTotal > s.listed.size()) {
-            text.append("\n").append(s.oldTotal - s.listed.size()).append(" more do not fit here and will stay. Run `/setup` again for the rest.");
+            text.append("\n").append(s.oldTotal - s.listed.size()).append(" more do not fit here and will stay.");
         }
-        EmbedBuilder embed = base(s).setTitle("🧹 What about the old ones?").setDescription(text.toString())
-                .setFooter("Deleting can't be undone. I build the new channels first.");
+        EmbedBuilder embed = base(s).setTitle(s.fresh ? "🧹 Delete the old channels?" : "🧹 What about the old ones?").setDescription(text.toString())
+                .setFooter("Deleting can't be undone. The new channels are made first.");
         return new Screen(embed.build(), List.of(ActionRow.of(
-                Button.success(id(s, "old.keep"), "Keep them and build"),
                 Button.danger(id(s, "old.delete"), "Delete these " + s.listed.size() + " and build").withDisabled(s.listed.isEmpty()),
+                Button.success(id(s, "old.keep"), "Keep them and build"),
                 Button.secondary(id(s, "old.roles"), s.oldRoles ? "Leave out the roles" : "Old roles too"),
-                Button.secondary(id(s, "go.review"), "Back"))));
+                Button.secondary(id(s, "go.review"), "See the plan"))));
     }
 
     // --- customize ---------------------------------------------------------------------------------

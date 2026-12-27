@@ -100,6 +100,16 @@ class ServerMatchTest {
     }
 
     @Test
+    void startingFromZeroUsesNoOldChannelButKeepsTheRoles() {
+        ServerMatch.Snapshot now = new ServerMatch.Snapshot(List.of(thing("1", Type.TEXT, "general"), thing("2", Type.CATEGORY, "Social"),
+                thing("3", Type.VOICE, "Voice I"), thing("4", Type.ROLE, "Member")), 1, 5);
+        MadeItems made = new MadeItems(Map.of("chat", new MadeItems.Made("1", "general")));
+        SetupPlanner.Plan plan = plan(new ServerMatch(now.withoutChannels(), made, null, true), "classic");
+        for (SetupPlanner.Item item : plan.items()) if (item.type() != Type.ROLE) assertNull(item.match(), item.key());
+        assertEquals("4", plan.item("member").match().id());
+    }
+
+    @Test
     void whatWasMadeSurvivesBeingStored() {
         MadeItems made = new MadeItems(Map.of("chat", new MadeItems.Made("1", "a|b=c")));
         assertEquals(made, MadeItems.decode(made.encode()));

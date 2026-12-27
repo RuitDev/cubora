@@ -11,6 +11,7 @@ import com.mcserver.discordbot.util.SettingsStore;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.UserSnowflake;
+import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -115,10 +116,11 @@ public class SetupService {
         settings.set(guildId, key, channelId);
     }
 
-    /** The locked channels: they are ours, and so never "old". */
-    Set<String> infoChannels(String guildId) {
+    /** The locked channels: they are ours, and so never "old". @param fresh whether #cubora is made again with the rest */
+    Set<String> infoChannels(String guildId, boolean fresh) {
         // The console channel is no part of a build either, and never "old".
-        return java.util.stream.Stream.concat(INFO_CHANNEL_KEYS.stream(), java.util.stream.Stream.of(ConsoleChannel.CHANNEL_KEY, SocialLinks.CHANNEL_KEY))
+        return java.util.stream.Stream.concat(INFO_CHANNEL_KEYS.stream(), fresh ? java.util.stream.Stream.of(ConsoleChannel.CHANNEL_KEY)
+                        : java.util.stream.Stream.of(ConsoleChannel.CHANNEL_KEY, SocialLinks.CHANNEL_KEY))
                 .map(key -> infoChannel(guildId, key)).filter(id -> !id.isBlank()).collect(java.util.stream.Collectors.toSet());
     }
 
@@ -140,6 +142,33 @@ public class SetupService {
     public void remember(String guildId, SetupChoices choices, ServerBuilder.Result result) {
         settings.set(guildId, CHOICES_KEY, choices.encode());
         settings.set(guildId, MADE_KEY, made(guildId).with(result.made()).encode());
+        String links = result.ids().get(Blueprint.LINKS);
+        if (links != null && !links.equals(infoChannel(guildId, SocialLinks.CHANNEL_KEY))) {
+            settings.set(guildId, SocialLinks.CHANNEL_KEY, links);
+            settings.remove(guildId, SocialLinks.MESSAGE_KEY);
+        }
+    }
+
+    /** Remembers the question the bot asked when it joined, so that it can go once the server is built. */
+    void storeQuestion(String guildId, String channelId, String messageId) {
+        settings.set(guildId, DM_SENT_KEY, channelId + "/" + messageId);
+    }
+
+    boolean isQuestion(String guildId, String messageId) {
+        return settings.get(guildId, DM_SENT_KEY, "").endsWith("/" + messageId);
+    }
+
+    void deleteQuestion(Guild guild) {
+        if (deleteMessage(guild, DM_SENT_KEY)) settings.set(guild.getId(), DM_SENT_KEY, "answered");
+    }
+
+    /** Deletes the bot's message whose place, {@code channel/message}, is in this setting. @return false when there is none */
+    boolean deleteMessage(Guild guild, String key) {
+        String[] place = settings.get(guild.getId(), key, "").split("/");
+        if (place.length != 2) return false;
+        TextChannel channel = guild.getTextChannelById(place[0]);
+        if (channel != null) channel.deleteMessageById(place[1]).queue(ok -> { }, error -> { });
+        return true;
     }
 
     /**
@@ -223,6 +252,11 @@ public class SetupService {
         if (owner != null && canHandOut(guild, owner.id())) {
             guild.addRoleToMember(UserSnowflake.fromId(guild.getOwnerId()), guild.getRoleById(owner.id())).queue(ok -> { }, err -> { });
         }
+        // The live status moves into its own channel, where it is posted again within a minute.
+        if (result.fresh().contains(Blueprint.STATUS)) {
+            deleteMessage(guild, ServerCounter.STATUS_PLACE);
+            settings.remove(id, ServerCounter.STATUS_PLACE);
+        }
         settings.set(id, THEME_KEY, plan.theme().id());
         settings.set(id, DONE_KEY, String.valueOf(Instant.now().getEpochSecond()));
         return lines;
@@ -235,6 +269,9 @@ public class SetupService {
                 "report-channel-id", RULES_CHANNEL_KEY, "ticket-category-id", "ticket-staff-role-id", CommunitySettings.AUTOROLE_MEMBER_ROLE,
                 CommunitySettings.AUTOROLE_BOT_ROLE, "linked.role-id")) {
             if (deleted.contains(settings.get(guildId, key, ""))) settings.remove(guildId, key);
+        }
+        for (String key : List.of(SetupContent.JOIN_MESSAGE, ServerCounter.STATUS_PLACE)) {
+            if (deleted.contains(settings.get(guildId, key, "").split("/")[0])) settings.remove(guildId, key);
         }
     }
 

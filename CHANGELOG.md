@@ -3,6 +3,10 @@
 ## Unreleased
 
 - The project moved to **github.com/RuitDev/cubora**. The page for phones moved too, so a phone that uses it has to be connected again after updating.
+### Discord
+- After you invite the bot, one button builds the whole Discord server. The old channels are deleted and made new instead of renamed. The bot shows the list and asks once before it deletes anything, and the new channels are made first.
+- The bot now writes one welcome message instead of two: how to join, and where to go.
+- "Start here" has a welcome channel, a live server status and the links to Cubora.
 
 ## [1.0.0-beta.10] - 2026-12-27
 
