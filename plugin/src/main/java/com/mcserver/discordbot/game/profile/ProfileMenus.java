@@ -1,26 +1,21 @@
 package com.mcserver.discordbot.game.profile;
 
-import com.mcserver.discordbot.game.gui.Items;
-import com.mcserver.discordbot.game.gui.LoreWrap;
+import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.gui.MenuManager;
-import com.mcserver.discordbot.game.gui.MenuManager.Entry;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.settings.ProfileService;
 import com.mcserver.discordbot.settings.SettingException;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 
 /**
- * The {@code /profiles} screens: choose a profile, read every change it would make, then shift-click to apply exactly
- * what was shown. The permission is checked again on every click that does something.
+ * The {@code /profiles} screens: choose a profile, read every change it would make, then apply exactly what was
+ * shown. The permission is checked again on every click that does something.
  */
 final class ProfileMenus {
 
-    private static final int WRAP = 40;
     private static final Map<String, Material> ICONS = Map.ofEntries(
             Map.entry("friends", Material.CAKE), Map.entry("creator", Material.SPYGLASS), Map.entry("lifesteal", Material.REDSTONE),
             Map.entry("survival", Material.OAK_SAPLING), Map.entry("hardcore", Material.WITHER_SKELETON_SKULL), Map.entry("creative", Material.BRICKS),
@@ -36,62 +31,54 @@ final class ProfileMenus {
         this.command = command;
     }
 
-    void open(Player player) {
-        MenuManager.open(player, MenuManager.paged("Server profiles", () -> {
-            List<Entry> out = new ArrayList<>();
-            for (ProfileService.Listing l : profiles.list()) {
-                List<String> lore = new ArrayList<>(LoreWrap.wrap("§7" + l.profile().description(), WRAP));
-                lore.add(l.builtIn() ? "§8Built in" : "§8Version " + l.revision() + " by " + l.by());
-                lore.add("§eClick: see what it would change");
-                out.add(new Entry(Items.make(l.builtIn() ? ICONS.getOrDefault(l.profile().id(), Material.BOOK) : Material.WRITABLE_BOOK, 1, "§a" + l.profile().name(), lore),
-                        e -> preview(player, l.profile().id())));
-            }
-            return out;
-        }));
+    void open(Player viewer) {
+        Dialogs.Screen screen = Dialogs.screen("Server profiles");
+        for (ProfileService.Listing l : profiles.list()) {
+            String about = l.profile().description() + (l.builtIn() ? "" : "\nVersion " + l.revision() + " by " + l.by());
+            screen.button(l.profile().name(), about, l.builtIn() ? ICONS.getOrDefault(l.profile().id(), Material.BOOK) : Material.WRITABLE_BOOK, p -> preview(p, l.profile().id()));
+        }
+        screen.open(viewer);
     }
 
-    private void preview(Player player, String id) {
-        if (!allowed(player)) return;
+    private void preview(Player viewer, String id) {
+        if (!allowed(viewer)) return;
         ProfileService.Plan plan;
         try {
             plan = profiles.plan(id);
         } catch (SettingException e) {
-            Msg.err(player, e.getMessage());
+            Msg.err(viewer, e.getMessage());
             return;
         }
-        List<Entry> entries = new ArrayList<>();
-        entries.add(head(player, plan));
-        for (String p : plan.problems()) entries.add(new Entry(Items.make(Material.BARRIER, 1, "§cProblem", LoreWrap.wrap("§7" + p, WRAP)), null));
-        for (String s : plan.skipped()) entries.add(new Entry(Items.make(Material.GRAY_DYE, 1, "§7Left out", LoreWrap.wrap("§7" + s, WRAP)), null));
-        for (ProfileService.Change c : plan.changes()) {
-            boolean module = c.key().endsWith(".enabled");
-            Material icon = !module ? Material.PAPER : c.to().equals("true") ? Material.LIME_DYE : Material.RED_DYE;
-            entries.add(new Entry(Items.make(icon, 1, "§f" + c.key(), LoreWrap.wrap("§7" + profiles.describe(c), WRAP)), null));
-        }
-        MenuManager.push(player, MenuManager.paged("Preview: " + plan.profile().name(), entries));
+        show(viewer, plan);
     }
 
-    private Entry head(Player player, ProfileService.Plan plan) {
-        List<String> lore = new ArrayList<>();
+    private void show(Player viewer, ProfileService.Plan plan) {
+        Dialogs.Screen screen = Dialogs.screen(plan.profile().name()).text(plan.profile().description());
         if (!plan.problems().isEmpty()) {
-            lore.add("§7Solve the problems shown here first.");
-            return new Entry(Items.make(Material.REDSTONE_BLOCK, 1, "§cCannot be applied", lore), null);
+            screen.text("§cSolve this first:");
+            plan.problems().forEach(screen::text);
+        } else if (plan.changes().isEmpty()) screen.text("The server already matches.");
+        else {
+            screen.text(plan.changes().size() + " settings change. /profiles undo puts them back.");
+            screen.button("Use this profile", Material.EMERALD_BLOCK, p -> {
+                if (!allowed(p)) return;
+                MenuManager.close(p);
+                try {
+                    command.apply(p, plan);
+                } catch (SettingException x) {
+                    Msg.err(p, x.getMessage());
+                }
+            });
         }
-        if (plan.changes().isEmpty()) return new Entry(Items.make(Material.EMERALD, 1, "§aThe server already matches", lore), null);
-        lore.add("§7" + plan.changes().size() + " values change, listed here.");
-        lore.add("§7Permissions, ranks and player data");
-        lore.add("§7are never touched.");
-        lore.add("§7/profiles undo puts it back.");
-        lore.add("§eShift-click: apply");
-        return new Entry(Items.make(Material.EMERALD_BLOCK, 1, "§aApply " + plan.profile().name(), lore), e -> {
-            if (!e.getClick().isShiftClick() || !allowed(player)) return;
-            MenuManager.close(player);
-            try {
-                command.apply(player, plan);
-            } catch (SettingException x) {
-                Msg.err(player, x.getMessage());
-            }
-        });
+        if (!plan.changes().isEmpty() || !plan.skipped().isEmpty()) screen.button("See every change", Material.SPYGLASS, p -> changes(p, plan));
+        screen.back(this::open).open(viewer);
+    }
+
+    private void changes(Player viewer, ProfileService.Plan plan) {
+        Dialogs.Screen screen = Dialogs.screen("What changes");
+        for (ProfileService.Change c : plan.changes()) screen.text(profiles.describe(c));
+        for (String s : plan.skipped()) screen.text("Left out: " + s);
+        screen.back(p -> show(p, plan)).open(viewer);
     }
 
     private static boolean allowed(Player player) {

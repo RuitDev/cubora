@@ -3,14 +3,9 @@ package com.mcserver.discordbot.game.custom;
 import com.mcserver.discordbot.game.audit.AuditLog;
 import com.mcserver.discordbot.game.util.Confirm;
 import com.mcserver.discordbot.game.util.Msg;
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.event.HoverEvent;
-import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.entity.Player;
 import org.bukkit.permissions.Permissible;
 
 import java.util.List;
@@ -78,10 +73,19 @@ final class Editing<T> {
     }
 
     boolean delete(CommandSender by, String id) {
+        return delete(by, id, false);
+    }
+
+    /** For somebody who said yes in a menu already. */
+    boolean deleteNow(CommandSender by, String id) {
+        return delete(by, id, true);
+    }
+
+    private boolean delete(CommandSender by, String id, boolean sure) {
         try {
             if (file.get(id) == null && !file.problems().containsKey(id)) throw new IllegalArgumentException("there is none called " + id);
             allowed(by, file.get(id));
-            if (!confirm.check(by.getName(), id)) {
+            if (!sure && !confirm.check(by.getName(), id)) {
                 Msg.info(by, "This removes the " + word + " " + id + ". Do it again within 30 seconds to confirm.");
                 return false;
             }
@@ -140,11 +144,5 @@ final class Editing<T> {
             CustomFile.fill(s, values);
             s.set("about", null);
         });
-    }
-
-    /** A line that puts a command in the chat box when it is clicked, for the part that has to be typed. */
-    static void hint(Player to, String text, String command) {
-        to.sendMessage(Component.text("» " + text, NamedTextColor.AQUA).clickEvent(ClickEvent.suggestCommand(command))
-                .hoverEvent(HoverEvent.showText(Component.text("Click, then finish the line: " + command))));
     }
 }

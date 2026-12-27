@@ -23,6 +23,10 @@ public enum WorldKind {
             Set.of("homes", "warps", "tpa", "rtp", "economy", "trade", "kits", "claims", "protection", "rewards", "achievements"), Map.of("pvp", "on", "keep-inventory", "off")),
     FACTIONS("Land claim", "Teams claim land and fight over it", "iron_golem", "IRON_SWORD", "factions", false, true,
             Set.of("claims"), Map.of("pvp", "on")),
+    PARKOUR("Parkour", "Jump from block to block, alone or in a race against a friend", "frog", "FEATHER", null, false, false,
+            Set.of("homes", "warps", "tpa", "rtp", "economy", "trade", "kits", "claims", "protection", "blocklog", "rewards", "jobs", "quests", "achievements", "workstations", "combatlog", "sheep",
+                    "oldcombat", "orders", "veinminer"),
+            Map.of("pvp", "off", "monsters", "off", "mob-damage", "off", "fall-damage", "off", "explosions", "off", "always-day", "on", "clear-weather", "on", "keep-inventory", "on")),
     ONEBLOCK("One Block", "One block in the sky that comes back when you break it", "turtle", "GRASS_BLOCK", "oneblock", false, false,
             Set.of("claims", "protection", "rtp"), Map.of());
 
@@ -69,12 +73,12 @@ public enum WorldKind {
 
     /** Kinds of which a server has one at most. */
     boolean single() {
-        return !many() || this == MANHUNT || this == FACTIONS;
+        return !many() || this == MANHUNT || this == FACTIONS || this == PARKOUR;
     }
 
     /** Items here cost nothing or are wiped, so they never leave, also when worlds share their items. */
     boolean ownItems() {
-        return creative || this == FUN || this == MANHUNT;
+        return creative || this == FUN || this == MANHUNT || this == PARKOUR;
     }
 
     boolean locked(String module) {

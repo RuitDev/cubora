@@ -1,6 +1,8 @@
 package com.mcserver.discordbot.game.panel;
 
 import com.mcserver.discordbot.game.group.Clickable;
+import com.mcserver.discordbot.game.gui.Dialogs;
+import com.mcserver.discordbot.game.gui.Screens;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.settings.SettingsService;
 import net.kyori.adventure.text.Component;
@@ -9,6 +11,7 @@ import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -52,13 +55,20 @@ public final class PanelQuestion implements Listener {
         java.util.UUID who = e.getPlayer().getUniqueId();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             Player p = Bukkit.getPlayer(who); // a new object if they joined again meanwhile
-            if (p != null && p.hasPermission("cubora.settings") && open()) ask(p);
+            if (p != null) Screens.question(p, () -> p.hasPermission("cubora.settings") && open(), () -> ask(p));
         }, AFTER_TICKS);
     }
 
     private void ask(Player p) {
         done();
         boolean on = settings.isModuleEnabled("panel");
+        if (Screens.asks(p)) {
+            Dialogs.screen("A panel at the right side?").text("It shows players their name, world and more. Everybody can hide it with /panel.")
+                    .button(on ? "Keep it" : "Yes, show it", Material.LIME_DYE, q -> q.performCommand("settings set panel.enabled on"))
+                    .button(on ? "Take it away" : "No, thanks", Material.GRAY_DYE, q -> q.performCommand("settings set panel.enabled off"))
+                    .closeLabel("Decide later").open(p);
+            return;
+        }
         Msg.info(p, on ? "Players see a small panel at the right side of the screen, with their name, world and more. Do you want to keep it?"
                 : "Do you want a small panel at the right side of the screen, with the player's name, world and more?");
         if (Clickable.mustType(p)) {

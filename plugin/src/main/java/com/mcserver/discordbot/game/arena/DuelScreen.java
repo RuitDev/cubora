@@ -4,57 +4,67 @@ import org.bukkit.Material;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * What a screen of {@code /duels} shows, without how it is drawn, which {@link DuelDraw} does. A choice is the words
  * after {@code /duels}, so every screen does what typing does. {@code back} is null on the first screen.
  */
-record DuelScreen(String title, List<Option> options, String back) {
+record DuelScreen(String title, List<String> text, int columns, List<Option> options, String back) {
 
-    record Option(Material icon, String name, List<String> about, String command) { }
+    /** @param face the player whose face the button has, or null */
+    record Option(Material icon, String name, String about, String command, String face) { }
 
-    private static Option option(Material icon, String name, String command, String... about) {
-        return new Option(icon, name, List.of(about), command);
+    private static Option option(Material icon, String name, String about, String command) {
+        return new Option(icon, name, about, command, null);
     }
 
-    static DuelScreen main(boolean duel, boolean bridge, boolean practice, boolean fireball) {
+    /**
+     * Every way to duel.
+     *
+     * @param waits  how many wait for an opponent, by the id of what they picked
+     * @param mine   what the player waits for, or null
+     * @param target whom to challenge with the choice, or null
+     */
+    static DuelScreen main(boolean duel, boolean bridge, boolean practice, boolean fireball, Map<String, Integer> waits, String mine, String target) {
         List<Option> out = new ArrayList<>();
-        if (duel) out.add(option(Material.IRON_SWORD, "§b1v1 duel", "pick duel", "§7Choose a kit and how to fight"));
-        if (bridge) out.add(option(Material.RED_WOOL, "§cBridge duel", "pick bridge", "§7Build across and reach their goal"));
-        if (practice) out.add(option(Material.OAK_PLANKS, "§aBridge practice", "practice", "§7Practise bridging on your own"));
-        if (fireball) out.add(option(Material.FIRE_CHARGE, "§6Fireball duel", "pick fireball", "§7Blast them off their island"));
-        return new DuelScreen("Duels", out, null);
+        String to = target == null ? "" : " " + target;
+        if (mine != null) out.add(option(Material.BARRIER, "Stop waiting", "You wait for an opponent: " + mine, "leave"));
+        if (duel) for (DuelKit k : DuelKit.values()) out.add(kind(k.icon, k.label, k.about, k.id(), to, waits));
+        if (bridge) out.add(kind(Material.RED_WOOL, "Bridge", "Build across and stand on their colour.", Duels.BRIDGE, to, waits));
+        if (fireball) out.add(kind(Material.FIRE_CHARGE, "Fireball", "Blast them off their island.", FireKit.FIREBALL.id(), to, waits));
+        if (practice && target == null) out.add(option(Material.OAK_PLANKS, "Bridge practice", "Alone against the clock.", "practice"));
+        return new DuelScreen(target == null ? "Duels" : "Duel against " + target, List.of(), 2, out, null);
     }
 
-    static DuelScreen kits() {
+    private static Option kind(Material icon, String name, String about, String id, String to, Map<String, Integer> waits) {
+        int n = waits.getOrDefault(id, 0);
+        return option(icon, n == 0 ? name : name + " (" + n + " waiting)", about, "pick " + id + to);
+    }
+
+    /**
+     * Whom to fight.
+     *
+     * @param id     what was picked
+     * @param old    1.8 fighting
+     * @param ask    the player chooses between 1.8 and modern fighting here
+     * @param fire   the kit of a fireball duel, or null
+     * @param target the one player who can be picked, or null for everyone in {@code players}
+     */
+    static DuelScreen opponents(String id, String label, boolean old, boolean ask, FireKit fire, int waiting, List<String> players, String target) {
         List<Option> out = new ArrayList<>();
-        for (DuelKit k : DuelKit.values()) out.add(option(k.icon, "§b" + k.label, "pick duel " + k.id(), "§7" + k.about));
-        return new DuelScreen("Choose a kit", out, "");
-    }
-
-    static DuelScreen fireKits() {
-        List<Option> out = new ArrayList<>();
-        for (FireKit k : FireKit.values()) out.add(option(k.icon, "§6" + k.label, "pick fireball " + k.id(), "§7" + k.about));
-        return new DuelScreen("Choose a kit", out, "");
-    }
-
-    /** The screen before: the kits after a kit was chosen, else the first one. */
-    private static String before(String so) {
-        int space = so.lastIndexOf(' ');
-        return space < 0 ? "" : "pick " + so.substring(0, space);
-    }
-
-    /** {@code so} is what was chosen so far, such as {@code duel sword}. */
-    static DuelScreen styles(String so) {
-        return new DuelScreen("How to fight", List.of(
-                option(Material.DIAMOND_SWORD, "§e1.8 combat", "pick " + so + " old", "§7No cooldown, old knockback, sword blocking"),
-                option(Material.SHIELD, "§aModern combat", "pick " + so + " modern", "§7Cooldown, sweeping and shields as today")), before(so));
-    }
-
-    static DuelScreen opponents(String so, List<String> players) {
-        List<Option> out = new ArrayList<>();
-        out.add(option(Material.CLOCK, "§aAnyone", "queue " + so, "§7Wait for whoever picks the same"));
-        for (String name : players) out.add(option(Material.PLAYER_HEAD, "§f" + name, "challenge " + so + " " + name, "§7Send a challenge"));
-        return new DuelScreen("Against whom?", out, "pick " + so.substring(0, so.lastIndexOf(' ')));
+        String to = target == null ? "" : " " + target;
+        String style = old ? "old" : "modern";
+        if (ask) out.add(option(old ? Material.WOODEN_SWORD : Material.SHIELD, "Combat: " + (old ? "1.8" : "modern"),
+                old ? "No cooldown between hits. Click for modern combat." : "With cooldown and shields. Click for 1.8 combat.", "pick " + id + " " + (old ? "modern" : "old") + to));
+        if (fire != null) {
+            FireKit next = FireKit.values()[(fire.ordinal() + 1) % FireKit.values().length];
+            out.add(option(fire.icon, "Kit: " + fire.label, fire.about + " Click for the next kit.", "pick " + next.id() + " old" + to));
+        }
+        if (target == null) out.add(option(Material.CLOCK, waiting > 0 ? "Anyone (" + waiting + " waiting)" : "Anyone", waiting > 0 ? "Starts at once." : "Starts when somebody picks the same.", "queue " + id + " " + style));
+        for (String name : target == null ? players : List.of(target)) {
+            out.add(new Option(Material.PLAYER_HEAD, target == null ? name : "Challenge " + name, "Sends a challenge.", "challenge " + id + " " + style + " " + name, name));
+        }
+        return new DuelScreen(label, target == null ? List.of("Whom do you want to fight?") : List.of(), target == null && players.size() > 4 ? 2 : 1, out, "menu" + to);
     }
 }

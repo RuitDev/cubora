@@ -1,7 +1,7 @@
 package com.mcserver.discordbot.game.admin;
 
 import com.mcserver.discordbot.compat.ServerCompat;
-import com.mcserver.discordbot.game.gui.Items;
+import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.gui.MenuManager;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.util.Toggles;
@@ -138,20 +138,16 @@ public final class AdminUtilCommands implements CommandExecutor, TabCompleter, L
 
     private void sky(CommandSender sender, String[] args) {
         if (args.length == 0 && sender instanceof Player player) {
-            List<MenuManager.Entry> entries = new ArrayList<>();
+            Dialogs.Screen screen = Dialogs.screen("Time and weather");
             for (Sky choice : Sky.values()) {
-                entries.add(new MenuManager.Entry(Items.make(choice.icon, 1, "§e" + choice.label, List.of("§7Click to set it")), click -> {
-                    player.closeInventory();
+                screen.button(choice.label, choice.icon, p -> {
+                    MenuManager.close(p);
                     // Asked again: the menu may have been open while the permission or the switch changed.
-                    if (!on || !settings.getBoolean(AdminRules.key("sky"))
-                            || !player.hasPermission(AdminRules.permission("sky"))) {
-                        Msg.err(player, "You can't use /sky now.");
-                        return;
-                    }
-                    set(player, player.getWorld(), choice);
-                }));
+                    if (!on || !settings.getBoolean(AdminRules.key("sky")) || !p.hasPermission(AdminRules.permission("sky"))) Msg.err(p, "You can't use /sky now.");
+                    else set(p, p.getWorld(), choice);
+                });
             }
-            MenuManager.openPaged(player, "Time and weather", entries, 0);
+            screen.open(player);
             return;
         }
         Sky choice = null;

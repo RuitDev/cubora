@@ -23,6 +23,7 @@ The server pauses for 5 to 20 seconds while a world is made, and its log may say
 | `fun` | Survival with a funny twist (module `twists`), drawn by chance at first: [TWISTS.md](TWISTS.md) | money, claims, spawn protection, kits, daily rewards |
 | `oneblock` | One block in the sky that comes back (module `oneblock`): [TWISTS.md](TWISTS.md#one-block) | claims, spawn protection, random teleport, lifesteal, hardcore |
 | `manhunt` | Runners against hunters on a new map each round (module `manhunt`), once per server: [TWISTS.md](TWISTS.md) | homes, warps, teleport requests, random teleport, money, trading, kits, claims, spawn protection, daily rewards, achievements |
+| `parkour` | Endless jumping courses over the void, once per server. Players run at once, can race a friend, and have no hunger, no damage and items of their own | nothing to switch: players bring and lose nothing |
 
 - `/worlds add <mode>` makes another world of a mode that can have several (such as `survival2`), with its own map and items.
 - When `shop` or orders are on, each world has a figure for them near its spawn, and players who enter the world arrive at the spawn instead of where they last were (`worlds.spawn-figures`). `/worlds setspawn` moves the spawn, `/worlds figure <shop|orders>` puts a figure where you stand (`reset` undoes it). Skyblock and One Block worlds only have figures you placed.

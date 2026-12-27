@@ -3,6 +3,7 @@ package com.mcserver.discordbot.game.hub;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.SavedLocation;
 import com.mcserver.discordbot.game.arena.ArenasModule;
+import com.mcserver.discordbot.game.arena.Blueprint;
 import com.mcserver.discordbot.game.arena.GameKind;
 import com.mcserver.discordbot.game.audit.AuditLog;
 import com.mcserver.discordbot.game.gui.Items;
@@ -956,7 +957,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         if (sub.equals("help") || !(sender instanceof Player p)) {
             Msg.info(sender, "/hub takes you to the hub, /hub back to where you were. Also: /hub menu, /hub parkour, /hub top");
             if (sender.hasPermission(ADMIN)) {
-                Msg.info(sender, "Staff: /hub build makes a ready hub, /hub games builds arenas for it, /hub edit lets you build there. /hub setspawn and /hub setparkour use your own lobby. /hub npc changes the figures, /hub mob <figure> <mob> picks the mob that stands for a mode, /settings set hub.season <season|auto|off> the decorations.");
+                Msg.info(sender, "Staff: /hub build makes a ready hub, /hub games [duel,sumo,...] builds arenas for it, /hub edit lets you build there. /hub setspawn and /hub setparkour use your own lobby. /hub npc changes the figures, /hub mob <figure> <mob> picks the mob that stands for a mode, /settings set hub.season <season|auto|off> the decorations.");
             }
             return true;
         }
@@ -992,7 +993,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
                 else if (!confirm.check(by.getName(), sub)) Msg.info(by, "This puts every block of the hub back as it was at first. What you built there is lost. Figures and records stay. Type it again within 30 seconds to confirm.");
                 else build(by, true);
             }
-            case "games" -> games(by);
+            case "games" -> games(by, args);
             case "npc" -> npc(by, args);
             case "mob" -> {
                 if (args.length != 3) {
@@ -1248,19 +1249,37 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         return at.world().equals(ModeWorlds.hub()) && at.x() == x && at.z() == z;
     }
 
-    /** One arena for every game that can be made without a map, one after the other. */
-    private void games(CommandSender by) {
+    /** One arena for every game that can be made without a map, or for those in a list like {@code duel,sumo}, one after the other. */
+    private void games(CommandSender by, String[] args) {
         if (!running.test("arenas")) {
             Msg.err(by, "Arenas are switched off: /settings set arenas.enabled on");
             return;
         }
+        List<GameKind> wanted = new ArrayList<>();
+        boolean listed = false;
+        for (String word : Lookup.rest(args, 1).toLowerCase(Locale.ROOT).split("[,\\s]+")) {
+            if (word.isEmpty()) continue;
+            listed = true;
+            GameKind game = GameKind.find(word);
+            if (word.equals("bridge") || word.equals("fireball")) { // played in a world of their own, so there is nothing to build
+                for (String key : word.equals("bridge") ? List.of("arenas.bridge-duel", "arenas.bridge-practice") : List.of("arenas.fireball-duel")) settings.set(key, "true", by.getName());
+                Msg.ok(by, (word.equals("bridge") ? "Bridge" : "Fireball") + " duels are on: /duels");
+            } else if (game == null) Msg.err(by, "There is no game called " + word + ", so it is skipped.");
+            else if (!Blueprint.has(game)) Msg.err(by, game.label + " needs a map of its own, so it is skipped. See /arena create.");
+            else {
+                if (!settings.getBoolean(game.settingKey())) settings.set(game.settingKey(), "true", by.getName());
+                wanted.add(game);
+            }
+        }
+        if (listed && wanted.isEmpty()) return;
         if (!built) {
             Msg.err(by, "There is no hub yet. /hub build makes one.");
             return;
         }
         List<GameKind> todo = new ArrayList<>(arenas.buildable());
+        if (listed) todo.retainAll(wanted);
         if (todo.isEmpty()) {
-            Msg.info(by, "Every game that can be built by itself has an arena.");
+            Msg.info(by, listed ? "These games have an arena already." : "Every game that can be built by itself has an arena.");
             return;
         }
         log(by, "games", String.join(", ", todo.stream().map(GameKind::id).toList()));
@@ -1365,6 +1384,14 @@ public final class HubModule implements CommandExecutor, TabCompleter {
             List<String> out = new ArrayList<>(List.of("back", "menu", PARKOUR, "top", "help"));
             if (staff) out.addAll(STAFF);
             return Lookup.matching(out, args);
+        }
+        if (staff && args[0].equalsIgnoreCase("games")) {
+            if (args.length != 2) return List.of();
+            // The last word of a comma list.
+            String before = args[1].substring(0, args[1].lastIndexOf(',') + 1);
+            List<String> kinds = new ArrayList<>(java.util.Arrays.stream(GameKind.values()).filter(Blueprint::has).map(GameKind::id).toList());
+            kinds.addAll(List.of("bridge", "fireball"));
+            return Lookup.matching(kinds.stream().map(k -> before + k).toList(), args);
         }
         if (staff && args[0].equalsIgnoreCase("mob")) {
             if (args.length == 2) return Lookup.matching(npcs.values().stream().filter(n -> !n.hidden()).map(HubNpc::id).toList(), args);

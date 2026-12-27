@@ -4,8 +4,9 @@ import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.audit.AuditLog;
 import com.mcserver.discordbot.game.custom.MenuDef.Item;
 import com.mcserver.discordbot.game.gui.Items;
-import com.mcserver.discordbot.game.gui.LoreWrap;
+import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.gui.MenuManager;
+import com.mcserver.discordbot.game.gui.Screens;
 import com.mcserver.discordbot.game.util.Lookup;
 import com.mcserver.discordbot.game.util.Msg;
 import org.bukkit.Material;
@@ -24,7 +25,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 /**
  * The {@code menus} module: chest menus from {@code custom/menus.yml}, opened with {@code /menu <name>}, a custom command
@@ -84,10 +84,13 @@ public final class MenusModule implements CommandExecutor, TabCompleter {
             Msg.err(p, "You can't open that menu.");
             return null;
         }
-        MenuManager.pushItems(p, player -> {
+        MenuManager.Page page = player -> {
             MenuDef now = file.get(id);
             return !on || now == null || !may(player, now) ? null : render(player, now);
-        });
+        };
+        // From one of these menus to the next there is a way back; from anywhere else it starts anew.
+        if (p.getOpenInventory().getTopInventory().getHolder() instanceof MenuManager.Menu) MenuManager.pushItems(p, page);
+        else MenuManager.openItems(p, page);
         return null;
     }
 
@@ -144,6 +147,10 @@ public final class MenusModule implements CommandExecutor, TabCompleter {
             List<String> names = file.all().values().stream().filter(m -> !(sender instanceof Player p) || may(p, m)).map(MenuDef::id).toList();
             // With one menu nobody has to know its name.
             if (names.size() == 1 && sender instanceof Player p && !sender.hasPermission(ADMIN)) open(p, names.get(0));
+            else if (sender instanceof Player p && (!names.isEmpty() || sender.hasPermission(ADMIN))) {
+                listMenu(p);
+                return true;
+            }
             else Msg.info(sender, names.isEmpty() ? "There are no menus." : "Menus: §f" + String.join("§7, §f", names) + "§7. Open one with /menu <name>.");
             if (sender.hasPermission(ADMIN)) {
                 Msg.info(sender, "Staff: /menu create <name> <rows> <title>, /menu edit <name>, /menu template, /menu help.");
@@ -224,7 +231,7 @@ public final class MenusModule implements CommandExecutor, TabCompleter {
         Item i = m.items().get(Integer.parseInt(slot));
         String warning = i == null || !m.permission().isEmpty() ? null : PlayerScripts.warning(i.steps(), i.cooldown(), i.once());
         if (warning != null) Msg.info(by, warning);
-        if (by instanceof Player p && !key.equals("clear") && !key.equals("move")) MenuManager.openItems(p, slotPage(id, Integer.parseInt(slot)));
+        if (by instanceof Player p && !key.equals("clear") && !key.equals("move")) slotMenu(p, id, Integer.parseInt(slot));
     }
 
     /** One change to one slot. Null when it was refused. */
@@ -272,6 +279,52 @@ public final class MenusModule implements CommandExecutor, TabCompleter {
 
     // ---- the editor
 
+    private void listMenu(Player viewer) {
+        Dialogs.Screen screen = Dialogs.screen("Menus");
+        boolean admin = viewer.hasPermission(ADMIN);
+        for (MenuDef m : file.all().values()) {
+            if (may(viewer, m)) screen.button(plain("", m.title()).replaceAll("§.", ""), "/menu " + m.id(), Material.CHEST, p -> {
+                String no = open(p, m.id());
+                if (no != null) Msg.err(p, "That did not work: " + no + ".");
+            });
+        }
+        if (admin) {
+            file.problems().forEach((id, why) -> screen.text("§c" + id + " can't be read: " + why));
+            if (!file.all().isEmpty()) screen.button("Change a menu", Material.WRITABLE_BOOK, this::changeMenu);
+            screen.button("New menu", Material.EMERALD, p -> newMenu(p, "", ""));
+            if (!templates.list("menus").isEmpty()) screen.button("Ready-made menus", Material.BOOKSHELF, this::templateMenu);
+        }
+        screen.open(viewer);
+    }
+
+    private void changeMenu(Player viewer) {
+        Dialogs.Screen screen = Dialogs.screen("Change which menu?");
+        for (String id : file.all().keySet()) screen.button(id, Material.CHEST, p -> {
+            if (p.hasPermission(ADMIN) && file.get(id) != null) MenuManager.openItems(p, editPage(id, 0));
+        });
+        screen.back(this::listMenu).open(viewer);
+    }
+
+    private void newMenu(Player viewer, String name, String title) {
+        Dialogs.screen("New menu").field("name", "Name, for /menu <name>", name).field("title", "Title", title).field("rows", "Rows, 1 to 6", "3").submit("Make it", Material.LIME_DYE, (p, v) -> {
+            String id = v.getOrDefault("name", "").strip().replace(' ', '-');
+            String text = v.getOrDefault("title", "");
+            if (!p.hasPermission(ADMIN)) return;
+            if (id.isEmpty() || text.isEmpty()) newMenu(p, id, text);
+            else staff(p, "create", ("create " + id + " " + v.getOrDefault("rows", "3").strip() + " " + text).split(" "));
+        }).back(this::listMenu).open(viewer);
+    }
+
+    private void templateMenu(Player viewer) {
+        Dialogs.Screen screen = Dialogs.screen("Ready-made menus");
+        templates.list("menus").forEach((id, about) -> screen.button(id, about, Material.PAPER, p -> {
+            String name = id;
+            for (int i = 2; file.get(name) != null || file.problems().containsKey(name); i++) name = id + "-" + i;
+            if (p.hasPermission(ADMIN)) staff(p, "template", new String[] {"template", id, name});
+        }));
+        screen.back(this::listMenu).open(viewer);
+    }
+
     /** The menu as it is, where a click opens a slot. {@code moving} is a slot that waits for its new place, or 0. */
     private MenuManager.Page editPage(String id, int moving) {
         return player -> {
@@ -286,7 +339,8 @@ public final class MenusModule implements CommandExecutor, TabCompleter {
                         : icon(i, Map.of("player", "{player}"), List.of("§8Slot " + slot, "§8" + i.steps().size() + " steps")), e -> {
                     if (!(e.getWhoClicked() instanceof Player p) || !p.hasPermission(ADMIN)) return;
                     if (moving == 0) {
-                        MenuManager.push(p, slotPage(id, at));
+                        MenuManager.close(p); // or the chest comes back when the screen closes
+                        slotMenu(p, id, at);
                         return;
                     }
                     changeItem(p, id, moving, "move", String.valueOf(at));
@@ -297,64 +351,67 @@ public final class MenusModule implements CommandExecutor, TabCompleter {
         };
     }
 
-    private void button(MenuManager.Menu m, int slot, Material icon, String name, String about, Consumer<Player> click) {
-        m.set(slot, Items.make(icon, 1, name, LoreWrap.wrap("§7" + about, 40)), e -> {
-            if (e.getWhoClicked() instanceof Player p && p.hasPermission(ADMIN)) click.accept(p);
-        });
+    private void slotMenu(Player viewer, String id, int slot) {
+        MenuDef def = file.get(id);
+        if (def == null || !viewer.hasPermission(ADMIN)) return;
+        Item i = def.items().get(slot);
+        Dialogs.Screen screen = Dialogs.screen("Slot " + slot);
+        if (i == null) screen.text("Empty");
+        else screen.item(icon(i, Map.of("player", "{player}"), List.of()));
+        screen.button(i == null ? "Use the item in your hand" : "Icon: use the item in your hand", Material.ITEM_FRAME, p -> put(p, id, slot, "icon", "hand"));
+        screen.button("Name" + (i == null || i.name().isBlank() ? "" : ": " + cut(i.name().strip())), Material.NAME_TAG, p -> Screens.type(p, "Name", null, "Colours work, such as &a", i == null ? "" : i.name().strip(), 200, "Save",
+                (q, text) -> put(q, id, slot, "name", text.isEmpty() ? "none" : text), q -> slotMenu(q, id, slot)));
+        screen.button("Text under the name" + (i == null ? "" : " (" + i.lore().size() + ")"), Material.WRITABLE_BOOK, p -> linesMenu(p, id, slot, "lore"));
+        screen.button("What a click does" + (i == null ? "" : " (" + i.steps().size() + ")"), Material.PAPER, p -> linesMenu(p, id, slot, "do"));
+        if (i != null) {
+            screen.toggle("A click closes the menu", i.close(), p -> put(p, id, slot, "close", i.close() ? "no" : "yes"));
+            screen.toggle("Once per player", i.once(), p -> put(p, id, slot, "once", i.once() ? "no" : "yes"));
+            screen.button("Wait between clicks: " + (i.cooldown() > 0 ? com.mcserver.discordbot.game.util.Durations.format(i.cooldown()) : "none"), Material.CLOCK, p -> Screens.type(p, "Wait between clicks", null, "A time such as 5m or 1h, or none", "", 20, "Save",
+                    (q, text) -> put(q, id, slot, "cooldown", text.isEmpty() ? "none" : text), q -> slotMenu(q, id, slot)));
+            screen.button("Move to another slot", Material.ENDER_PEARL, p -> MenuManager.openItems(p, editPage(id, slot)));
+            screen.button("§cEmpty this slot", Material.LAVA_BUCKET, p -> Dialogs.confirm(p, "Empty this slot?", "The item and what it does are gone.", "§cEmpty it", q -> {
+                if (q.hasPermission(ADMIN)) changeItem(q, id, slot, "clear", "");
+                MenuManager.openItems(q, editPage(id, 0));
+            }, q -> slotMenu(q, id, slot)));
+        }
+        screen.columns(1).back(p -> MenuManager.openItems(p, editPage(id, 0))).open(viewer);
     }
 
-    private MenuManager.Page slotPage(String id, int slot) {
-        return player -> {
-            MenuDef def = file.get(id);
-            if (def == null) return null;
-            Item i = def.items().get(slot);
-            String base = "/menu item " + id + " " + slot + " ";
-            MenuManager.Menu m = new MenuManager.Menu("Slot " + slot + " of " + id, 5);
-            m.set(4, i == null ? Items.make(Material.LIGHT_GRAY_STAINED_GLASS_PANE, "§7Empty") : icon(i, Map.of("player", "{player}"), List.of()), null);
-            button(m, 9, Material.ITEM_FRAME, "§fIcon", "Uses the item in your hand", p -> {
-                changeItem(p, id, slot, "icon", "hand");
-                MenuManager.refresh(p);
-            });
-            button(m, 10, Material.NAME_TAG, "§fName", "Click, then type it", p -> type(p, "Click here, then type the name", base + "name " + (i == null ? "" : i.name().strip())));
-            button(m, 11, Material.WRITABLE_BOOK, "§fAdd text", "Lines under the name", p -> type(p, "Click here, then type a line", base + "lore add "));
-            button(m, 13, Material.LIME_STAINED_GLASS_PANE, "§aAdd a step", "What a click does", p -> {
-                type(p, "Click here, then type what a click does", base + "do add ");
-                Editing.hint(p, "See what you can write", "/automation help do");
-            });
-            if (i == null) return m;
-            button(m, 14, Material.OAK_DOOR, "§fCloses the menu: " + (i.close() ? "§ayes" : "§cno"), "Click to change", p -> {
-                changeItem(p, id, slot, "close", i.close() ? "no" : "yes");
-                MenuManager.refresh(p);
-            });
-            button(m, 15, Material.CLOCK, "§fLimit: " + (i.once() ? "once per player" : i.cooldown() > 0 ? com.mcserver.discordbot.game.util.Durations.format(i.cooldown()) : "none"), "Click, then type a time", p -> {
-                type(p, "Click here, then type how long a player waits, like 1h", base + "cooldown ");
-                Editing.hint(p, "Only once per player", base + "once yes");
-            });
-            button(m, 16, Material.ENDER_PEARL, "§fMove", "Click, then choose an empty slot", p -> MenuManager.push(p, editPage(id, slot)));
-            button(m, 17, Material.LAVA_BUCKET, "§cEmpty this slot", "Shift + right click", p -> { });
-            m.set(17, m.getInventory().getItem(17), e -> {
-                if (!(e.getWhoClicked() instanceof Player p) || !p.hasPermission(ADMIN) || !e.isShiftClick() || !e.isRightClick()) return;
-                if (changeItem(p, id, slot, "clear", "") != null) MenuManager.openItems(p, editPage(id, 0));
-            });
-            for (int n = 1; n <= i.steps().size() && n <= 18; n++) {
-                String line = i.steps().get(n - 1).raw();
-                List<String> lore = new ArrayList<>(LoreWrap.wrap("§f" + line, 40));
-                lore.add("§eShift + right click to remove it");
-                int at = n;
-                m.set(17 + n, Items.make(Material.PAPER, n, "§bStep " + n, lore), e -> {
-                    if (!(e.getWhoClicked() instanceof Player p) || !p.hasPermission(ADMIN) || !e.isShiftClick() || !e.isRightClick()) return;
-                    Item now = file.get(id) == null ? null : file.get(id).items().get(slot);
-                    if (i.equals(now)) changeItem(p, id, slot, "do", "remove " + at);
-                    MenuManager.refresh(p);
-                });
-            }
-            return m;
-        };
+    /** What fits on a button. */
+    static String cut(String text) {
+        return text.length() > 34 ? text.substring(0, 34) + "..." : text;
     }
 
-    private void type(Player p, String text, String command) {
-        MenuManager.close(p);
-        Editing.hint(p, text, command);
+    private void put(Player p, String id, int slot, String key, String text) {
+        if (p.hasPermission(ADMIN)) changeItem(p, id, slot, key, text);
+        slotMenu(p, id, slot);
+    }
+
+    private List<String> lines(String id, int slot, String key) {
+        Item i = file.get(id) == null ? null : file.get(id).items().get(slot);
+        return i == null ? List.of() : key.equals("lore") ? i.lore() : i.steps().stream().map(Step::raw).toList();
+    }
+
+    /** The lines under the name, or the steps of a click; a click on one removes it. */
+    private void linesMenu(Player viewer, String id, int slot, String key) {
+        boolean steps = key.equals("do");
+        List<String> lines = lines(id, slot, key);
+        String title = steps ? "What a click does" : "Text under the name";
+        Dialogs.Screen screen = Dialogs.screen(title);
+        for (int n = 1; n <= lines.size(); n++) {
+            int at = n;
+            String line = lines.get(n - 1);
+            screen.button(n + ". " + cut(line), line, Material.PAPER, p -> Dialogs.confirm(p, "Remove this line?", line, "§cRemove", q -> {
+                if (q.hasPermission(ADMIN) && lines(id, slot, key).equals(lines)) changeItem(q, id, slot, key, "remove " + at);
+                linesMenu(q, id, slot, key);
+            }, q -> linesMenu(q, id, slot, key)));
+        }
+        screen.button("Add a line", Material.EMERALD, p -> Screens.type(p, title, null, steps ? "For example: command spawn" : "Text", "", 200, "Add", (q, text) -> {
+            if (q.hasPermission(ADMIN) && !text.isEmpty()) changeItem(q, id, slot, key, "add " + text);
+            linesMenu(q, id, slot, key);
+        }, q -> linesMenu(q, id, slot, key)));
+        if (steps) screen.button("What you can write", Material.BOOK, p -> AutomationCommand.helpMenu(p, "do", q -> linesMenu(q, id, slot, key)));
+        screen.columns(1).back(p -> slotMenu(p, id, slot)).open(viewer);
     }
 
     @Override

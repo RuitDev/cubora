@@ -21,7 +21,7 @@ public final class HelpTopics {
             new Topic("teleport", "Teleport", "ENDER_PEARL", join(
                     of("warps", "warp", "warps", "setwarp", "delwarp"),
                     of("spawn", "spawn", "setspawn"),
-                    of("hub", "hub", "parkour"),
+                    of("hub", "hub"),
                     of("worlds", "worlds"),
                     of("tpa", "tpa", "tpahere", "tpaccept", "tpdeny", "tpcancel"),
                     of(null, "back"),
@@ -64,6 +64,7 @@ public final class HelpTopics {
                     of("privacy", "mydata"),
                     of("login", "password", "login"))),
             new Topic("play", "Games and events", "FIREWORK_ROCKET", join(
+                    of(null, "games", "parkour"),
                     of("arenas", "arena", "duel", "duels"),
                     of("manhunt", "manhunt"),
                     of("twists", "twist"),

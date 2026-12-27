@@ -2,8 +2,9 @@ package com.mcserver.discordbot.game.teleport;
 
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.SavedLocation;
-import com.mcserver.discordbot.game.gui.Items;
+import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.gui.MenuManager;
+import com.mcserver.discordbot.game.gui.Screens;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.util.Names;
 import net.kyori.adventure.text.Component;
@@ -29,6 +30,8 @@ import java.util.Locale;
 
 /** /warp /warps /setwarp /delwarp /spawn /setspawn, plus first-join and respawn at spawn. */
 public final class WarpSpawnCommands implements CommandExecutor, TabCompleter, Listener {
+
+    private static final String SET = "cubora.warp.set";
 
     private final Plugin plugin;
     private final GameConfig config;
@@ -154,25 +157,13 @@ public final class WarpSpawnCommands implements CommandExecutor, TabCompleter, L
 
     private void warpList(Player player) {
         List<WarpStore.Warp> warps = usable(player);
-        if (warps.isEmpty()) {
+        boolean gui = config.bool("warps.gui", true);
+        if (warps.isEmpty() && !(gui && player.hasPermission(SET))) {
             Msg.err(player, "There are no warps yet.");
             return;
         }
-        if (config.bool("warps.gui", true)) {
-            List<MenuManager.Entry> entries = new ArrayList<>();
-            for (WarpStore.Warp w : warps) {
-                Material icon = Material.matchMaterial(w.icon());
-                if (icon == null || !icon.isItem()) icon = Material.ENDER_PEARL;
-                boolean missing = w.location().toLocation() == null;
-                entries.add(new MenuManager.Entry(Items.make(missing ? Material.BARRIER : icon, 1, "§b" + w.name(), List.of(
-                        "§7" + w.location().describe(),
-                        missing ? "§cThis world no longer exists" : "§aClick to teleport")), click -> {
-                    if (missing) return;
-                    player.closeInventory();
-                    go(player, w);
-                }));
-            }
-            MenuManager.openPaged(player, "Warps", entries, 0);
+        if (gui) {
+            openMenu(player, 0);
             return;
         }
         Component line = Component.text(Msg.tr(player, "Warps") + " (" + warps.size() + "): ", NamedTextColor.GRAY);
@@ -182,6 +173,56 @@ public final class WarpSpawnCommands implements CommandExecutor, TabCompleter, L
             if (i < warps.size() - 1) line = line.append(Component.text(", ", NamedTextColor.DARK_GRAY));
         }
         player.sendMessage(line);
+    }
+
+    private void openMenu(Player viewer, int page) {
+        List<WarpStore.Warp> warps = usable(viewer);
+        Dialogs.Screen screen = Dialogs.screen("Warps");
+        if (warps.isEmpty()) screen.text("There are no warps yet.");
+        Screens.list(screen, warps, page, w -> screen.button(w.name(), icon(w), p -> {
+            MenuManager.close(p);
+            warp(p, new String[] {w.name()});
+        }), to -> openMenu(viewer, to));
+        if (viewer.hasPermission(SET)) {
+            screen.button("New warp here", Material.EMERALD, p -> Screens.type(p, "New warp", null, "Name", "", 24, "Set warp here", (q, name) -> {
+                if (store.get(name) != null) Msg.err(q, "There is already a warp called '" + name + "'.");
+                else setWarp(q, new String[] {name});
+                openMenu(q, 0);
+            }, q -> openMenu(q, 0)));
+            if (!warps.isEmpty()) screen.button("Change warps", Material.WRITABLE_BOOK, p -> openChange(p, 0));
+        }
+        screen.open(viewer);
+    }
+
+    private static Material icon(WarpStore.Warp w) {
+        if (w.location().toLocation() == null) return Material.BARRIER;
+        Material icon = Material.matchMaterial(w.icon());
+        return icon == null || !icon.isItem() ? Material.ENDER_PEARL : icon;
+    }
+
+    private void openChange(Player viewer, int page) {
+        Dialogs.Screen screen = Dialogs.screen("Change which warp?");
+        Screens.list(screen, usable(viewer), page, w -> screen.button(w.name(), icon(w), p -> openWarp(p, w.name())), to -> openChange(viewer, to));
+        screen.back(p -> openMenu(p, 0)).open(viewer);
+    }
+
+    private void openWarp(Player viewer, String name) {
+        WarpStore.Warp warp = store.get(name);
+        if (warp == null) {
+            openMenu(viewer, 0);
+            return;
+        }
+        String where = warp.location().describe();
+        Dialogs.screen(name).text(where)
+                .button("Move it here", Material.ENDER_PEARL, p -> Dialogs.confirm(p, "Move " + name + "?", "The warp will be where you stand now.", "Move it here", q -> {
+                    setWarp(q, new String[] {name});
+                    openMenu(q, 0);
+                }, q -> openWarp(q, name)))
+                .button("§cDelete", Material.BARRIER, p -> Dialogs.confirm(p, "Delete " + name + "?", where, "§cDelete", q -> {
+                    delWarp(q, new String[] {name});
+                    openMenu(q, 0);
+                }, q -> openWarp(q, name)))
+                .back(p -> openChange(p, 0)).open(viewer);
     }
 
     private void setWarp(Player player, String[] args) {

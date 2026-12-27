@@ -505,7 +505,7 @@ public final class GameplayModule {
         WorldKeeper worldKeeper = new WorldKeeper(plugin, db, worldStore);
         plugin.getServer().getPluginManager().registerEvents(worldKeeper, plugin);
         worlds = new WorldsModule(plugin, db, settings, modules, worldStore, worldKeeper, plots, islands, teleports, audit);
-        modules.bind("worlds", listenerModule("worlds", List.of(worlds, new BlastGuard(worlds::quiet)), worlds::start, worlds::stop));
+        modules.bind("worlds", listenerModule("worlds", List.of(worlds, new BlastGuard(w -> !w.getName().equals(com.mcserver.discordbot.game.arena.ArenasModule.DUELS) && worlds.quiet(w))), worlds::start, worlds::stop));
         bind("worlds", "worlds", worlds);
         worlds.figureCommands((world, name) -> {
             if (plugin.getCommand(name) == null) return false;
@@ -699,7 +699,19 @@ public final class GameplayModule {
         door.start();
         modules.bind("hub", listenerModule("hub", hub.listeners(), hub::start, hub::stop));
         bind("hub", "hub", hub);
-        bind("parkour", "hub", new com.mcserver.discordbot.game.parkour.ParkourCommand(plugin, settings, hub));
+        // Always on, idle while there is no parkour world.
+        com.mcserver.discordbot.game.hub.EndlessParkour courses = new com.mcserver.discordbot.game.hub.EndlessParkour(plugin, db, new com.mcserver.discordbot.game.hub.HubStore(db), settings, () -> null);
+        com.mcserver.discordbot.game.parkour.ParkourWorld parkourWorld = new com.mcserver.discordbot.game.parkour.ParkourWorld(courses, worlds::parkour,
+                p -> worlds.settled(p) && !matchKeeper.busy(p), worlds::goParkour, p -> {
+            if (running("hub") && hub.arrival() != null) p.performCommand("hub");
+            else worlds.goElsewhere(p);
+        }, () -> (int) settings.getInt("hub.parkour-race-jumps"));
+        worlds.parkourSpawn(parkourWorld::spawn);
+        plugin.getServer().getPluginManager().registerEvents(courses, plugin);
+        plugin.getServer().getPluginManager().registerEvents(parkourWorld, plugin);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, parkourWorld::tick, 20, 1);
+        com.mcserver.discordbot.game.parkour.ParkourCommand parkourCommand = new com.mcserver.discordbot.game.parkour.ParkourCommand(plugin, settings, hub, parkourWorld, () -> running("hub"));
+        bind("parkour", null, parkourCommand);
         com.mcserver.discordbot.game.sheep.SheepModule sheep = new com.mcserver.discordbot.game.sheep.SheepModule(plugin, settings, audit, p -> {
             if (matchKeeper.busy(p) || hunts.test(p)) return "Not during a match.";
             if (hub.onParkour(p.getUniqueId())) return "Not from the parkour.";
@@ -709,6 +721,11 @@ public final class GameplayModule {
         });
         modules.bind("sheep", listenerModule("sheep", sheep, sheep::start, sheep::stop));
         bind("sheep", "sheep", sheep);
+        com.mcserver.discordbot.game.arena.MinigamesScreen minigames = new com.mcserver.discordbot.game.arena.MinigamesScreen(arenas, sheep, this::running,
+                (world, module) -> worlds.off(world.getName(), module), parkourCommand::open, com.mcserver.discordbot.game.hub.EndlessParkour::running,
+                p -> p.hasPermission(com.mcserver.discordbot.game.hub.HubModule.ADMIN) && running("hub") && hub.ready());
+        arenas.menu(minigames::open);
+        bind("games", null, minigames);
         twists.sheep(sheep, () -> running("sheep"));
         com.mcserver.discordbot.game.troll.TrollModule troll = new com.mcserver.discordbot.game.troll.TrollModule(plugin, settings, audit, p -> {
             if (matchKeeper.busy(p) || hunts.test(p) || sheep.playing(p)) return "In a match.";

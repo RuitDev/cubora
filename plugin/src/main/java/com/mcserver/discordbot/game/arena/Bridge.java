@@ -58,6 +58,7 @@ final class Bridge {
     private final Set<Block> placed = new HashSet<>();
     private final Consumer<Bridge> done;
     private boolean over;
+    private boolean decided;
     private int ticks;
     private long since;
     private int entering;
@@ -80,6 +81,11 @@ final class Bridge {
 
     boolean practice() {
         return practice;
+    }
+
+    /** It was played to its end, and nobody left. */
+    boolean decided() {
+        return decided;
     }
 
     void begin(List<Player> players) {
@@ -147,7 +153,7 @@ final class Bridge {
             p.getInventory().addItem(new ItemStack(Material.SHEARS));
         } else if (!practice) {
             p.getInventory().addItem(new ItemStack(Material.IRON_SWORD), new ItemStack(Material.BOW), new ItemStack(Material.SHEARS),
-                    new ItemStack(Material.ARROW, 4));
+                    new ItemStack(Material.ARROW, 4), new ItemStack(Material.GOLDEN_APPLE, 3));
         }
         p.getInventory().addItem(new ItemStack(wool, 64), new ItemStack(wool, 64), new ItemStack(wool, 64));
         if (practice) return;
@@ -187,7 +193,9 @@ final class Bridge {
                 return;
             }
         }
-        if (ticks >= LIMIT_TICKS && !practice) end(score[0] == score[1] ? "Time is up. A draw." : "Time is up. " + name(score[0] > score[1] ? 0 : 1) + " wins.");
+        if (ticks < LIMIT_TICKS || practice) return;
+        decided = true;
+        end(score[0] == score[1] ? "Time is up. A draw." : "Time is up. " + name(score[0] > score[1] ? 0 : 1) + " wins.");
     }
 
     private boolean onGoal(Location at, int of) {
@@ -226,7 +234,8 @@ final class Bridge {
             Msg.info(p, line);
             p.sendActionBar(LegacyComponentSerializer.legacySection().deserialize("§c" + score[0] + " §7: §9" + score[1]));
         }
-        if (score[end] >= goals) end(by.getName() + " wins " + score[end] + " : " + score[1 - end] + ".");
+        decided = score[end] >= goals;
+        if (decided) end(by.getName() + " wins " + score[end] + " : " + score[1 - end] + ".");
         else for (Player p : here()) respawn(p);
     }
 

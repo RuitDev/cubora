@@ -1,8 +1,8 @@
 package com.mcserver.discordbot.game.help;
 
 import com.mcserver.discordbot.game.util.Msg;
-import com.mcserver.discordbot.game.gui.Items;
-import com.mcserver.discordbot.game.gui.MenuManager;
+import com.mcserver.discordbot.game.gui.Dialogs;
+import com.mcserver.discordbot.game.gui.Screens;
 import com.mcserver.discordbot.settings.SettingsService;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -39,7 +39,7 @@ public final class HelpMenuCommand implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         List<HelpTopics.Topic> topics = topicsFor(sender);
         if (args.length == 0 && sender instanceof Player player) {
-            MenuManager.open(player, this::root);
+            root(player);
             return true;
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("chat")) {
@@ -81,32 +81,38 @@ public final class HelpMenuCommand implements CommandExecutor, TabCompleter {
         });
     }
 
-    private MenuManager.Menu root(Player player) {
-        List<HelpTopics.Topic> topics = topicsFor(player);
-        MenuManager.Menu menu = new MenuManager.Menu("Help", 3);
-        int slot = 0;
-        for (HelpTopics.Topic topic : topics) {
+    private void root(Player viewer) {
+        Dialogs.Screen screen = Dialogs.screen("Help").columns(2);
+        for (HelpTopics.Topic topic : topicsFor(viewer)) {
             Material icon = Material.matchMaterial(topic.icon());
-            menu.set(slot++, Items.make(icon == null ? Material.BOOK : icon, "§e" + topic.title(),
-                            "§7" + topic.entries().size() + " commands"),
-                    e -> MenuManager.push(player, MenuManager.paged(topic.title(), entries(player, topic))));
+            screen.button(topic.title(), icon == null ? Material.BOOK : icon, p -> topic(p, topic));
         }
-        return menu;
+        screen.open(viewer);
     }
 
-    private List<MenuManager.Entry> entries(Player player, HelpTopics.Topic topic) {
-        List<MenuManager.Entry> list = new ArrayList<>();
+    private void topic(Player viewer, HelpTopics.Topic topic) {
+        Dialogs.Screen screen = Dialogs.screen(topic.title()).columns(2);
         for (HelpTopics.Entry entry : topic.entries()) {
             PluginCommand listed = plugin.getCommand(entry.command());
-            list.add(new MenuManager.Entry(
-                    Items.make(Material.PAPER, "§e" + listed.getUsage(),
-                            "§7" + listed.getDescription(), "§8Click to put it in your chat box"),
-                    e -> {
-                        MenuManager.close(player);
-                        player.sendMessage(line(player, listed));
-                    }));
+            screen.button("/" + listed.getName(), listed.getDescription(), Material.PAPER, p -> command(p, topic, listed));
         }
-        return list;
+        screen.back(this::root).open(viewer);
+    }
+
+    /** What the command does, with a line for what comes after its name. */
+    private void command(Player viewer, HelpTopics.Topic topic, PluginCommand listed) {
+        String name = listed.getName();
+        String usage = listed.getUsage();
+        String after = usage.contains(" ") ? usage.substring(usage.indexOf(' ') + 1).strip() : "";
+        Dialogs.Screen screen = Dialogs.screen("/" + name).text(listed.getDescription());
+        if (after.isEmpty()) screen.button("Use it now", Material.LIME_DYE, p -> Screens.leave(p, name));
+        else {
+            boolean fits = after.length() <= 40;
+            if (!fits) screen.text(usage);
+            screen.field("rest", fits ? after : "What comes after /" + name, "").submit("Use it now", Material.LIME_DYE,
+                    (p, values) -> Screens.leave(p, (name + " " + values.getOrDefault("rest", "")).strip()));
+        }
+        screen.back(p -> topic(p, topic)).open(viewer);
     }
 
     private static void sendTopics(CommandSender sender, List<HelpTopics.Topic> topics, String label) {

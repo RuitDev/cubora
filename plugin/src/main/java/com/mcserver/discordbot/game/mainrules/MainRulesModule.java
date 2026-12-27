@@ -2,6 +2,8 @@ package com.mcserver.discordbot.game.mainrules;
 
 import com.mcserver.discordbot.game.audit.AuditLog;
 import com.mcserver.discordbot.game.group.Clickable;
+import com.mcserver.discordbot.game.gui.Dialogs;
+import com.mcserver.discordbot.game.gui.Screens;
 import com.mcserver.discordbot.game.mode.ModeWorlds;
 import com.mcserver.discordbot.game.mode.SideGuard;
 import com.mcserver.discordbot.game.util.Lookup;
@@ -12,6 +14,7 @@ import com.mcserver.discordbot.settings.SettingsService;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.command.Command;
@@ -206,12 +209,22 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
         if (!open()) return;
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             Player p = Bukkit.getPlayer(who);
-            if (p == null || !p.hasPermission(CHANGE) || !open() || com.mcserver.discordbot.game.login.LoginModule.waiting(p)) return;
-            first().getPersistentDataContainer().set(asked, PersistentDataType.BYTE, (byte) 1);
-            Msg.info(p, "What happens to your things when you die? You can change this at any time with /keepinventory.");
-            Clickable.button(p, "Everyone keeps items and XP.", "[Keep inventory]", "/keepinventory on all");
-            Clickable.button(p, "Items drop on the ground, as usual.", "[Drop items]", "/keepinventory off all");
+            if (p != null) Screens.question(p, () -> p.hasPermission(CHANGE) && open() && !com.mcserver.discordbot.game.login.LoginModule.waiting(p), () -> ask(p));
         }, ASK_AFTER_TICKS);
+    }
+
+    private void ask(Player p) {
+        first().getPersistentDataContainer().set(asked, PersistentDataType.BYTE, (byte) 1);
+        if (Screens.asks(p)) {
+            Dialogs.screen("Keep your things when you die?").text("You can change this at any time with /keepinventory.")
+                    .button("Keep inventory", "Everyone keeps items and XP.", Material.TOTEM_OF_UNDYING, q -> q.performCommand("keepinventory on all"))
+                    .button("Drop items", "Items drop on the ground, as usual.", Material.CHEST, q -> q.performCommand("keepinventory off all"))
+                    .closeLabel("Decide later").open(p);
+            return;
+        }
+        Msg.info(p, "What happens to your things when you die? You can change this at any time with /keepinventory.");
+        Clickable.button(p, "Everyone keeps items and XP.", "[Keep inventory]", "/keepinventory on all");
+        Clickable.button(p, "Items drop on the ground, as usual.", "[Drop items]", "/keepinventory off all");
     }
 
     /** Whether nobody chose yet, here or in the launcher. */
@@ -229,13 +242,20 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
         String here = several && sender instanceof Player p && worlds.ids().contains(worlds.at(p)) ? worlds.at(p) : null;
         String word = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         if (!word.equals("on") && !word.equals("off")) {
-            Msg.info(sender, rule.text(is(here, rule)));
+            if (!(sender instanceof Player asks && sender.hasPermission(CHANGE) && Screens.asks(asks))) Msg.info(sender, rule.text(is(here, rule)));
             if (!sender.hasPermission(CHANGE)) return true;
             boolean next = !is(here, rule);
             String button = next ? "[Turn on]" : "[Turn off]";
             if (rule != Rule.KEEP_INVENTORY) button = next ? "[Open]" : "[Close]";
             String line = rule.command() + (next ? " on" : " off");
             if (!(sender instanceof Player p)) Msg.info(sender, rule.command() + " on|off [world|all]");
+            else if (Screens.asks(p)) {
+                String what = button.substring(1, button.length() - 1);
+                String run = line.substring(1);
+                Dialogs.Screen screen = Dialogs.screen(rule.label).text(rule.text(!next));
+                if (here != null) screen.button(what + " in this world", Material.GRASS_BLOCK, q -> q.performCommand(run));
+                screen.button(here != null ? what + " in every world" : what, next ? Material.LIME_DYE : Material.RED_DYE, q -> q.performCommand(run + " all")).open(p);
+            }
             else if (here == null) Clickable.button(p, "For the whole server.", button, line + " all");
             else {
                 Clickable.button(p, "In this world only.", button, line);

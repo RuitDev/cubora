@@ -4,6 +4,7 @@ import com.mcserver.discordbot.OldName;
 import com.mcserver.discordbot.compat.ServerCompat;
 import com.mcserver.discordbot.game.audit.AuditLog;
 import com.mcserver.discordbot.game.gui.Items;
+import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.gui.MenuManager;
 import com.mcserver.discordbot.game.mode.KeptState;
 import com.mcserver.discordbot.game.util.Lookup;
@@ -544,20 +545,19 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
     }
 
     private void voteMenu(Player viewer) {
-        MenuManager.open(viewer, MenuManager.paged("Who runs?", () -> {
-            List<MenuManager.Entry> out = new ArrayList<>();
-            for (Player p : players()) {
-                long n = votes.values().stream().filter(p.getUniqueId()::equals).count();
-                boolean mine = p.getUniqueId().equals(votes.get(viewer.getUniqueId()));
-                out.add(new MenuManager.Entry(Items.make(mine ? Material.DIAMOND_BOOTS : Material.LEATHER_BOOTS, 1, "§f" + p.getName(),
-                        List.of("§7Votes: " + n, "§eClick to vote")), click -> {
-                    if (!waitsHere(viewer) || !waiting.contains(p.getUniqueId())) return;
-                    votes.put(viewer.getUniqueId(), p.getUniqueId());
-                    MenuManager.refresh(viewer);
-                }));
-            }
-            return out;
-        }));
+        Dialogs.Screen screen = Dialogs.screen("Who runs?").text("One vote each.");
+        UUID mine = votes.get(viewer.getUniqueId());
+        for (Player p : players()) {
+            UUID u = p.getUniqueId();
+            long n = votes.values().stream().filter(u::equals).count();
+            String count = n == 0 ? "" : n == 1 ? " (1 vote" : " (" + n + " votes";
+            screen.player(p.getName() + (n == 0 ? "" : count + (u.equals(mine) ? ", yours)" : ")")), p.getName(), null, by -> {
+                if (!waitsHere(by)) return;
+                if (waiting.contains(u)) votes.put(by.getUniqueId(), u);
+                voteMenu(by);
+            });
+        }
+        screen.open(viewer);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -806,34 +806,34 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
     }
 
     private void menu(Player viewer) {
-        MenuManager.open(viewer, MenuManager.paged("Manhunt", () -> {
-            List<MenuManager.Entry> out = new ArrayList<>();
-            boolean manage = viewer.hasPermission(MANAGE);
-            for (Player p : players()) {
-                boolean runs = chosen.contains(p.getUniqueId());
-                List<String> lore = new ArrayList<>(List.of(runs ? "§aRuns" : chosen.isEmpty() ? "§7Runners are drawn" : "§cHunts"));
-                if (manage) lore.add("§eClick to change");
-                out.add(new MenuManager.Entry(Items.make(runs ? Material.DIAMOND_BOOTS : Material.IRON_SWORD, 1, "§f" + p.getName(), lore), !manage ? null : click -> {
-                    if (!viewer.hasPermission(MANAGE)) return;
-                    if (!chosen.remove(p.getUniqueId())) chosen.add(p.getUniqueId());
-                    MenuManager.refresh(viewer);
-                }));
-            }
-            return out;
-        }, menu -> {
-            boolean on = waiting.contains(viewer.getUniqueId());
-            menu.set(menu.bottomRow() + 2, Items.make(on ? Material.RED_BED : Material.LIME_BED, on ? "§cLeave the list" : "§aI want to play"), click -> {
-                if (on) leave(viewer);
-                else join(viewer);
-                MenuManager.refresh(viewer);
+        boolean manage = viewer.hasPermission(MANAGE);
+        boolean on = waiting.contains(viewer.getUniqueId());
+        List<Player> all = players();
+        Dialogs.Screen screen = Dialogs.screen("Manhunt").text(all.isEmpty() ? "Nobody is on the list yet." : chosen.isEmpty() ? "Players: " + all.size() + ". The runner is drawn." : "Players: " + all.size());
+        screen.button(on ? "Leave the list" : "I want to play", on ? Material.RED_BED : Material.LIME_BED, p -> {
+            if (on) leave(p);
+            else join(p);
+            later(p);
+        });
+        if (manage) screen.button("Start the hunt", Material.COMPASS, p -> {
+            MenuManager.close(p);
+            // Not from inside the click: a new map unloads the world they may stand in.
+            if (p.hasPermission(MANAGE)) Bukkit.getScheduler().runTask(plugin, () -> begin(p, List.of()));
+        });
+        for (Player p : all) {
+            UUID u = p.getUniqueId();
+            screen.player(chosen.contains(u) ? p.getName() + " (runner)" : p.getName(), p.getName(), manage ? "Runner or hunter" : null, by -> {
+                if (by.hasPermission(MANAGE) && !chosen.remove(u)) chosen.add(u);
+                menu(by);
             });
-            if (viewer.hasPermission(MANAGE)) {
-                menu.set(menu.bottomRow() + 6, Items.make(Material.COMPASS, "§aStart the hunt", "§7Click names above to choose who runs.", "§7Otherwise one runner is drawn."), click -> {
-                    MenuManager.close(viewer);
-                    if (viewer.hasPermission(MANAGE)) begin(viewer, List.of());
-                });
-            }
-        }));
+        }
+        screen.columns(1).open(viewer);
+    }
+
+    /** Joining may take the player to the waiting area, where a screen would be in the way. */
+    private void later(Player p) {
+        if (waitsHere(p)) MenuManager.close(p);
+        else if (hunt == null) menu(p);
     }
 
     @Override
