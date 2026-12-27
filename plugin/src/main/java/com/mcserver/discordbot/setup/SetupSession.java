@@ -20,6 +20,8 @@ final class SetupSession {
     boolean reviewed;
     /** The shared chat channel picked on the preview, or null. */
     String chatId;
+    /** Every channel is made again, and the ones that were there are offered for deletion. */
+    boolean fresh;
     /** The first time everything gets the new look; later a name an admin gave by hand stays. */
     boolean restyleFound;
     /** The old things on the screen now, and how many there are in all. Nothing else can be deleted. */
@@ -58,6 +60,6 @@ final class SetupSession {
     }
 
     SetupRunner.Order order() {
-        return new SetupRunner.Order(choices, chatId, restyleFound, delete);
+        return new SetupRunner.Order(choices, fresh ? null : chatId, restyleFound, fresh, delete);
     }
 }

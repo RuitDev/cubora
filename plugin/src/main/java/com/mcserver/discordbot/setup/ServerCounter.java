@@ -139,7 +139,7 @@ public final class ServerCounter {
         service.setSetting(guildId, RENAMES, before.stream().map(String::valueOf).collect(Collectors.joining(",")));
     }
 
-    /** One message in the announcements (or how-to-join) channel that always says how the server is. Posted once; a deleted one stays gone. */
+    /** One message in the status channel (announcements on a server built before there was one) that always says how the server is. Posted once; a deleted one stays gone. */
     private CompletableFuture<?> message(Guild guild, Now current) {
         String g = guild.getId();
         if ("false".equals(service.setting(g, STATUS_KEY))) return null;
@@ -158,7 +158,8 @@ public final class ServerCounter {
                 if (error instanceof ErrorResponseException e && e.getErrorResponse() == ErrorResponse.UNKNOWN_MESSAGE) service.setSetting(g, STATUS_PLACE, "gone");
             });
         }
-        var made = service.made(g).items().getOrDefault(SetupContent.JOIN, service.made(g).items().get("announcements"));
+        var items = service.made(g).items();
+        var made = items.getOrDefault(Blueprint.STATUS, items.getOrDefault(SetupContent.JOIN, items.get("announcements")));
         TextChannel channel = made == null ? null : guild.getTextChannelById(made.id());
         if (current == null || !place.isBlank() || channel == null || !channel.canTalk() || !posting.add(g)) return null;
         channel.sendMessageEmbeds(embed).queue(sent -> {

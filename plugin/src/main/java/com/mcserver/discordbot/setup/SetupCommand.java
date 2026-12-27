@@ -92,7 +92,7 @@ public class SetupCommand extends ListenerAdapter implements BotCommand, SlashCa
         }
         sessions.values().removeIf(SetupSession::expired);
         String id = newId();
-        SetupSession session = new SetupSession(id, guild.getId(), runner.service().choices(guild.getId()));
+        SetupSession session = newSession(id, guild);
         SetupScreens.Screen screen = screen(guild, session);
         sessions.put(id, session);
         event.replyEmbeds(screen.embed()).setComponents(screen.rows())
@@ -132,14 +132,26 @@ public class SetupCommand extends ListenerAdapter implements BotCommand, SlashCa
                     .setDescription("Type `/setup` whenever you want me to build it.").build()).setComponents(List.of()).queue();
             return;
         }
-        SetupSession session = new SetupSession(newId(), guild.getId(), runner.service().choices(guild.getId()));
-        session.step = SetupSession.Step.REVIEW;
+        SetupSession session = newSession(newId(), guild);
+        session.reviewed = true;
         sessions.put(session.id, session);
         synchronized (session) {
-            // A new empty server is built at once. Where there is something already, the plan is shown first.
-            if (runner.draft(guild, session.order()).untouched()) build(event, session);
-            else show(event, guild, session);
+            // A new empty server is built at once. Where there is something already, one question comes first: may it go?
+            if (!session.fresh || old(guild, session).isEmpty() || !runner.draft(guild, session.order()).ready()) build(event, session);
+            else {
+                session.step = SetupSession.Step.OLD;
+                show(event, guild, session);
+            }
         }
+    }
+
+    /** A server that has channels already and was never built starts from zero, unless the admin wants to keep them. */
+    private SetupSession newSession(String id, Guild guild) {
+        SetupChoices saved = runner.service().choices(guild.getId());
+        SetupSession session = new SetupSession(id, guild.getId(), saved);
+        session.restyleFound = false;
+        session.fresh = saved == null && !ServerBuilder.snapshot(guild).untouched();
+        return session;
     }
 
     private static String newId() {
@@ -162,7 +174,7 @@ public class SetupCommand extends ListenerAdapter implements BotCommand, SlashCa
             case "back.uses", "go.uses" -> s.step = SetupSession.Step.USES;
             case "go.look" -> s.step = SetupSession.Step.LOOK;
             case "go.review" -> s.step = SetupSession.Step.REVIEW;
-            case "restyle" -> s.restyleFound = !s.restyleFound;
+            case "fresh" -> s.fresh = !s.fresh;
             case "go.customize" -> {
                 Theme base = runner.library().base(c);
                 if (base != null) {
@@ -216,6 +228,7 @@ public class SetupCommand extends ListenerAdapter implements BotCommand, SlashCa
                 old(event.getGuild(), s);
             }
             case "old.keep" -> {
+                s.fresh = false;
                 s.delete = Set.of();
                 build(event, s);
                 return;
@@ -328,11 +341,12 @@ public class SetupCommand extends ListenerAdapter implements BotCommand, SlashCa
             return;
         }
         String mention = event.getUser().getAsMention();
+        boolean question = runner.service().isQuestion(guild.getId(), event.getMessageId());
         // The first answer to the press goes out before the worker may edit it.
         event.deferEdit().queue();
         boolean started = runner.start(guild, s.order(), event.getUser().getId(),
                 embed -> event.getHook().editOriginalEmbeds(embed).queue(ok -> { }, err -> { }),
-                (summary, result) -> deliver(event, summary, mention, result, s.delete));
+                (summary, result) -> deliver(event, summary, mention, result, question || s.delete.contains(event.getChannel().getId())));
         if (!started) {
             event.getHook().sendMessage("This server is being built right now. Wait for it to finish, then run `/setup` again.")
                     .setEphemeral(ReplyPolicy.isPrivate(ReplyPolicy.Surface.ERROR)).queue();
@@ -344,16 +358,18 @@ public class SetupCommand extends ListenerAdapter implements BotCommand, SlashCa
     }
 
     /**
-     * Shows the summary: in the setup message, else as a follow-up, else in a direct message. Only when all three fail
+     * Shows the summary: in the setup message, or in the staff channel when that message is gone, else as a follow-up, else in a direct message. Only when all three fail
      * does a short notice with the counts go into the channel, so nobody waits for a build that already ended.
      */
-    private static void deliver(ButtonInteractionEvent event, MessageEmbed summary, String mention, ServerBuilder.Result result, Set<String> deleted) {
-        // The setup message went with its channel: the summary goes to the new staff channel, which only staff can read.
-        String staff = result == null || !deleted.contains(event.getChannel().getId()) ? null
+    private static void deliver(ButtonInteractionEvent event, MessageEmbed summary, String mention, ServerBuilder.Result result, boolean gone) {
+        // The setup message is gone, by itself or with its channel: the summary goes to the new staff channel, which only staff can read.
+        String staff = result == null || !gone ? null
                 : result.ids().getOrDefault("staff-chat", result.ids().get("logs"));
         TextChannel place = staff == null ? null : event.getGuild().getTextChannelById(staff);
         if (place != null && place.canTalk()) {
             place.sendMessage(mention).addEmbeds(summary).queue(ok -> { }, err -> { });
+            event.getHook().sendMessage("✅ Your server is ready.")
+                    .setEphemeral(ReplyPolicy.isPrivate(ReplyPolicy.Surface.PERSONAL_RESULT)).queue(ok -> { }, err -> { });
             return;
         }
         event.getHook().editOriginalEmbeds(summary).setComponents(List.of()).queue(ok -> { }, editError ->

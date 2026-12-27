@@ -79,6 +79,15 @@ class BlueprintTest {
     }
 
     @Test
+    void everyServerStartsWithTheSameUsefulCategory() {
+        for (Blueprint.Audience audience : Blueprint.Audience.values()) {
+            Theme.CategoryDef first = compose(audience, Blueprint.Size.SMALL).categories().get(0);
+            assertEquals("info", first.key());
+            assertTrue(first.channels().stream().map(Theme.ChannelDef::key).toList().containsAll(List.of("welcome", "status", "links")));
+        }
+    }
+
+    @Test
     void theModerationLogFallsBackToTheOneLogOfASmallServer() {
         assertEquals("logs", compose(Blueprint.Audience.FRIENDS, Blueprint.Size.SMALL).bindings().get("log-channel"));
         assertEquals("mod-logs", compose(Blueprint.Audience.COMMUNITY, Blueprint.Size.MEDIUM).bindings().get("log-channel"));

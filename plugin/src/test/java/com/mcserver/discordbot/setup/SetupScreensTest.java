@@ -83,10 +83,25 @@ class SetupScreensTest {
         SetupScreens.Screen screen = screens.draw(s, null);
         String text = screen.embed().getDescription();
         for (OldThings.Old one : s.listed) assertTrue(text.contains("`#" + one.name() + "`"));
-        assertTrue(text.contains((500 - s.listed.size()) + " more do not fit here and will stay"));
+        assertTrue(text.contains((500 - s.listed.size()) + " more do not fit here and will stay."));
         assertFalse(button(screen, "Delete these " + s.listed.size() + " and build").isDisabled());
         assertTrue(s.order().delete().isEmpty(), "nothing is agreed to before the button is pressed");
         assertEquals("`#old-'news'`\n", OldThings.line(OLD.get(0)));
+    }
+
+    @Test
+    void startingFromZeroSaysWhatIsLost() {
+        SetupSession s = new SetupSession("abc", "1", null);
+        s.step = SetupSession.Step.OLD;
+        s.fresh = true;
+        s.listed = OLD;
+        s.oldTotal = OLD.size();
+        SetupScreens.Screen screen = screens.draw(s, null);
+        String text = screen.embed().getDescription();
+        assertTrue(text.contains("every message") && text.contains("invite links"));
+        button(screen, "Delete these 2 and build");
+        s.chatId = "5";
+        assertEquals(null, s.order().chatId(), "an old chat is not picked when every channel is new");
     }
 
     @Test
@@ -95,9 +110,9 @@ class SetupScreensTest {
             assertEquals(null, ServerAddress.problem(good), good);
         }
         for (String bad : List.of("two words", "a`b", "@everyone", "https://x.y", "x:port", "-a.com")) assertTrue(ServerAddress.problem(bad) != null, bad);
-        String how = SetupContent.howToJoin(java.util.Map.of("chat", "5"), "play.example.com", "", "1.21.11");
+        String how = SetupContent.welcome(java.util.Map.of("chat", "5"), "play.example.com", "", "1.21.11");
         assertTrue(how.contains("\nplay.example.com\n") && how.contains("1.21.11") && how.contains("Add Server"));
-        assertTrue(SetupContent.howToJoin(java.util.Map.of("chat", "5"), "", "phone.example.com:4321", "1.21.11").contains("port `4321`"));
+        assertTrue(SetupContent.welcome(java.util.Map.of("chat", "5"), "", "phone.example.com:4321", "1.21.11").contains("port `4321`"));
     }
 
     @Test
@@ -140,7 +155,7 @@ class SetupScreensTest {
                 buttons(screens.draw(s, draft(choices, found, List.of()))).forEach(b -> drawn.add(b.getCustomId().split(":", 3)[2]));
             }
         }
-        assertTrue(drawn.contains("build") && drawn.contains("who.friends") && drawn.contains("restyle"));
+        assertTrue(drawn.contains("build") && drawn.contains("who.friends") && drawn.contains("fresh"));
         for (String action : drawn) assertTrue(command.contains("\"" + action + "\""), action + " has no handler");
     }
 

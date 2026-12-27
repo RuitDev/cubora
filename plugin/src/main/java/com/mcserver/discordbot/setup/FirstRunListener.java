@@ -67,15 +67,14 @@ public class FirstRunListener extends ListenerAdapter {
                 return;
             }
             MessageEmbed embed = EmbedUtil.base().setTimestamp(null)
-                    .setTitle("👋 Do you want me to build your Discord server?")
-                    .setDescription("I make everything a Minecraft server needs: chat that is shared with the game, memes, voice rooms, support with"
-                            + " ticket buttons, a tutorial, and ranks.\n\n**Using the Cubora launcher?** Do it there, it is easier: **Discord bot**,"
-                            + " then **Build the server**. You see the whole plan first.\n\nNo launcher? Use the buttons here. I only delete what you tell me to.")
+                    .setTitle("👋 Hi! Shall I set up this Discord server?")
+                    .setDescription("Press the button and I make everything: a chat shared with Minecraft, voice rooms, support and ranks."
+                            + (ServerBuilder.snapshot(guild).untouched() ? "" : "\n\nThe channels that are here now make room for the new ones. I show you which, and ask once more before I delete them."))
                     .build();
             channel.sendMessage("<@" + guild.getOwnerId() + ">").addEmbeds(embed).setComponents(ActionRow.of(
-                    Button.success(SetupScreens.YES, "Build it from here").withEmoji(Emoji.fromUnicode("✨")),
+                    Button.success(SetupScreens.YES, "Build my server").withEmoji(Emoji.fromUnicode("✨")),
                     Button.primary(SetupScreens.OPEN, "Let me choose first"),
-                    Button.secondary(SetupScreens.NO, "No, thanks"))).queue(ok -> { }, err -> writeToOwner(guild));
+                    Button.secondary(SetupScreens.NO, "No, thanks"))).queue(sent -> setup.storeQuestion(id, sent.getChannelId(), sent.getId()), err -> writeToOwner(guild));
         } catch (RuntimeException e) {
             warn.accept("Could not ask about the setup in " + guild.getName() + ": " + e.getMessage());
         }
@@ -84,9 +83,8 @@ public class FirstRunListener extends ListenerAdapter {
     private static void writeToOwner(Guild guild) {
         MessageEmbed embed = EmbedUtil.base()
                 .setTitle("👋 Thanks for adding Cubora to " + guild.getName())
-                .setDescription("In the Cubora launcher open **Discord bot**, then **Build the server**. Without the launcher, type **/setup** there."
-                        + " You see everything before I make it.\n\n"
-                        + "The easiest way is to give my role **Administrator**, which the invite link asks for.")
+                .setDescription("Type **/setup** there and I build the whole server for you.\n\n"
+                        + "I can't write in any channel yet. The easiest way is to give my role **Administrator**, which the invite link asks for.")
                 .build();
         guild.retrieveOwner().queue(owner -> owner.getUser().openPrivateChannel().queue(
                 dm -> dm.sendMessageEmbeds(embed).queue(ok -> { }, err -> { }), err -> { }), err -> { });

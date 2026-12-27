@@ -43,7 +43,10 @@ public final class SetupRemote {
         if (given.containsKey("uses")) choices = choices.withUses(Arrays.asList(given.get("uses").split(",")));
         if (given.containsKey("look")) choices = choices.withLook(given.get("look"));
         session.choices = choices;
-        if (given.containsKey("names")) session.restyleFound = given.get("names").equals("new");
+        if (given.containsKey("names")) {
+            session.restyleFound = given.get("names").equals("new");
+            session.fresh = given.get("names").equals("fresh");
+        }
         return session;
     }
 
@@ -53,7 +56,7 @@ public final class SetupRemote {
         SetupChoices c = session.choices;
         DataObject out = DataObject.empty().put("id", guild.getId()).put("built", runner.service().isConfigured(guild.getId()))
                 .put("choices", DataObject.empty().put("audience", c.audience().key()).put("size", c.size().key())
-                        .put("uses", DataArray.fromCollection(c.uses())).put("look", c.look()).put("names", session.restyleFound ? "new" : "keep"))
+                        .put("uses", DataArray.fromCollection(c.uses())).put("look", c.look()).put("names", session.fresh ? "fresh" : session.restyleFound ? "new" : "keep"))
                 .put("address", runner.service().address(guild.getId()));
         DataArray audiences = DataArray.empty();
         for (Blueprint.Audience a : Blueprint.Audience.values()) audiences.add(question(a.key(), a.emoji(), a.label(), a.about()).put("uses", DataArray.fromCollection(a.usualUses())));
