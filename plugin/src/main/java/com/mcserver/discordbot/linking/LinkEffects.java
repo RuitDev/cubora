@@ -32,16 +32,12 @@ public class LinkEffects {
         this.skinRender = skinRender;
     }
 
-    /** The "Account Linked" embed, with the player's skin when {@code linked.skin-render} is on. */
+    /** The short "Account linked" embed, with the player's head when {@code linked.skin-render} is on. */
     public MessageEmbed linkedEmbed(UUID uuid, String minecraftName) {
         EmbedBuilder embed = EmbedUtil.base()
-                .setTitle("✅ Account Linked")
-                .setDescription("Your Discord account is now connected to **" + minecraftName + "**.");
-        if (skinRender) {
-            embed.setImage(SkinRender.body(uuid, minecraftName))
-                    .setThumbnail(SkinRender.avatar(uuid, minecraftName, 64))
-                    .setFooter("Discord doesn't let bots change another account's avatar, so here's your skin instead.");
-        }
+                .setTitle("✅ Account linked")
+                .setDescription("**" + minecraftName + "**");
+        if (skinRender) embed.setThumbnail(SkinRender.avatar(uuid, minecraftName, 64));
         return embed.build();
     }
 
@@ -59,7 +55,7 @@ public class LinkEffects {
         onChange.accept(discordId);
     }
 
-    /** {@link #applyLink} plus a DM with the skin render - for links finished in Minecraft, where Discord has no channel to answer in. */
+    /** {@link #applyLink} plus a DM with the head - for links finished in Minecraft, where Discord has no channel to answer in. */
     public void notifyLinked(String discordId, UUID uuid, String minecraftName) {
         applyLink(discordId, minecraftName);
         JDA api = jda.get();

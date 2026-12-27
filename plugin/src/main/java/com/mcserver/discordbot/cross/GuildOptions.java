@@ -78,7 +78,6 @@ public final class GuildOptions {
                     channel(ChatBridge.SETTING_KEY, "Channel for Minecraft chat", "", Use.POST),
                     on("bridge.server-silent", "Server online and offline without a sound", "For every Discord server.", false),
                     on("bridge.join-quit-silent", "Joins and leaves without a sound", "For every Discord server.", false),
-                    on("bridge.world-tag", "Say which world a chat line came from", "A small line under it. For every Discord server.", true),
                     choice(ConsoleChannel.SETTING, "Console channel", ConsoleChannel.ABOUT, "off", List.of("off", "staff", "everyone"))),
             group(null, "Joining Minecraft", "Shown in the chat and at the top of the channel list. Everyone gets a message when it changes.",
                     text(SetupService.ADDRESS_KEY, "Server address", "What people type into Minecraft.", "", 100),

@@ -183,7 +183,6 @@ public final class ModuleCatalog {
         }
         r.define(SettingDefinition.bool("bridge.server-silent", BridgeEvent.MODULE, false, null, "Server online and offline messages make no sound."));
         r.define(SettingDefinition.bool("bridge.join-quit-silent", BridgeEvent.MODULE, false, null, "Join and leave messages make no sound."));
-        r.define(SettingDefinition.bool("bridge.world-tag", BridgeEvent.MODULE, true, null, "Say under a chat line which world it came from."));
         r.define(SettingDefinition.string(com.mcserver.discordbot.bridge.ConsoleChannel.SETTING, BridgeEvent.MODULE, "off", 8, null,
                 com.mcserver.discordbot.bridge.ConsoleChannel.ABOUT));
         // Discord community modules. On by default: each does nothing in a server until staff set it up there,
