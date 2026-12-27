@@ -1,7 +1,5 @@
 package com.mcserver.discordbot.game.gui;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
 import com.mcserver.discordbot.game.util.Msg;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -18,6 +16,7 @@ import org.bukkit.inventory.ItemStack;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -133,61 +132,44 @@ public final class Dialogs implements CommandExecutor, Listener {
     }
 
     private static String json(Player player, Screen screen, String key, List<Consumer<Player>> actions) {
-        JsonObject root = new JsonObject();
-        root.addProperty("type", "minecraft:multi_action");
-        root.addProperty("title", Msg.tr(player, screen.title));
-        root.addProperty("pause", false);
-        root.addProperty("columns", screen.columns);
+        Map<String, Object> root = map("type", "minecraft:multi_action", "title", Msg.tr(player, screen.title),
+                "pause", false, "columns", screen.columns);
         if (!screen.body.isEmpty()) {
-            JsonArray body = new JsonArray();
+            List<Object> body = new ArrayList<>();
             for (String line : screen.body) {
-                JsonObject text = new JsonObject();
-                text.addProperty("type", "minecraft:plain_message");
-                text.addProperty("contents", Msg.tr(player, line));
-                text.addProperty("width", 310);
-                body.add(text);
+                body.add(map("type", "minecraft:plain_message", "contents", Msg.tr(player, line), "width", 310));
             }
-            root.add("body", body);
+            root.put("body", body);
         }
-        JsonArray buttons = new JsonArray();
+        List<Object> buttons = new ArrayList<>();
         int width = screen.columns == 1 ? 250 : screen.columns == 2 ? 150 : 100;
         for (Button b : screen.buttons) {
-            JsonObject label = new JsonObject();
-            label.addProperty("text", Msg.tr(player, b.label) + (b.state == null ? "" : ": "));
+            Map<String, Object> label = map("text", Msg.tr(player, b.label) + (b.state == null ? "" : ": "));
             if (b.state != null) {
-                JsonObject state = new JsonObject();
-                state.addProperty("text", Msg.tr(player, b.state));
-                state.addProperty("color", b.on ? "green" : "red");
-                JsonArray extra = new JsonArray();
-                extra.add(state);
-                label.add("extra", extra);
+                label.put("extra", List.of(map("text", Msg.tr(player, b.state), "color", b.on ? "green" : "red")));
             }
-            JsonObject button = button(label, width, key, actions, b.action);
-            if (b.tooltip != null) button.addProperty("tooltip", Msg.tr(player, b.tooltip));
+            Map<String, Object> button = button(label, width, key, actions, b.action);
+            if (b.tooltip != null) button.put("tooltip", Msg.tr(player, b.tooltip));
             buttons.add(button);
         }
-        if (buttons.isEmpty()) { // a screen needs one
-            JsonObject label = new JsonObject();
-            label.addProperty("text", "OK");
-            buttons.add(button(label, width, key, actions, p -> { }));
-        }
-        root.add("actions", buttons);
-        JsonObject exit = new JsonObject();
-        exit.addProperty("text", Msg.tr(player, screen.back == null ? "Close" : "Back"));
-        root.add("exit_action", button(exit, 200, key, actions, screen.back == null ? p -> { } : screen.back));
-        return root.toString();
+        if (buttons.isEmpty()) buttons.add(button(map("text", "OK"), width, key, actions, p -> { })); // a screen needs one
+        root.put("actions", buttons);
+        root.put("exit_action", button(map("text", Msg.tr(player, screen.back == null ? "Close" : "Back")), 200, key, actions,
+                screen.back == null ? p -> { } : screen.back));
+        return Json.write(root);
     }
 
-    private static JsonObject button(JsonObject label, int width, String key, List<Consumer<Player>> actions, Consumer<Player> run) {
-        JsonObject click = new JsonObject();
-        click.addProperty("type", "minecraft:run_command");
-        click.addProperty("command", COMMAND + " " + key + " " + actions.size());
+    private static Map<String, Object> button(Map<String, Object> label, int width, String key, List<Consumer<Player>> actions,
+                                              Consumer<Player> run) {
+        Map<String, Object> click = map("type", "minecraft:run_command", "command", COMMAND + " " + key + " " + actions.size());
         actions.add(run);
-        JsonObject button = new JsonObject();
-        button.add("label", label);
-        button.addProperty("width", width);
-        button.add("action", click);
-        return button;
+        return map("label", label, "width", width, "action", click);
+    }
+
+    private static Map<String, Object> map(Object... pairs) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < pairs.length; i += 2) out.put((String) pairs[i], pairs[i + 1]);
+        return out;
     }
 
     @Override
