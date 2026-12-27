@@ -23,3 +23,5 @@ config.local.yml
 # build junk
 javac.*.args
 dependency-reduced-pom.xml
+
+CLAUDE.md

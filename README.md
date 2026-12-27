@@ -4,7 +4,7 @@
 
 # Cubora - Launch your Minecraft server within minutes
 
-**by Botikaó**
+**by Ruit**
 
 **Everything is open source. Let's revive peak Minecraft.**
 

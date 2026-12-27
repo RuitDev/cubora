@@ -59,7 +59,7 @@ function launcherPage() {
       updateLauncherButton('Look for an update')),
     supportPanel(),
     h('div.panel', h('h2', 'Licence'),
-      h('p', 'Cubora by botikaolife and contributors.'),
+      h('p', 'Cubora by Ruit and contributors.'),
       h('p.help', 'Free software under the AGPL, version 3 or later, without any warranty. You may share and change it if you keep the source code open and this credit.'),
       h('div.row', link('source', 'Source code'), link('licence', 'Licence and terms'))),
     h('p.small', `Cubora Launcher ${version}. These choices are for this computer and count for all your servers.`));

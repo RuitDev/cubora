@@ -1,15 +1,15 @@
 # Architecture
 
-## Current runtime (source-backed)
+## Runtime
 
-- Active product: `plugin/` Maven project.
+- The plugin is the Maven project in `plugin/`.
 - Platform: Paper 1.20.1 and newer. The build uses the 1.20.1 API and Java 17 on purpose, so the compiler rejects calls the oldest version lacks. Calls that differ on newer versions go through `compat/ServerCompat`.
 - Discord: JDA 6 embedded in the plugin.
 - Storage: SQLite bundled with the plugin.
 - Main package: `com.mcserver.discordbot`.
 - Default artifact: `plugin/target/cubora.jar`.
 
-The embedded bot starts and stops with the Minecraft server process. If Paper is offline, the embedded Discord bot is offline too. Do not imply it is a separate always-on hosted bot.
+The embedded bot starts and stops with the Minecraft server process. It is not a separate, always-on hosted bot.
 
 ## How the code is organised
 
@@ -86,8 +86,6 @@ Vault, PlaceholderAPI, LuckPerms, Geyser/Floodgate, WorldEdit/FAWE and region to
 - No continuous full-table or whole-world scans for simple status display.
 - Profile actual bottlenecks before optimizing unrelated code.
 
-## Packaging and CI
+## Packaging
 
-Avoid automatic polling, scheduled builds and repeated test loops. Build once when a change is done. The same source gives the same jar, byte for byte (`project.build.outputTimestamp`).
-
-GitHub Actions are started by hand.
+The same source gives the same jar, byte for byte (`project.build.outputTimestamp`). GitHub Actions are started by hand.

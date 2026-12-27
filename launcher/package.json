@@ -26,7 +26,7 @@
   "build": {
     "appId": "io.github.botikaolife.cubora",
     "productName": "Cubora Launcher",
-    "copyright": "Copyright (C) 2026 botikaolife and Cubora contributors, AGPL-3.0-or-later",
+    "copyright": "Copyright (C) 2026 Ruit and Cubora contributors, AGPL-3.0-or-later",
     "files": [
       "src/**/*",
       "package.json"
