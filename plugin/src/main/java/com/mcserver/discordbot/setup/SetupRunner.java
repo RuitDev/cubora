@@ -94,7 +94,7 @@ public class SetupRunner {
     }
 
     /** What a build that runs now is doing, or null. */
-    String progress(String guildId) {
+    public String progress(String guildId) {
         return progress.get(guildId);
     }
 

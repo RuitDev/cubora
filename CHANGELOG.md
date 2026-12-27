@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Discord: the setup asks which Discord server to build and whether to start fresh; with several servers none is chosen for you.
+- Discord: a channel is no longer taken for another one because of a shared word.
+- Discord: built servers have a #cubora channel with links; it is put back if deleted.
+- Discord: chat lines no longer say which world they came from (the setting is gone).
+- Discord: the "Account linked" message is short and shows only the head.
+- Launcher: ready for a "Playing Cubora" Discord status (needs the project's Discord application id).
+
 ### Added
 - Password login: players are blind until they have registered or logged in (`login.blindness`).
 

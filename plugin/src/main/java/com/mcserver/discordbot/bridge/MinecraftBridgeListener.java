@@ -36,8 +36,7 @@ public class MinecraftBridgeListener implements Listener {
         if (!bridge.relays(BridgeEvent.CHAT)) return;
         String text = PLAIN.serialize(event.message()).trim();
         if (text.isEmpty()) return;
-        bridge.sendChat(event.getPlayer().getName(), event.getPlayer().getUniqueId(), text,
-                bridge.worldTag() ? BridgeFormat.worldName(event.getPlayer().getWorld().getName()) : "");
+        bridge.sendChat(event.getPlayer().getName(), event.getPlayer().getUniqueId(), text);
     }
 
     // A plugin that blanks the join message (vanish) is hiding the player, so Discord stays quiet too.

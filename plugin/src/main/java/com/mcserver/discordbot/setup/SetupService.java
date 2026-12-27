@@ -118,7 +118,7 @@ public class SetupService {
     /** The locked channels: they are ours, and so never "old". */
     Set<String> infoChannels(String guildId) {
         // The console channel is no part of a build either, and never "old".
-        return java.util.stream.Stream.concat(INFO_CHANNEL_KEYS.stream(), java.util.stream.Stream.of(ConsoleChannel.CHANNEL_KEY))
+        return java.util.stream.Stream.concat(INFO_CHANNEL_KEYS.stream(), java.util.stream.Stream.of(ConsoleChannel.CHANNEL_KEY, SocialLinks.CHANNEL_KEY))
                 .map(key -> infoChannel(guildId, key)).filter(id -> !id.isBlank()).collect(java.util.stream.Collectors.toSet());
     }
 

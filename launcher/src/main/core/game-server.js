@@ -178,6 +178,8 @@ class GameServer extends EventEmitter {
       if (state === 'stopping') this.ready = false;
       if (state === 'starting') this.expectedMs = this.guessStart();
       if (state === 'running') this.tellAddress();
+      // The bot can be online before the server is ready.
+      if (state === 'running' && this.botOnline) this.firstDiscordBuild().catch((error) => this.complain(error));
       if (state === 'starting') this.soundsGiven = sounds.stamp(this.store.serverDir);
       this.changed();
     });
@@ -192,6 +194,7 @@ class GameServer extends EventEmitter {
       if (!this.botOnline && BOT_ONLINE.test(line)) {
         this.botOnline = true;
         this.tellAddress();
+        this.firstDiscordBuild().catch((error) => this.complain(error));
         this.changed();
       }
       if (!this.bedrockReady && BEDROCK_READY.test(line)) {
@@ -415,6 +418,20 @@ class GameServer extends EventEmitter {
     const setup = discordSettings.parseSetup(line);
     if (!setup) throw new UserError(discordSettings.isAnswer(line || '') ? discordSettings.answer(line).text : 'Cubora did not answer. It may be too old for this: look under Server settings, Updates.');
     return setup;
+  }
+
+  /** The build that was asked for while the server was set up. Tried once: it may delete channels. */
+  async firstDiscordBuild() {
+    const wanted = this.store.data.pendingDiscordBuild;
+    if (!wanted || this.server.state !== 'running') return;
+    this.store.set({ pendingDiscordBuild: null });
+    try {
+      // Roles stay: the question was about channels.
+      const old = wanted.fresh ? (await this.readDiscordSetup(wanted.guild, {})).old.filter((one) => one.kind !== 'role').map((one) => one.id) : [];
+      await this.buildDiscord(wanted.guild, {}, old);
+    } catch (error) {
+      throw new UserError(`Your Discord server was not built. You can do it on the Discord bot page. ${error.message}`);
+    }
   }
 
   buildDiscord(id, given, old) {
@@ -795,7 +812,7 @@ class GameServer extends EventEmitter {
   }
 
   /** Downloads and places everything. `ours` is true when this goes on with an attempt that was interrupted. */
-  async install(plan, { bot, ours }) {
+  async install(plan, { bot, discordBuild, ours }) {
     const { root, version, from, settings } = plan;
     await this.job('install', async (options) => {
       const serverDir = path.join(root, 'server');
@@ -826,6 +843,7 @@ class GameServer extends EventEmitter {
       properties.write(this.file('server.properties'), found ? { 'server-ip': '', 'server-port': '25565' } : settings);
       await this.acceptEula();
       if (bot) this.keepToken(bot);
+      if (discordBuild) this.store.set({ pendingDiscordBuild: { guild: String(discordBuild.guild), fresh: discordBuild.fresh === true } });
       this.store.set({
         installed: true, paper: installed, plugin, javaPath, memoryMb: plan.memoryMb, owner: plan.owner,
         // Cubora's own choices stay when the server already had it.

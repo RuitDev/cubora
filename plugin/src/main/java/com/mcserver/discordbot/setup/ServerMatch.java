@@ -43,8 +43,8 @@ public final class ServerMatch implements SetupPlanner.Existing {
     }
 
     /** Names people give their main chat, best guess first. */
-    private static final List<String> CHAT_NAMES = List.of("general", "chat", "general-chat", "main-chat", "main",
-            "minecraft-chat", "mc-chat", "server-chat", "global-chat", "global", "általános", "lobby", "talk");
+    private static final List<String> CHAT_NAMES = List.of("general", "chat", "general-chat", "main-chat",
+            "minecraft-chat", "mc-chat", "server-chat", "általános");
 
     private final Snapshot server;
     private final MadeItems made;
@@ -124,7 +124,9 @@ public final class ServerMatch implements SetupPlanner.Existing {
         }
         String plain = plain(name);
         for (Thing thing : server.things()) {
-            if (free(thing, type) && !plain.isEmpty() && (plain(thing.name()).equals(plain) || plain(thing.name()).equals(key))) return thing;
+            if (free(thing, type) && !plain.isEmpty() && (plain(thing.name()).equals(plain)
+                    // The key is the usual English name. Not for categories and voice rooms: their keys are everyday words.
+                    || (type == SetupPlanner.Type.TEXT || type == SetupPlanner.Type.ROLE) && plain(thing.name()).equals(key))) return thing;
         }
         if (!key.equals(Blueprint.CHAT) || type != SetupPlanner.Type.TEXT) return null;
         for (String guess : CHAT_NAMES) {
