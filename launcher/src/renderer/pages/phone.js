@@ -5,7 +5,7 @@
 async function readPhone() {
   try {
     app.values.phone = await call('phone');
-    if (app.page === 'phone') render();
+    if (['phone', 'home'].includes(app.page)) render();
   } catch { /* the switch then waits */ }
 }
 
@@ -25,20 +25,40 @@ async function showPhoneCode(event) {
 /** For the home page, because the page itself is easy to miss in the menu. */
 function phoneCard() {
   return h('div.panel.line', { id: 'phone-card' },
-    h('div', h('strong', 'Control from your phone'), h('p.help', 'Start, stop, players, worlds and more on your phone. Scan a QR code and it is ready, on Android and iPhone.')),
+    h('span.phone-icon', { 'aria-hidden': 'true' }),
+    h('div.grow', h('strong', 'Control from your phone'), h('p.help', 'Scan a QR code. Works on Android and iPhone.')),
     h('div.row', h('button.link', { id: 'phone-settings', onclick: () => go('phone') }, 'Phone control'),
-      h('button.primary', { id: 'phone-code', onclick: async (event) => { if (await showPhoneCode(event)) go('phone'); } }, 'Show the QR code')));
+      h('button.primary', { id: 'phone-code', onclick: async (event) => {
+        if (!(await showPhoneCode(event))) return;
+        // Anything in the way (no network yet) is explained on the page itself.
+        if (!app.values.phone?.pairing) return go('phone');
+        app.values.homeCode = true;
+        render();
+        $('home-code')?.scrollIntoView({ block: 'center' });
+        return undefined;
+      } }, 'Show the QR code')));
+}
+
+/** The QR code under the numbers on Home, once asked for. */
+function homeCode() {
+  const info = app.values.phone;
+  if (!app.values.homeCode || !info?.pairing) return null;
+  return h('div', { id: 'home-code' }, pairPanel(info, phoneChange));
+}
+
+async function phoneChange(event, ...request) {
+  const now = await act(event, () => call(...request));
+  if (now) app.values.phone = now;
+  render();
 }
 
 function phonePage() {
   const info = app.values.phone;
   if (!info) return h('section', head('Phone control'), h('p.help', 'One moment…'));
-  const change = async (event, ...request) => {
-    const now = await act(event, () => call(...request));
-    if (now) app.values.phone = now;
-    render();
-  };
+  const change = phoneChange;
   return h('section', head('Phone control'),
+    !info.on && h('div.panel', h('h2', 'Pair your phone'), h('p', 'Show the QR code and scan it with your phone. That is all.'),
+      h('div.row', h('button.primary.big', { id: 'pair-first', onclick: async (event) => { await showPhoneCode(event); render(); } }, 'Show the QR code'))),
     h('div.panel', h('label.line', h('span', h('strong', 'Control your servers from your phone'),
       h('span.help.block', 'Start and stop, players, worlds, performance and all the settings. The server still runs on this computer; the launcher has to be open. It works on Android and iPhone.')),
     toggle({ id: 'phone-on', checked: info.on, label: 'Phone control', onchange: async (e) => {

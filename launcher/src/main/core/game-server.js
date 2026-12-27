@@ -790,12 +790,16 @@ class GameServer extends EventEmitter {
     if (settings['online-mode'] === 'false' && passwordLogin === true) pending.pendingSettings['login.enabled'] = 'on';
     // First the switch, then what it does.
     if (!from && !theirs && rules) {
-      const { keepInventory, nether, end, unlocks } = rules;
+      const { keepInventory, nether, end, unlocks, netherDay, endDay } = rules;
       Object.assign(pending.pendingSettings, { 'mainrules.enabled': 'on' });
       if (typeof keepInventory === 'boolean') pending.pendingSettings['mainrules.keep-inventory'] = keepInventory ? 'on' : 'off';
       if (nether === false) pending.pendingSettings['mainrules.nether'] = 'off';
       if (end === false) pending.pendingSettings['mainrules.end'] = 'off';
-      if (unlocks === true) pending.pendingSettings['unlocks.enabled'] = 'on';
+      // A Nether or End that opens later is the work of the same module as gear by day.
+      const later = [['nether', netherDay], ['end', endDay]].filter(([, day]) => Number.isInteger(day) && day > 1 && day <= 365);
+      if (unlocks === true || later.length) pending.pendingSettings['unlocks.enabled'] = 'on';
+      for (const [side, day] of later) pending.pendingSettings[`unlocks.${side}-day`] = String(day);
+      if (later.length && unlocks !== true) for (const gear of ['iron', 'diamond', 'netherite', 'elytra']) pending.pendingSettings[`unlocks.${gear}-day`] = '1';
     }
     // Whoever makes the server is shown as its owner where ranks are on.
     if (player) pending.pendingSettings['groups.owner'] = player;

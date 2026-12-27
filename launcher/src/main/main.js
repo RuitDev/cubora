@@ -9,6 +9,7 @@ const discord = require('./core/discord');
 const hosts = require('./core/hosts');
 const oldName = require('./core/old-name');
 const { theme } = require('./core/themes');
+const remove = require('./core/remove');
 const { translator } = require('../renderer/words');
 const setups = require('./core/setups');
 const ownWorld = require('./core/own-world');
@@ -195,11 +196,18 @@ const actions = {
   state: () => launcher.snapshot(),
   lines: () => launcher.opened?.server.lines || [],
   open: (id) => launcher.open(id === null ? null : String(id)),
-  forget: (id) => launcher.forget(String(id)),
+  async forget(id) {
+    await launcher.release(String(id));
+    launcher.forget(String(id));
+  },
   bringBack: (id) => launcher.bringBack(String(id)),
   dropRemoved: (id) => launcher.dropRemoved(String(id)),
   sizeOnDisk: (id) => launcher.sizeOnDisk(String(id)),
-  deleteServer: (id, word) => launcher.deleteServer(String(id), String(word ?? '')),
+  async deleteServer(id, word) {
+    // Only after the word was typed is anything stopped.
+    if (String(word ?? '').trim().toLowerCase() === remove.WORD) await launcher.release(String(id));
+    await launcher.deleteServer(String(id), String(word ?? ''));
+  },
   portClash: () => launcher.portClash(),
   stopServer: (id) => launcher.stopServer(String(id)),
   words: () => launcher.words(),

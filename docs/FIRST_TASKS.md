@@ -93,7 +93,7 @@ Modules that are off are switched on on the launcher's **Features** page or with
 
 ## Try the Discord bot
 
-The most useful help right now: the Discord features have automatic tests, but have not been tried with a real bot. Use a new, empty Discord server and your own bot ([INSTALL.md](../INSTALL.md)). **Never show your token in a screenshot or log.** Done when: the issue says what you did and what the bot did.
+A very useful way to help: go through the Discord features with a bot of your own. Use a new, empty Discord server and your own bot ([INSTALL.md](../INSTALL.md)). **Never show your token in a screenshot or log.** Done when: the issue says what you did and what the bot did.
 
 | Task | Try this |
 |---|---|

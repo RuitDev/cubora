@@ -11,7 +11,7 @@ function serversPage() {
         h('span.state', { className: `state ${stateClass(one)}` }, h('i.dot'), stateName(one), one.state === 'running' && ` · ${one.players === 1 ? '1 player' : `${one.players} players`}`),
         h('span.help', `Minecraft ${one.minecraft}`), h('span.small', raw(one.root))),
       h('div.row', h('button.primary', { id: `server-${one.id}`, onclick: (event) => openServer(one.id, event) }, 'Open'),
-        h('button', { id: `remove-${one.id}`, disabled: one.state !== 'stopped' || Boolean(one.busy), title: one.state === 'stopped' ? '' : 'Stop the server first', onclick: (event) => removeServer(one, event) }, 'Remove')))),
+        h('button', { id: `remove-${one.id}`, disabled: Boolean(one.busy), onclick: (event) => removeServer(one, event) }, 'Remove')))),
     removedPanel(),
     h('p', h('button.link', { id: 'launcher-settings', onclick: () => go('launcher') }, 'Themes and launcher settings')));
 }
@@ -51,6 +51,7 @@ async function removeServer({ id, name }, event) {
   dialog.onclose = null;
   dialog.replaceChildren(
     h('h2', h('span', 'Remove '), raw(name), '?'),
+    h('p.help', 'If it is running it is stopped first, and if it is shared it stops being shared from this computer.'),
     h('div.way', h('strong', 'Only remove from the list'),
       h('p', 'All files stay on this computer. You can bring it back at any time, under Your servers.'),
       h('button', { id: 'only-list', onclick: () => done('forget', 'Taken off the list. You find it under Your servers.') }, 'Only remove from the list')),
