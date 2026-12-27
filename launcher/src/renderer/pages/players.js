@@ -131,7 +131,7 @@ function playersPage() {
       toggle({ id: 'whitelist-on', checked: closed, label: 'Only allowed people can join',
         onchange: (event) => act(null, () => call('saveSettings', { 'white-list': event.target.checked })) })),
     h('form.row', { onsubmit: add }, typedHead(), h('input', { id: 'friend', placeholder: "A friend's Minecraft name", maxLength: 17, value: app.values.friend || '', oninput: (e) => friendTyped(e.target.value) }), h('button', 'Add'))),
-    passwords && h('p.hint', 'Operators need a password code for their first login, and so does who forgot their password.', server.state !== 'running' && ' Start the server to make one.'),
+    passwords && h('p.hint', 'Operators need a password code for their first login. So does anyone who forgot their password.', server.state !== 'running' && ' Start the server to make one.'),
     h('div.panel', ordered.length ? h('ul.people', ordered.map(row)) : h('p.help', 'Nobody yet.')),
     trollPanel());
 }
