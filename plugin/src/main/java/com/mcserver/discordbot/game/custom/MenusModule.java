@@ -193,7 +193,7 @@ public final class MenusModule implements CommandExecutor, TabCompleter {
             }
             case "edit" -> {
                 if (!(by instanceof Player p) || file.get(id) == null) Msg.err(by, file.get(id) == null ? "Name a menu: /menu edit <name>" : "Only players can use the editor. /menu item changes slots by typing.");
-                else MenuManager.open(p, editPage(id, 0));
+                else MenuManager.openItems(p, editPage(id, 0));
             }
             case "item" -> item(by, id, args);
             default -> {
@@ -207,7 +207,7 @@ public final class MenusModule implements CommandExecutor, TabCompleter {
     private void edited(CommandSender to, MenuDef m, boolean open) {
         if (m == null) return;
         Msg.ok(to, "Saved the menu " + m.id() + ". Players open it with /menu " + m.id() + (m.permission().isEmpty() ? "." : " and need " + m.permission() + "."));
-        if (open && to instanceof Player p) MenuManager.open(p, editPage(m.id(), 0));
+        if (open && to instanceof Player p) MenuManager.openItems(p, editPage(m.id(), 0));
     }
 
     private void item(CommandSender by, String id, String[] args) {
@@ -224,7 +224,7 @@ public final class MenusModule implements CommandExecutor, TabCompleter {
         Item i = m.items().get(Integer.parseInt(slot));
         String warning = i == null || !m.permission().isEmpty() ? null : PlayerScripts.warning(i.steps(), i.cooldown(), i.once());
         if (warning != null) Msg.info(by, warning);
-        if (by instanceof Player p && !key.equals("clear") && !key.equals("move")) MenuManager.open(p, slotPage(id, Integer.parseInt(slot)));
+        if (by instanceof Player p && !key.equals("clear") && !key.equals("move")) MenuManager.openItems(p, slotPage(id, Integer.parseInt(slot)));
     }
 
     /** One change to one slot. Null when it was refused. */
@@ -290,7 +290,7 @@ public final class MenusModule implements CommandExecutor, TabCompleter {
                         return;
                     }
                     changeItem(p, id, moving, "move", String.valueOf(at));
-                    MenuManager.open(p, editPage(id, 0));
+                    MenuManager.openItems(p, editPage(id, 0));
                 });
             }
             return m;
@@ -334,7 +334,7 @@ public final class MenusModule implements CommandExecutor, TabCompleter {
             button(m, 17, Material.LAVA_BUCKET, "§cEmpty this slot", "Shift + right click", p -> { });
             m.set(17, m.getInventory().getItem(17), e -> {
                 if (!(e.getWhoClicked() instanceof Player p) || !p.hasPermission(ADMIN) || !e.isShiftClick() || !e.isRightClick()) return;
-                if (changeItem(p, id, slot, "clear", "") != null) MenuManager.open(p, editPage(id, 0));
+                if (changeItem(p, id, slot, "clear", "") != null) MenuManager.openItems(p, editPage(id, 0));
             });
             for (int n = 1; n <= i.steps().size() && n <= 18; n++) {
                 String line = i.steps().get(n - 1).raw();

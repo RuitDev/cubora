@@ -291,7 +291,7 @@ public final class ChestShopsModule implements CommandExecutor, TabCompleter {
         }
         String no = refusal(p);
         if (no != null) Msg.err(p, no);
-        else MenuManager.open(p, tradePage(s.id()));
+        else MenuManager.openItems(p, tradePage(s.id()));
         return true;
     }
 

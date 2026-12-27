@@ -857,7 +857,6 @@ public final class GameplayModule {
     public void disable() {
         // Modules (economy, homes, trade, kits, stats ...) are stopped by ModuleManager.shutdown(), which the plugin
         // calls first. What is left here is the always-on teleport core.
-        com.mcserver.discordbot.game.gui.Dialogs.forget();
         MenuManager.closeAll(); // players must not keep a menu whose handlers belong to a stopped module
         if (tpa != null) tpa.shutdown();
         if (rtp != null) rtp.shutdown();

@@ -38,6 +38,31 @@ public final class Items {
     }
 
     public static ItemStack filler() {
-        return make(Material.GRAY_STAINED_GLASS_PANE, " ");
+        return pane(Material.GRAY_STAINED_GLASS_PANE);
+    }
+
+    private static java.lang.reflect.Method hideTooltip;
+    private static boolean looked;
+
+    /** Glass between the items of a menu. Where Minecraft can, nothing shows up when the mouse is over it. */
+    public static ItemStack pane(Material colour) {
+        ItemStack item = make(colour, " ");
+        if (!looked) {
+            looked = true;
+            try {
+                hideTooltip = ItemMeta.class.getMethod("setHideTooltip", boolean.class); // 1.20.5
+            } catch (NoSuchMethodException e) {
+                hideTooltip = null;
+            }
+        }
+        if (hideTooltip == null) return item;
+        ItemMeta meta = item.getItemMeta();
+        try {
+            hideTooltip.invoke(meta, true);
+        } catch (ReflectiveOperationException e) {
+            return item;
+        }
+        item.setItemMeta(meta);
+        return item;
     }
 }

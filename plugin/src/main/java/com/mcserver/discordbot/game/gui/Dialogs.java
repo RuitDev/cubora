@@ -21,11 +21,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
- * Screens of buttons, drawn by Minecraft itself (dialogs, Minecraft 1.21.6 and newer). An older server, or a client the
- * server cannot send one to, gets the same buttons as a chest menu in a glass frame.
+ * Screens of buttons, drawn by Minecraft itself (dialogs, Minecraft 1.21.6 and newer). An older server gets the same
+ * buttons as a chest menu in a glass frame.
  *
  * <pre>{@code
  * Dialogs.screen("Challenges")
@@ -37,18 +38,28 @@ import java.util.function.Consumer;
  * }</pre>
  *
  * A button's action runs on the main thread when clicked. Check permissions inside the action: a screen can stay open
- * after a permission or a switch changed. To show a changed state, open the screen again from the action.
+ * after a permission or a switch changed. The screen closes after a click unless the action opens another one, so to
+ * show a changed state, open the screen again from the action. An action that opens the next screen a little later calls
+ * {@link #keep}. Fields to fill in come with {@link Screen#field} and {@link Screen#submit}.
  */
 public final class Dialogs implements CommandExecutor, Listener {
 
     /** The command behind the buttons. It does nothing without the key of a screen that is open for that player. */
     public static final String COMMAND = "menuclick";
+    /** Between two answers of a form. Nobody has it on a keyboard. */
+    static final String BETWEEN = "\u241f";
+    /** From here on buttons stand in two columns when nobody chose otherwise. */
+    private static final int ONE_COLUMN = 7;
 
-    private record Button(String label, String state, boolean on, String tooltip, Material icon, Consumer<Player> action) { }
+    private record Button(String label, String state, boolean on, String tooltip, Material icon, String face, BiConsumer<Player, Map<String, String>> action, boolean form) { }
 
-    private record Open(String key, List<Consumer<Player>> actions) { }
+    private record Field(String id, String label, String value, int length) { }
+
+    private record Open(String key, List<BiConsumer<Player, Map<String, String>>> actions, List<Field> fields) { }
 
     private static final Map<UUID, Open> OPEN = new HashMap<>();
+    /** Whose screen stays although nothing new was opened. */
+    private static UUID kept;
     private static Method createSender;
     private static boolean unsupported;
 
@@ -56,10 +67,12 @@ public final class Dialogs implements CommandExecutor, Listener {
     public static final class Screen {
         private final String title;
         private final List<String> body = new ArrayList<>();
+        private final List<Field> fields = new ArrayList<>();
         private final List<Button> buttons = new ArrayList<>();
+        private ItemStack item;
         private Consumer<Player> back;
         private String close = "Close";
-        private int columns = 1;
+        private int columns;
 
         private Screen(String title) {
             this.title = title;
@@ -71,7 +84,13 @@ public final class Dialogs implements CommandExecutor, Listener {
             return this;
         }
 
-        /** Buttons side by side, 1 by default. */
+        /** Shows an item above the text. */
+        public Screen item(ItemStack shown) {
+            item = shown;
+            return this;
+        }
+
+        /** Buttons side by side. By itself: one column for a few buttons, two for more. */
         public Screen columns(int n) {
             columns = Math.max(1, Math.min(4, n));
             return this;
@@ -82,13 +101,35 @@ public final class Dialogs implements CommandExecutor, Listener {
         }
 
         public Screen button(String label, String tooltip, Material icon, Consumer<Player> action) {
-            buttons.add(new Button(label, null, false, tooltip, icon, action));
+            buttons.add(new Button(label, null, false, tooltip, icon, null, (p, values) -> action.accept(p), false));
+            return this;
+        }
+
+        /** A button with the face of a player. */
+        public Screen player(String label, String name, String tooltip, Consumer<Player> action) {
+            buttons.add(new Button(label, null, false, tooltip, Material.PLAYER_HEAD, name, (p, values) -> action.accept(p), false));
             return this;
         }
 
         /** A button reading "label: ON" in green or "label: OFF" in red. */
         public Screen toggle(String label, boolean on, Consumer<Player> action) {
-            buttons.add(new Button(label, on ? "ON" : "OFF", on, null, on ? Material.LIME_DYE : Material.GRAY_DYE, action));
+            return toggle(label, null, on, action);
+        }
+
+        public Screen toggle(String label, String tooltip, boolean on, Consumer<Player> action) {
+            buttons.add(new Button(label, on ? "ON" : "OFF", on, tooltip, on ? Material.LIME_DYE : Material.GRAY_DYE, null, (p, values) -> action.accept(p), false));
+            return this;
+        }
+
+        /** A line to type in. {@code id} is letters only. */
+        public Screen field(String id, String label, String value) {
+            fields.add(new Field(id, label, value, 64));
+            return this;
+        }
+
+        /** A button that hands over what was typed, by the fields' ids. */
+        public Screen submit(String label, Material icon, BiConsumer<Player, Map<String, String>> action) {
+            buttons.add(new Button(label, null, false, null, icon, null, action, true));
             return this;
         }
 
@@ -113,65 +154,118 @@ public final class Dialogs implements CommandExecutor, Listener {
         return new Screen(title);
     }
 
+    /** "Are you sure?" {@code no} goes back. */
+    public static void confirm(Player player, String title, String what, String yes, Consumer<Player> then, Consumer<Player> no) {
+        screen(title).text(what).button(yes, Material.LIME_DYE, then).back(no).open(player);
+    }
+
+    /** Whether players see these screens; otherwise they get chest menus. */
+    public static boolean supported() {
+        return !unsupported && Sprites.atLeast(1, 21, 6);
+    }
+
+    /** Whether one of these screens was opened for the player and not closed by the server. They may have pressed Escape. */
+    static boolean isOpen(Player player) {
+        return OPEN.containsKey(player.getUniqueId());
+    }
+
+    /** Called from an action whose next screen comes a little later: the screen stays until then. */
+    public static void keep(Player player) {
+        kept = player.getUniqueId();
+    }
+
+    /** Takes the screen away. */
+    public static void close(Player player) {
+        if (OPEN.remove(player.getUniqueId()) != null) send("minecraft:dialog clear " + player.getName());
+    }
+
     // ---- the dialog --------------------------------------------------------------------------------
 
-    private static boolean show(Player player, Screen screen) {
-        if (unsupported) return false;
-        String key = Long.toHexString(ThreadLocalRandom.current().nextLong());
-        List<Consumer<Player>> actions = new ArrayList<>();
-        String json = json(player, screen, key, actions);
+    private static boolean send(String command) {
         try {
             if (createSender == null) createSender = org.bukkit.Server.class.getMethod("createCommandSender", Consumer.class);
             // A sender of its own, so that the console is not told about every menu.
             Consumer<Component> quiet = answer -> { };
-            CommandSender sender = (CommandSender) createSender.invoke(Bukkit.getServer(), quiet);
-            MenuManager.close(player);
-            if (!Bukkit.dispatchCommand(sender, "minecraft:dialog show " + player.getName() + " " + json)) {
-                Bukkit.getLogger().warning("[Cubora] This server refused a menu screen; chest menus from here on.");
-                unsupported = true;
-                return false;
-            }
+            return Bukkit.dispatchCommand((CommandSender) createSender.invoke(Bukkit.getServer(), quiet), command);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            Bukkit.getLogger().warning("[Cubora] No menu screens on this server, chest menus instead: "
-                    + (e.getCause() == null ? e : e.getCause()));
-            unsupported = true; // Older than 1.21.6: chest menus from here on.
+            Bukkit.getLogger().warning("[Cubora] A menu screen failed: " + (e.getCause() == null ? e : e.getCause()));
             return false;
         }
-        OPEN.put(player.getUniqueId(), new Open(key, actions));
+    }
+
+    private static boolean show(Player player, Screen screen) {
+        if (!supported()) return false;
+        String key = Long.toHexString(ThreadLocalRandom.current().nextLong());
+        List<BiConsumer<Player, Map<String, String>>> actions = new ArrayList<>();
+        if (!send("minecraft:dialog show " + player.getName() + " " + json(player, screen, key, actions))) {
+            Bukkit.getLogger().warning("[Cubora] This server refused a menu screen; chest menus from here on.");
+            unsupported = true;
+            return false;
+        }
+        OPEN.put(player.getUniqueId(), new Open(key, actions, List.copyOf(screen.fields)));
         return true;
     }
 
-    private static String json(Player player, Screen screen, String key, List<Consumer<Player>> actions) {
+    private static String json(Player player, Screen screen, String key, List<BiConsumer<Player, Map<String, String>>> actions) {
+        int count = screen.buttons.size();
+        int columns = screen.columns > 0 ? screen.columns : count > ONE_COLUMN ? 2 : 1;
+        // The screen stays after a click, so that a switch can change without a flicker; a click that leads nowhere closes it.
         Map<String, Object> root = map("type", "minecraft:multi_action", "title", Msg.tr(player, screen.title),
-                "pause", false, "columns", screen.columns);
-        if (!screen.body.isEmpty()) {
-            List<Object> body = new ArrayList<>();
-            for (String line : screen.body) {
-                body.add(map("type", "minecraft:plain_message", "contents", Msg.tr(player, line), "width", 310));
+                "pause", false, "after_action", "none", "columns", columns);
+        List<Object> body = new ArrayList<>();
+        if (screen.item != null) {
+            body.add(map("type", "minecraft:item", "item", map("id", screen.item.getType().getKey().toString(), "count", screen.item.getAmount()),
+                    "show_tooltip", false, "width", 24, "height", 20));
+        }
+        for (String line : screen.body) {
+            body.add(map("type", "minecraft:plain_message", "contents", map("text", Msg.tr(player, line), "color", "gray"), "width", 310));
+        }
+        if (!body.isEmpty()) root.put("body", body);
+        if (!screen.fields.isEmpty()) {
+            List<Object> inputs = new ArrayList<>();
+            for (Field f : screen.fields) {
+                inputs.add(map("type", "minecraft:text", "key", f.id, "label", Msg.tr(player, f.label), "initial", f.value, "max_length", f.length, "width", 250));
             }
-            root.put("body", body);
+            root.put("inputs", inputs);
         }
         List<Object> buttons = new ArrayList<>();
-        int width = screen.columns == 1 ? 250 : screen.columns == 2 ? 150 : 100;
+        int width = columns == 1 ? 250 : columns == 2 ? 150 : 100;
         for (Button b : screen.buttons) {
-            Map<String, Object> label = map("text", Msg.tr(player, b.label) + (b.state == null ? "" : ": "));
-            if (b.state != null) {
-                label.put("extra", List.of(map("text", Msg.tr(player, b.state), "color", b.on ? "green" : "red")));
-            }
-            Map<String, Object> button = button(label, width, key, actions, b.action);
-            if (b.tooltip != null) button.put("tooltip", Msg.tr(player, b.tooltip));
+            Map<String, Object> button = button(label(player, b), width, key, actions, b.action, b.form ? screen.fields : List.of());
+            if (b.tooltip != null && !b.tooltip.isBlank()) button.put("tooltip", Msg.tr(player, b.tooltip));
             buttons.add(button);
         }
-        if (buttons.isEmpty()) buttons.add(button(map("text", "OK"), width, key, actions, p -> { })); // a screen needs one
+        Map<String, Object> exit = button(map("text", Msg.tr(player, screen.back == null ? screen.close : "Back")), 200, key, actions,
+                (p, values) -> { if (screen.back != null) screen.back.accept(p); }, List.of());
+        if (buttons.isEmpty()) buttons.add(exit); // a screen needs a button
+        else root.put("exit_action", exit);
         root.put("actions", buttons);
-        root.put("exit_action", button(map("text", Msg.tr(player, screen.back == null ? screen.close : "Back")), 200, key, actions,
-                screen.back == null ? p -> { } : screen.back));
         return Json.write(root);
     }
 
-    private static Map<String, Object> button(Map<String, Object> label, int width, String key, List<Consumer<Player>> actions,
-                                              Consumer<Player> run) {
-        Map<String, Object> click = map("type", "minecraft:run_command", "command", COMMAND + " " + key + " " + actions.size());
+    private static Map<String, Object> label(Player player, Button b) {
+        List<Object> parts = new ArrayList<>();
+        Map<String, Object> picture = b.face != null ? Sprites.face(b.face) : Sprites.of(b.icon);
+        if (picture != null && b.state == null) {
+            picture.put("color", "white");
+            parts.add(picture);
+            parts.add(map("text", " "));
+        }
+        parts.add(map("text", Msg.tr(player, b.label) + (b.state == null ? "" : ": ")));
+        if (b.state != null) parts.add(map("text", Msg.tr(player, b.state), "color", b.on ? "green" : "red"));
+        return map("text", "", "extra", parts);
+    }
+
+    private static Map<String, Object> button(Map<String, Object> label, int width, String key, List<BiConsumer<Player, Map<String, String>>> actions,
+                                              BiConsumer<Player, Map<String, String>> run, List<Field> fields) {
+        String command = COMMAND + " " + key + " " + actions.size();
+        Map<String, Object> click;
+        if (fields.isEmpty()) click = map("type", "minecraft:run_command", "command", command);
+        else {
+            StringBuilder all = new StringBuilder(command).append(' ');
+            for (int i = 0; i < fields.size(); i++) all.append(i == 0 ? "" : BETWEEN).append("$(").append(fields.get(i).id).append(')');
+            click = map("type", "minecraft:dynamic/run_command", "template", all.toString());
+        }
         actions.add(run);
         return map("label", label, "width", width, "action", click);
     }
@@ -182,9 +276,17 @@ public final class Dialogs implements CommandExecutor, Listener {
         return out;
     }
 
+    /** What was typed into {@code count} fields. Minecraft puts a backslash before quotes and backslashes. */
+    static List<String> answers(String text, int count) {
+        String[] parts = text.split(BETWEEN, -1);
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < count; i++) out.add(i < parts.length ? parts[i].replaceAll("\\\\([\\\\\"'])", "$1").strip() : "");
+        return out;
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!(sender instanceof Player player) || args.length != 2) return true;
+        if (!(sender instanceof Player player) || args.length < 2) return true;
         Open open = OPEN.get(player.getUniqueId());
         if (open == null || !open.key.equals(args[0])) return true;
         int at;
@@ -194,8 +296,17 @@ public final class Dialogs implements CommandExecutor, Listener {
             return true;
         }
         if (at < 0 || at >= open.actions.size()) return true;
-        OPEN.remove(player.getUniqueId()); // a click closes the screen
-        open.actions.get(at).accept(player);
+        Map<String, String> values = new HashMap<>();
+        if (args.length > 2) {
+            List<String> typed = answers(String.join(" ", List.of(args).subList(2, args.length)), open.fields.size());
+            for (int i = 0; i < typed.size(); i++) values.put(open.fields.get(i).id, typed.get(i));
+        }
+        kept = null;
+        open.actions.get(at).accept(player, values);
+        boolean stays = player.getUniqueId().equals(kept);
+        kept = null;
+        // Nothing new came: the click was the end of it.
+        if (!stays && OPEN.get(player.getUniqueId()) == open) close(player);
         return true;
     }
 
@@ -215,20 +326,35 @@ public final class Dialogs implements CommandExecutor, Listener {
         List<MenuManager.Entry> entries = new ArrayList<>();
         List<String> lore = new ArrayList<>();
         for (String line : screen.body) lore.add("§7" + line);
+        if (!screen.body.isEmpty() || screen.item != null) {
+            entries.add(new MenuManager.Entry(Items.make(screen.item == null ? Material.BOOK : screen.item.getType(), 1, "§f" + screen.title, lore), null));
+        }
         for (Button b : screen.buttons) {
             String name = "§f" + b.label + (b.state == null ? "" : ": " + (b.on ? "§a" : "§c") + b.state);
-            List<String> about = lore;
-            if (b.tooltip != null) {
-                about = new ArrayList<>();
-                for (String line : b.tooltip.split("\n")) about.addAll(LoreWrap.wrap("§7" + Msg.tr(player, line), 38));
-            }
+            List<String> about = new ArrayList<>();
+            if (b.tooltip != null) for (String line : b.tooltip.split("\n")) about.addAll(LoreWrap.wrap("§7" + Msg.tr(player, line), 38));
             ItemStack item = Items.make(b.icon == null ? Material.PAPER : b.icon, 1, name, about);
-            entries.add(new MenuManager.Entry(item, click -> b.action.accept(player)));
+            entries.add(new MenuManager.Entry(item, click -> {
+                if (b.form) ask(player, screen.fields, 0, new HashMap<>(), b.action);
+                else b.action.accept(player, Map.of());
+            }));
         }
         if (screen.back != null) {
             entries.add(new MenuManager.Entry(Items.make(Material.SPECTRAL_ARROW, "§eBack"), click -> screen.back.accept(player)));
         }
-        if (entries.size() > Layout.PER_SCREEN) MenuManager.open(player, MenuManager.paged(screen.title, entries));
-        else MenuManager.open(player, MenuManager.framed(screen.title, () -> entries));
+        if (entries.size() > Layout.PER_SCREEN) MenuManager.openItems(player, MenuManager.paged(screen.title, entries));
+        else MenuManager.openItems(player, MenuManager.framed(screen.title, () -> entries));
+    }
+
+    /** The fields of a form one after the other, typed in chat. */
+    private static void ask(Player player, List<Field> fields, int at, Map<String, String> values, BiConsumer<Player, Map<String, String>> then) {
+        if (at == fields.size()) {
+            then.accept(player, values);
+            return;
+        }
+        ChatPrompt.ask(player, fields.get(at).label, text -> {
+            values.put(fields.get(at).id, text.isEmpty() ? fields.get(at).value : text);
+            ask(player, fields, at + 1, values, then);
+        });
     }
 }

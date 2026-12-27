@@ -27,6 +27,7 @@ public final class GroupMenus {
 
     /** Runs a command as if typed and draws the page again once it had time to work. */
     public static void run(Player p, String command) {
+        com.mcserver.discordbot.game.gui.Dialogs.keep(p);
         p.chat("/cubora:" + command);
         Bukkit.getScheduler().runTaskLater(JavaPlugin.getProvidingPlugin(GroupMenus.class), () -> {
             if (p.isOnline() && MenuManager.isOpen(p)) MenuManager.refresh(p);

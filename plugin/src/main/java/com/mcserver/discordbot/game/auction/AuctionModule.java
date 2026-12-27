@@ -211,7 +211,7 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
             }
             List<MenuManager.Entry> entries = new ArrayList<>();
             for (AuctionStore.Listing l : rows) entries.add(new MenuManager.Entry(icon(l), e -> click(player, l)));
-            MenuManager.open(player, MenuManager.paged("Auction house", entries));
+            MenuManager.openItems(player, MenuManager.paged("Auction house", entries));
         });
     }
 

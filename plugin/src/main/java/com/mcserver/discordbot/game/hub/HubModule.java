@@ -819,10 +819,10 @@ public final class HubModule implements CommandExecutor, TabCompleter {
     /** The worlds of a mode that has several, in a framed menu. */
     private void choose(Player p, HubNpc n, List<WorldsModule.Door> group) {
         if (group.size() > HubChoice.MOST) {
-            MenuManager.open(p, MenuManager.paged(n.name(), () -> group.stream().map(d -> choice(p, d)).toList()));
+            MenuManager.openItems(p, MenuManager.paged(n.name(), () -> group.stream().map(d -> choice(p, d)).toList()));
             return;
         }
-        MenuManager.open(p, viewer -> {
+        MenuManager.openItems(p, viewer -> {
             MenuManager.Menu menu = new MenuManager.Menu(n.name(), 6);
             org.bukkit.inventory.ItemStack pane = Items.make(Material.LIGHT_BLUE_STAINED_GLASS_PANE, " ");
             for (int slot = 0; slot < 54; slot++) if (HubChoice.frame(slot)) menu.set(slot, pane, null);
@@ -920,7 +920,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
     }
 
     private void menu(Player p) {
-        MenuManager.open(p, MenuManager.paged("Hub", () -> {
+        MenuManager.openItems(p, MenuManager.paged("Hub", () -> {
             List<MenuManager.Entry> entries = new ArrayList<>();
             for (HubNpc n : npcs.values()) {
                 if (!shows(n)) continue;

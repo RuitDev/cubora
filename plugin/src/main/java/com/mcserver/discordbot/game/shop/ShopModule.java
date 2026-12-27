@@ -98,8 +98,8 @@ public final class ShopModule implements CommandExecutor, TabCompleter {
             return true;
         }
         List<String> categories = categories();
-        if (categories.size() < 2) MenuManager.open(player, MenuManager.paged("Server shop", () -> entries(player, null)));
-        else MenuManager.open(player, MenuManager.framed("Server shop", () -> categoryEntries(player)));
+        if (categories.size() < 2) MenuManager.openItems(player, MenuManager.paged("Server shop", () -> entries(player, null)));
+        else MenuManager.openItems(player, MenuManager.framed("Server shop", () -> categoryEntries(player)));
         return true;
     }
 

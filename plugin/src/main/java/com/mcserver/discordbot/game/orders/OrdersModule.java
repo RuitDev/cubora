@@ -112,7 +112,7 @@ public final class OrdersModule implements CommandExecutor, TabCompleter {
                         own ? "§eClick to manage" : "§eClick to deliver")), click -> choose(player, o)));
             }
             String title = mine ? "Your orders" : wanted.isEmpty() ? "Orders" : "Orders: " + search.trim();
-            MenuManager.open(player, MenuManager.paged(title, () -> entries, menu -> {
+            MenuManager.openItems(player, MenuManager.paged(title, () -> entries, menu -> {
                 int bottom = menu.bottomRow();
                 menu.set(bottom + 1, Items.make(Material.OAK_SIGN, "§eSearch"), e -> {
                     if (allowed(player)) ChatPrompt.ask(player, "Which item are you looking for?", text -> browse(player, text, false));
