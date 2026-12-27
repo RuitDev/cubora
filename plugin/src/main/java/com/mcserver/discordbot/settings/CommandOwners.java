@@ -83,8 +83,8 @@ public final class CommandOwners {
             return module.displayName() + " could not start, so this command is unavailable."
                     + (canManage ? " Check the server log, then try /settings set " + module.enabledKey() + " on." : " Please tell a staff member.");
         }
-        return module.displayName() + " is turned off on this server."
-                + (canManage ? " Turn it on with /settings set " + module.enabledKey() + " on (its data was kept)." : "");
+        return module.displayName() + ": turned off on this server."
+                + (canManage ? " /settings switches it on." : "");
     }
 
     /** The commands owned by one module, in the order they were recorded. Used by help and settings screens. */

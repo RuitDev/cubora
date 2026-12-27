@@ -34,6 +34,7 @@ public final class ExtraModules {
 
         module(r, "hub", "Hub", "A lobby world with figures for the game modes and an endless parkour: /hub.");
         bool(r, "hub.on-join", true, "Players arrive at the hub when they join. The hub remembers where they were.");
+        bool(r, "hub.figures", true, "Figures in the hub that lead to the game modes. The compass leads there too.");
         bool(r, "hub.auto-npcs", true, "Game modes that are switched on get a figure in the ready-made hub by themselves.");
         bool(r, "hub.always-day", true, "The sun stays up in the hub.");
         bool(r, "hub.protect", true, "Nobody can change the ready-made hub, except staff in creative mode or with /hub edit.");

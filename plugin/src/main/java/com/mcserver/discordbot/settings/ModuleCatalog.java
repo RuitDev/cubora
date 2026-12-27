@@ -73,7 +73,7 @@ public final class ModuleCatalog {
         r.suggests("reports", "moderation");
         gameplay(r, "appeals", "Appeals", "Players appeal a punishment with /appeal; staff decide with /appeals.");
         r.requires("appeals", "moderation");
-        gameplay(r, "claims", "Land claims", "Chunk claims with trust and flags that protect builds and containers.", false);
+        gameplay(r, "claims", "Land Claims", "Chunk claims with trust and flags that protect builds and containers.", false);
         r.define(SettingDefinition.integer("claims.max-chunks", "claims", 16, -1, 100000, null, "Most chunks one player may claim (-1 = no limit)."));
         r.define(SettingDefinition.string("claims.blocked-worlds", "claims", "", 200, null, "Worlds where land cannot be claimed, comma separated."));
         gameplay(r, "blocklog", "Block history", "Who broke, placed or opened what, with lookups and previewed rollbacks.", false);

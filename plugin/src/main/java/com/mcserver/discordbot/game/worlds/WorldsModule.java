@@ -93,8 +93,11 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     /** Kept with a One Block world once somebody was asked whether everyone shares the block. */
     private static final String ASKED = "asked";
     private static final int SPAWN_SEARCH = 64;
+    private static final int OPEN_SEARCH = 60;
     private static final int[][] WAYS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
-    private static final List<String> STAFF = List.of("create", "add", "transfer", "set", "rename", "remove", "restore", "renew", "plain", "build", "json", "setspawn", "figure");
+    /** What staff can change about how a world is shown. */
+    private static final List<String> LOOKS = List.of("look", "icon", "about");
+    private static final List<String> STAFF = List.of("create", "add", "transfer", "set", "rename", "remove", "restore", "renew", "plain", "build", "json", "setspawn", "figure", "look");
 
     /** What the hub needs to know of a world for its figure. */
     public record Door(String id, String name, String about, String look, String icon, String kind, String world) { }
@@ -137,6 +140,10 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     /** Some players may be missing in the player list of others. */
     private boolean listing;
 
+    private final WorldScreens screens;
+    /** How a world that is being made will be shown, by its id. */
+    private final Map<String, Map<String, String>> dressed = new HashMap<>();
+
     public WorldsModule(Plugin plugin, Database db, SettingsService settings, ModuleManager modules, WorldStore store, WorldKeeper keeper, PlotsModule plots, IslandsModule islands,
                         TeleportService teleports, AuditLog audit) {
         this.plugin = plugin;
@@ -152,6 +159,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         this.builds = new Builds(plugin);
         this.book = new WorldBook(settings.registry()::requirements);
         this.spawnFigures = new SpawnFigures(plugin, book);
+        this.screens = new WorldScreens(this, book, settings);
         keeper.rules(this::itemsOf, w -> running ? book.itemsOf(book.of(w)) : WorldBook.MAIN, this::startMode);
         modules.onStateChange((module, state) -> {
             // Switched on for the whole server while it is off in every world: then it is meant to work again.
@@ -255,13 +263,12 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     private void askOneBlock(Player p) {
         WorldBook.Entry e = book.of(p.getWorld().getName());
         if (e == null || e.kind() != WorldKind.ONEBLOCK || !p.hasPermission(ADMIN) || !"no".equals(book.rule(e.id(), ASKED))) return;
-        String set = "/worlds set " + e.id() + " " + WorldRule.ONEBLOCK.id() + " ";
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (!p.isOnline() || !"no".equals(book.rule(e.id(), ASKED))) return;
-            Msg.info(p, "How do you want to play " + e.name() + "? Now: " + (settings.getBoolean("oneblock.together") ? "one island for all" : "an island for each player") + ".");
-            com.mcserver.discordbot.game.group.Clickable.button(p, "Everyone builds on the same island.", "[One island together]", set + "together");
-            com.mcserver.discordbot.game.group.Clickable.button(p, "Every player gets a block and an island of their own.", "[An island each]", set + "own");
-        }, 40);
+        java.util.function.BooleanSupplier open = () -> "no".equals(book.rule(e.id(), ASKED)) && book.of(p.getWorld().getName()) == e;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> com.mcserver.discordbot.game.gui.Screens.question(p, open, () -> com.mcserver.discordbot.game.gui.Dialogs.screen(e.name())
+                .text("How do you want to play?")
+                .button("One island for everyone", Material.GRASS_BLOCK, by -> rule(e, WorldRule.ONEBLOCK, "together"))
+                .button("An island for each player", Material.OAK_SAPLING, by -> rule(e, WorldRule.ONEBLOCK, "own"))
+                .closeLabel("Later").open(p)), 40);
     }
 
     // ---- what others ask
@@ -301,7 +308,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     public boolean calm(Player p) {
         if (p.getGameMode() == GameMode.CREATIVE) return true;
         WorldBook.Entry e = running ? book.of(p.getWorld().getName()) : null;
-        return e != null && (e.kind().creative || e.kind() == WorldKind.SKYBLOCK);
+        return e != null && (e.kind().creative || e.kind() == WorldKind.SKYBLOCK || e.kind() == WorldKind.PARKOUR);
     }
 
     /** Part of a world that was closed. Nobody gets in there. */
@@ -401,7 +408,60 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     /** The worlds players can go to, for the hub's figures. Empty while there is only one. */
     public List<Door> doors() {
         if (!several()) return List.of();
-        return book.open().stream().map(e -> new Door(e.id(), e.name(), e.kind().about, e.kind().look, e.kind().icon, e.kind().id(), e.world())).toList();
+        return book.open().stream().map(e -> new Door(e.id(), e.name(), about(e), look(e, "look", e.kind().look), icon(e), e.kind().id(), e.world())).toList();
+    }
+
+    /** What staff chose for a world instead of what its kind has: {@code look} (the mob), {@code icon} or {@code about}. */
+    private String look(WorldBook.Entry e, String what, String usual) {
+        String own = book.rule(e.id(), what);
+        return own == null || own.isEmpty() ? usual : own;
+    }
+
+    String about(WorldBook.Entry e) {
+        return look(e, "about", e.kind().about);
+    }
+
+    String icon(WorldBook.Entry e) {
+        return look(e, "icon", e.kind().icon);
+    }
+
+    /** Null when it is done, or the reason why not. An empty value or "reset" goes back to the usual one. */
+    String look(String id, String what, String value, String actor) {
+        WorldBook.Entry e = book.get(id);
+        if (e == null || !LOOKS.contains(what)) return "Usage: /worlds look <world> " + String.join("|", LOOKS) + " <value|reset>";
+        String now = value.strip();
+        if (now.equalsIgnoreCase("reset")) now = "";
+        if (what.equals("about")) now = now.replaceAll("[\\p{Cntrl}§&]", "");
+        else if (!now.isEmpty()) {
+            now = now.toLowerCase(Locale.ROOT).replace(' ', '_');
+            Material item = what.equals("icon") ? Material.matchMaterial(now) : null;
+            if (what.equals("icon") && (item == null || !item.isItem())) return "There is no item called " + value + ".";
+            if (what.equals("look") && com.mcserver.discordbot.game.hub.HubFigures.look(now) == null) return "There is no mob called " + value + " that can stand in the lobby.";
+        }
+        if (now.length() > 100) return "Use up to 100 characters.";
+        remember(e, what, now);
+        hub.dressed(id, about(e), look(e, "look", e.kind().look));
+        audit.record(actor, "worlds.look", id, what + " " + now);
+        return null;
+    }
+
+    /** A game mode as somebody described it. It answers when it is ready. */
+    void make(Player by, WorldKind kind, String name, String about, String icon) {
+        String base = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", "");
+        base = base.length() > 20 ? base.substring(0, 20) : base;
+        if (!WorldBook.validId(base)) base = kind.id();
+        String id = base;
+        for (int n = 2; book.get(id) != null || WorldKind.find(id) != null && WorldKind.find(id) != kind || ModeWorlds.folderExists(PREFIX + id); n++) id = base + "_" + n;
+        dressed.put(id, Map.of("about", about.equals(kind.about) ? "" : about, "icon", icon));
+        onCommand(by, null, "worlds", ("create " + kind.id() + " " + id + " " + name).split(" "));
+    }
+
+    /** After the question whether they are sure. */
+    void removeNow(Player by, String id) {
+        WorldBook.Entry e = book.get(id);
+        if (e == null || !by.hasPermission(ADMIN)) return;
+        confirm.check(by.getUniqueId(), "remove " + id);
+        answer(by, remove(e, by));
     }
 
     /** Whether the module the kind of this world needs is running and on there. */
@@ -503,6 +563,14 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         answer(by, e == null || e.removed() ? Answer.failed("There is no world called " + id + ". See /worlds list.") : set(e, WorldRule.TWIST.id(), choice, by.getName()));
     }
 
+    /** The same from a screen, which shows the choice itself. @return why not, or null */
+    public String twist(String id, String choice, String by) {
+        WorldBook.Entry e = book.get(id);
+        if (e == null || e.removed()) return "There is no world called " + id + ". See /worlds list.";
+        Answer a = set(e, WorldRule.TWIST.id(), choice, by);
+        return a.ok() ? null : a.text();
+    }
+
     /** The id of the game world the player is in, or {@code lobby}. */
     public String at(Player p) {
         return book.idOf(p.getWorld().getName());
@@ -583,6 +651,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         WorldBook.Entry e = running ? book.of(p.getWorld().getName()) : book.main();
         boolean creative = e != null && (e.kind() == WorldKind.CREATIVE || e.kind() == WorldKind.PLOTS && settings.getBoolean("plots.creative"));
         GameMode normal = Bukkit.getDefaultGameMode();
+        if (e != null && e.kind() == WorldKind.PARKOUR) return GameMode.ADVENTURE;
         return creative ? GameMode.CREATIVE : e != null && !e.main() || normal == GameMode.SPECTATOR ? GameMode.SURVIVAL : normal;
     }
 
@@ -596,7 +665,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
 
     /** @param seed for a world that is made now; null for one by chance */
     private boolean load(WorldBook.Entry e, Long seed) {
-        World over = e.kind() == WorldKind.ONEBLOCK && Bukkit.getWorld(e.world()) == null ? ModeWorlds.empty(e.world())
+        World over = (e.kind() == WorldKind.ONEBLOCK || e.kind() == WorldKind.PARKOUR) && Bukkit.getWorld(e.world()) == null ? ModeWorlds.empty(e.world())
                 : world(e.world(), World.Environment.NORMAL, e.kind() == WorldKind.CREATIVE, seed);
         if (over == null) return false;
         if (!e.kind().dimensions) return true;
@@ -652,6 +721,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     private World world(String name, World.Environment environment, boolean flat, Long seed) {
         World loaded = Bukkit.getWorld(name);
         if (loaded != null) return loaded;
+        boolean fresh = !new java.io.File(Bukkit.getWorldContainer(), name).exists();
         WorldCreator how = new WorldCreator(name).environment(environment);
         if (flat) how.type(WorldType.FLAT).generateStructures(false);
         if (seed != null) how.seed(seed);
@@ -660,7 +730,47 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         } catch (LinkageError ignored) {
             // Minecraft 1.21.9 and newer never keep it loaded.
         }
-        return how.createWorld();
+        World made = how.createWorld();
+        if (made != null && fresh && !flat && environment == World.Environment.NORMAL) toGround(made);
+        return made;
+    }
+
+    /** Minecraft may start a world on top of trees or in a gorge; ours start on open, even ground, if there is some near by. */
+    private static void toGround(World w) {
+        Location at = w.getSpawnLocation();
+        Location best = null;
+        int least = Integer.MAX_VALUE;
+        for (int far = 0; far <= OPEN_SEARCH && least > 0; far += 12) {
+            for (int[] way : WAYS) {
+                Location there = ground(w, at.getBlockX() + way[0] * far, at.getBlockZ() + way[1] * far);
+                int rough = there == null ? Integer.MAX_VALUE : rough(w, there);
+                if (rough >= least) continue;
+                least = rough;
+                best = there;
+            }
+        }
+        if (best != null) w.setSpawnLocation(best);
+    }
+
+    /** How uneven it is around a place: 0 on a meadow, more for each step, tree and bit of water near by. */
+    private static int rough(World w, Location at) {
+        int out = 0;
+        for (int[] way : WAYS) {
+            for (int far = 3; far <= 6; far += 3) {
+                Block top = w.getHighestBlockAt(at.getBlockX() + way[0] * far, at.getBlockZ() + way[1] * far);
+                int step = Math.abs(top.getY() + 1 - at.getBlockY());
+                out += (step <= 1 ? 0 : Math.min(step, 10)) + (top.isLiquid() ? 10 : 0);
+            }
+        }
+        return out;
+    }
+
+    /** Where one stands on the earth here, below any tree, or null. */
+    private static Location ground(World w, int x, int z) {
+        Block b = w.getHighestBlockAt(x, z);
+        while (b.getY() > w.getMinHeight() && (org.bukkit.Tag.LEAVES.isTagged(b.getType()) || org.bukkit.Tag.LOGS.isTagged(b.getType()) || b.getType().name().contains("MUSHROOM") || b.isPassable() && !b.isLiquid())) b = b.getRelative(0, -1, 0);
+        Location there = b.getLocation().add(0.5, 1, 0.5);
+        return SafeLocation.isSafe(there) ? there : null;
     }
 
     private Location spawn(WorldBook.Entry e) {
@@ -672,6 +782,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         World w = Bukkit.getWorld(e.world());
         if (w == null) return null;
         if (e.kind() == WorldKind.ONEBLOCK) return oneBlockSpawn.apply(w, p);
+        if (e.kind() == WorldKind.PARKOUR) return parkourSpawn.apply(w, p);
         Location at = w.getSpawnLocation().add(0.5, 0, 0.5);
         Location safe = stand(w, at);
         // Lava, water or a hole: the spawn moves to dry land near by, once.
@@ -772,6 +883,32 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     public boolean isManhunt(String id) {
         WorldBook.Entry e = book.get(id);
         return e != null && e.kind() == WorldKind.MANHUNT;
+    }
+
+    private java.util.function.BiFunction<World, Player, Location> parkourSpawn = (w, p) -> w.getSpawnLocation().add(0.5, 0, 0.5);
+
+    /** @param spawn where a player starts in the parkour world; without a player, the first place there */
+    public void parkourSpawn(java.util.function.BiFunction<World, Player, Location> spawn) {
+        parkourSpawn = spawn;
+    }
+
+    /** The open world for the parkour, or null. */
+    public World parkour() {
+        WorldBook.Entry e = running ? book.find(WorldKind.PARKOUR) : null;
+        return e == null || e.removed() ? null : Bukkit.getWorld(e.world());
+    }
+
+    /** Brings a player into the parkour world. */
+    public void goParkour(Player p) {
+        WorldBook.Entry e = running ? book.find(WorldKind.PARKOUR) : null;
+        if (e != null) go(p, e.id());
+    }
+
+    /** Out of a world to another open one, the server's first when it can be. */
+    public void goElsewhere(Player p) {
+        String here = at(p);
+        List<String> others = ids().stream().filter(id -> !id.equals(here)).toList();
+        if (!others.isEmpty()) go(p, others.contains(WorldBook.MAIN) ? WorldBook.MAIN : others.get(0));
     }
 
     /** @param spawn makes sure that the first block of a One Block world is there, and answers where to stand on it */
@@ -905,7 +1042,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         WorldBook.Entry now = book.of(p.getWorld().getName());
         if (now == null || now == book.of(e.getFrom().getName()) || !several() || inMatch.test(p) || !settings.getBoolean("worlds.show-mode")) return;
         if (!value(now, WorldRule.TWIST).equals(Twists.OFF) && works(now, "twists")) return;
-        p.showTitle(Title.title(LegacyComponentSerializer.legacySection().deserialize("§a§l" + now.name()), LegacyComponentSerializer.legacySection().deserialize("§7" + Msg.tr(p, now.kind().about))));
+        p.showTitle(Title.title(LegacyComponentSerializer.legacySection().deserialize("§a§l" + now.name()), net.kyori.adventure.text.Component.empty()));
     }
 
     // ---- going somewhere
@@ -942,7 +1079,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             }
             Location to = last[0] == null || last[0].place() == null ? null : last[0].place().toLocation();
             // Where the world has its small lobby, everyone comes in there.
-            if (to != null && (book.of(to.getWorld().getName()) != e || spawnFigures.lobby(e))) to = null;
+            if (to != null && (book.of(to.getWorld().getName()) != e || spawnFigures.lobby(e) || e.kind() == WorldKind.PARKOUR)) to = null;
             Location goal = to;
             if (goal == null) arrive(p, e, null);
             else goal.getWorld().getChunkAtAsync(goal).thenAccept(c -> Tasks.sync(plugin, () -> arrive(p, e, SafeLocation.adjust(goal))));
@@ -965,20 +1102,6 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         teleports.cancel(p, null); // from the hub there is nothing to run away from
         p.teleportAsync(to).thenAccept(ok -> Tasks.sync(plugin, () -> {
             if (!Boolean.TRUE.equals(ok)) Msg.err(p, "The teleport was blocked.");
-        }));
-    }
-
-    private void menu(Player p) {
-        MenuManager.open(p, MenuManager.paged("Worlds", () -> {
-            List<MenuManager.Entry> entries = new ArrayList<>();
-            for (WorldBook.Entry e : book.open()) {
-                Material icon = Material.matchMaterial(e.kind().icon);
-                entries.add(new MenuManager.Entry(Items.make(icon == null ? Material.GRASS_BLOCK : icon, 1, "§a" + e.name(), List.of("§7" + e.kind().about, "§e" + online(e.id()) + " playing")), click -> {
-                    MenuManager.close(p);
-                    go(p, e.id());
-                }));
-            }
-            return entries;
         }));
     }
 
@@ -1269,11 +1392,17 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             if (module.equals(kind.needs)) continue;
             if (kind.without.contains(module) || WorldKind.MODES.contains(module)) feature(e, module, false);
         }
+        for (String module : kind.with) {
+            Answer on = switchOn(e, module, by.getName());
+            if (!on.ok()) plugin.getLogger().warning(e.name() + ": " + on.text());
+        }
         World main = Bukkit.getWorlds().get(0);
         Map<String, String> rules = new HashMap<>(Map.of(WorldRule.DIFFICULTY.id(), main.getDifficulty().name().toLowerCase(Locale.ROOT)));
         if (is(main, GameRule.KEEP_INVENTORY) || mainRules() && settings.getBoolean("mainrules.keep-inventory")) rules.put(WorldRule.KEEP_INVENTORY.id(), "on"); // chosen for the server
         rules.putAll(kind.rules);
         rules.forEach((rule, value) -> rule(e, WorldRule.find(rule), value));
+        Map<String, String> own = dressed.remove(id);
+        if (own != null) own.forEach((what, value) -> { if (!value.isEmpty()) look(id, what, value, by.getName()); });
         remember(e, FIRST_DAY, "new");
         if (kind == WorldKind.ONEBLOCK) remember(e, ASKED, "no");
         audit.record(by.getName(), "worlds.create", id, kind.id());
@@ -1454,7 +1583,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             then.accept(Answer.failed("There is no world called " + where + ". See /worlds list."));
             return;
         }
-        if (!e.kind().many() || e.kind() == WorldKind.MANHUNT) {
+        if (!e.kind().many() || e.kind() == WorldKind.MANHUNT || e.kind() == WorldKind.PARKOUR) {
             then.accept(Answer.failed(e.name() + " has no spawn of its own to build at."));
             return;
         }
@@ -1510,7 +1639,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             else answer(sender, staff(sender, sub, args));
             return true;
         }
-        if (sender instanceof Player p && sub.isEmpty()) menu(p);
+        if (sender instanceof Player p && sub.isEmpty()) screens.open(p);
         else if (sub.isEmpty() || sub.equals("list")) list(sender);
         else if (sub.equals("info") && args.length == 2 && sender.hasPermission(ADMIN)) info(sender, args[1]);
         else if (sub.equals("go") && args.length == 2 && sender instanceof Player p) go(p, args[1]);
@@ -1518,7 +1647,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         else {
             Msg.info(sender, "/worlds shows the worlds, /worlds go <world> takes you there.");
             if (sender.hasPermission(ADMIN)) {
-                Msg.info(sender, "Staff: /worlds create <kind> [id] [name] | info <world> | set <world> <feature or rule> <value> | rename <world> <name> | remove <world> | restore <world> | renew <world> new|same | plain <world> | build <world|lobby> <file> | add <mode> | transfer <player> <from> <to> | setspawn | figure <shop|orders> [reset]");
+                Msg.info(sender, "Staff: /worlds create <kind> [id] [name] | info <world> | set <world> <feature or rule> <value> | rename <world> <name> | remove <world> | restore <world> | renew <world> new|same | plain <world> | build <world|lobby> <file> | add <mode> | transfer <player> <from> <to> | setspawn | look <world> look|icon|about <value|reset> | figure <shop|orders> [reset]");
             }
         }
         return true;
@@ -1528,6 +1657,10 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         if (sub.equals("create")) return create(by, args);
         if (sub.equals("add")) return add(by, args);
         if (sub.equals("transfer")) return transfer(by, args);
+        if (sub.equals("look")) {
+            String no = args.length < 4 ? look("", "", "", "") : look(args[1], args[2].toLowerCase(Locale.ROOT), Lookup.rest(args, 3), by.getName());
+            return no == null ? Answer.done("Saved.") : Answer.failed(no);
+        }
         if (sub.equals("setspawn") || sub.equals("figure")) return spot(by, sub, args);
         WorldBook.Entry e = args.length < 2 ? null : book.get(args[1]);
         if (e == null) return Answer.failed(args.length < 2 ? "Name a world. See /worlds list." : "There is no world called " + args[1] + ". See /worlds list.");
@@ -1619,6 +1752,9 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         o.put("id", e.id());
         o.put("name", e.name());
         o.put("kind", e.kind().id());
+        o.put("about", about(e));
+        o.put("look", look(e, "look", e.kind().look));
+        o.put("icon", icon(e));
         o.put("main", e.main());
         o.put("loaded", over != null);
         o.put("removed", e.removed());
@@ -1670,7 +1806,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         List<String> ids = book.all().stream().filter(e -> staff || !e.removed()).map(WorldBook.Entry::id).toList();
         if (args.length == 1) {
             List<String> out = new ArrayList<>(List.of("list", "go"));
-            if (staff) out.addAll(List.of("setspawn", "figure", "create", "add", "transfer", "info", "set", "rename", "remove", "restore", "renew", "plain", "build"));
+            if (staff) out.addAll(List.of("setspawn", "figure", "look", "create", "add", "transfer", "info", "set", "rename", "remove", "restore", "renew", "plain", "build"));
             return Lookup.matching(out, args);
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
@@ -1697,6 +1833,14 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         if (args.length == 3 && staff && sub.equals("build")) {
             List<String> out = new ArrayList<>(builds.files());
             if (args[1].equalsIgnoreCase(WorldBook.LOBBY)) out.add("village");
+            return Lookup.matching(out, args);
+        }
+        if (staff && sub.equals("look") && args.length > 2) {
+            if (args.length == 3) return Lookup.matching(LOOKS, args);
+            if (args.length > 4) return List.of();
+            List<String> out = new ArrayList<>(List.of("reset"));
+            if (args[2].equalsIgnoreCase("look")) out.addAll(com.mcserver.discordbot.game.hub.HubFigures.looks());
+            else if (args[2].equalsIgnoreCase("icon")) for (Material m : com.mcserver.discordbot.game.gui.ItemPicker.items()) out.add(m.name().toLowerCase(Locale.ROOT));
             return Lookup.matching(out, args);
         }
         if (args.length == 3 && staff && sub.equals("renew")) return Lookup.matching(List.of("new", "same"), args);

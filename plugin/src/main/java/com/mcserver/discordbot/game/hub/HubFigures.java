@@ -45,13 +45,13 @@ public final class HubFigures {
     private final Map<UUID, String> bodies = new HashMap<>();
 
     /** The kind of mob a word names, or null when it can't be a figure here. */
-    static EntityType look(String word) {
+    public static EntityType look(String word) {
         String id = word.toLowerCase(Locale.ROOT);
         EntityType type = EntityType.fromName(id.startsWith("minecraft:") ? id.substring(10) : id);
         return type == null || NOT.contains(id) || !type.isSpawnable() || type.getEntityClass() == null || !LivingEntity.class.isAssignableFrom(type.getEntityClass()) ? null : type;
     }
 
-    static List<String> looks() {
+    public static List<String> looks() {
         List<String> out = new ArrayList<>();
         for (EntityType t : EntityType.values()) if (t != EntityType.UNKNOWN && look(t.getKey().getKey()) != null) out.add(t.getKey().getKey());
         return out;
@@ -103,6 +103,9 @@ public final class HubFigures {
 
     private static LivingEntity body(Wanted w) {
         EntityType type = look(w.look());
+        // Minecraft takes monsters out of a peaceful world at once, whatever they are for.
+        if (type != null && w.at().getWorld().getDifficulty() == org.bukkit.Difficulty.PEACEFUL && type.getEntityClass() != null
+                && org.bukkit.entity.Enemy.class.isAssignableFrom(type.getEntityClass())) type = EntityType.VILLAGER;
         if (type == null || !(w.at().getWorld().spawnEntity(w.at(), type) instanceof LivingEntity e)) return null;
         e.setPersistent(false);
         e.setRemoveWhenFarAway(false);

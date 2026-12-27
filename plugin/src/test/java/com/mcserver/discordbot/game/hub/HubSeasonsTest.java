@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
-import java.util.HashSet;
 import org.junit.jupiter.api.Test;
 
 class HubSeasonsTest {
@@ -35,10 +34,11 @@ class HubSeasonsTest {
 
     @Test
     void choicesAreInsideTheFrameAndApart() {
-        for (int n = 1; n <= HubChoice.MOST; n++) {
-            var slots = HubChoice.slots(n);
-            assertEquals(n, new HashSet<>(slots).size(), "" + n);
-            assertTrue(slots.stream().noneMatch(HubChoice::frame), "" + n);
+        for (int n = 1; n <= HubChoice.PER_LINE; n++) {
+            int[] columns = HubChoice.columns(n);
+            assertEquals(n, columns.length);
+            for (int i = 0; i < n; i++) assertEquals(8 - columns[i], columns[n - 1 - i], "the same on both sides");
         }
+        for (int lines = 1; lines <= HubChoice.LINES; lines++) assertTrue(HubChoice.row(lines - 1, lines) < HubChoice.rows(lines) - 1);
     }
 }

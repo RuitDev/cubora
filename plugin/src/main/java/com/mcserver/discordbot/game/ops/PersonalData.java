@@ -153,8 +153,8 @@ public final class PersonalData {
             ghost("mc_islands", "Islands").mc("owner_uuid").only("deleted_at IS NOT NULL"),
             delete("mc_island_members", "Island membership").mc("uuid"),
             delete("mc_prison_ranks", "Mine rank").mc("uuid"),
-            delete("mc_faction_members", "Land claim team membership").mc("uuid"),
-            delete("mc_faction_power", "Land claim power").mc("uuid"),
+            delete("mc_faction_members", "Land team membership").mc("uuid"),
+            delete("mc_faction_power", "Land team power").mc("uuid"),
             delete("mc_characters", "Characters").mc("uuid"),
             // Other people
             delete("mc_friends", "Friends").mc("a_uuid").mc("b_uuid"),

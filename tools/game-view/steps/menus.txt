@@ -1,0 +1,118 @@
+# The menus and game modes that players meet first.
+console settings set worlds.enabled on
+console settings set arenas.enabled on
+console settings set sheep.enabled on
+console settings set friends.enabled on
+console settings set troll.enabled on
+wait 5
+console settings set mainrules.keep-inventory on
+console worlds create lobby
+until 120 The hub is ready
+console worlds create crystal
+until 120 Crystal SMP is ready
+console worlds create hardcore
+until 120 Hardcore is ready
+console worlds create fun
+until 120 Challenges is ready
+console worlds create manhunt
+until 120 Manhunt is ready
+console worlds create oneblock
+until 120 One Block is ready
+console worlds create plots
+until 120 Creative Plots is ready
+console worlds create parkour
+until 120 Parkour is ready
+console hub games duel,sumo,spleef
+wait 30
+join
+console op Viewer
+wait 4
+shot 01-lobby
+chat /hub menu
+move 200 100
+wait 1
+shot 02-game-modes
+key Escape
+chat /games
+wait 1
+shot 03-minigames
+key Escape
+chat /duels
+wait 1
+shot 04-duels
+key Escape
+chat /worlds
+wait 1
+shot 05-worlds
+key Escape
+chat /worlds go crystal
+wait 10
+shot 06-crystal
+console eco give Viewer 100000
+wait 1
+chat /shop
+move 200 100
+wait 1
+shot 07-shop
+click 640 262
+wait 1
+click 640 380
+wait 1
+shot 08-bought
+key Escape
+wait 1
+key Escape
+wait 1
+chat /order new
+move 200 100
+wait 1
+shot 09-pick-an-item
+key Escape
+wait 1
+chat /order new diamond 128 5
+move 200 100
+wait 1
+shot 10-order
+key Escape
+console give Viewer diamond 40
+wait 1
+chat /ah
+click 640 372
+wait 1
+click 748 246
+wait 1
+click 640 285
+type 500
+shot 11-sell
+click 640 346
+move 200 100
+wait 2
+shot 12-auction-house
+key Escape
+wait 1
+chat /worlds go fun
+wait 10
+shot 13-challenges
+click 640 242
+wait 1
+click 460 146
+wait 1
+shot 14-challenge-chosen
+click 640 200
+wait 2
+shot 15-challenge-runs
+chat /worlds go manhunt
+wait 10
+shot 16-manhunt
+chat /settings
+wait 1
+shot 17-settings
+key Escape
+chat /help
+wait 1
+shot 18-help
+key Escape
+chat /troll
+wait 1
+shot 19-troll
+key Escape

@@ -1,7 +1,11 @@
 package com.mcserver.discordbot.game.arena;
 
+import com.destroystokyo.paper.event.player.PlayerAdvancementCriterionGrantEvent;
 import com.mcserver.discordbot.game.util.Msg;
+import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
@@ -13,12 +17,14 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.AreaEffectCloudApplyEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
@@ -34,13 +40,17 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerPickupArrowEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * What players in a match may do, and who may build in an arena. Nothing they hold in here may leave the arena, because
  * their own items come back afterwards: no dropping, no containers, no item frames and only the commands on the list.
  */
 final class ArenaListener implements Listener {
+
+    private static final Set<Material> WAITS = Set.of(Material.ENDER_PEARL, Material.SPLASH_POTION, Material.BOW, Material.CROSSBOW, Material.EXPERIENCE_BOTTLE, Material.FISHING_ROD);
 
     private final ArenasModule arenas;
 
@@ -68,6 +78,10 @@ final class ArenaListener implements Listener {
     public void onDamage(EntityDamageEvent e) {
         Player by = e instanceof EntityDamageByEntityEvent hit ? attacker(hit.getDamager()) : null;
         Match match = of(e.getEntity());
+        if (e.getEntity() instanceof EnderCrystal crystal && by != null && of(by) != null) {
+            e.setCancelled(!(of(by).plays(by.getUniqueId()) && of(by).building(crystal.getLocation().getBlock())));
+            return;
+        }
         if (match == null) {
             if (by != null && of(by) != null) e.setCancelled(true); // players in a match hurt nobody outside
             return;
@@ -97,10 +111,30 @@ final class ArenaListener implements Listener {
         if (!match.hurts(victim)) {
             e.setCancelled(true);
             if (lethal || e.getCause() == EntityDamageEvent.DamageCause.VOID) match.lethal(victim, null);
-        } else if (lethal && !e.isCancelled()) {
+        } else if (lethal && !e.isCancelled() && !saved(victim, e.getCause())) {
             e.setCancelled(true);
             match.lethal(victim, by);
         }
+    }
+
+    /** Minecraft lets a totem save them itself. */
+    private static boolean saved(Player p, EntityDamageEvent.DamageCause by) {
+        return by != EntityDamageEvent.DamageCause.VOID && !by.name().equals("KILL")
+                && (p.getInventory().getItemInMainHand().getType() == Material.TOTEM_OF_UNDYING || p.getInventory().getItemInOffHand().getType() == Material.TOTEM_OF_UNDYING);
+    }
+
+    /** In a kit about golden apples health does not come back by itself. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onHeal(EntityRegainHealthEvent e) {
+        boolean itself = e.getRegainReason() == EntityRegainHealthEvent.RegainReason.SATIATED || e.getRegainReason() == EntityRegainHealthEvent.RegainReason.REGEN;
+        Match match = itself ? of(e.getEntity()) : null;
+        if (match != null && !match.heals()) e.setCancelled(true);
+    }
+
+    /** Lent diamonds are no advancement. */
+    @EventHandler
+    public void onAdvancement(PlayerAdvancementCriterionGrantEvent e) {
+        if (arenas.keeper().busy(e.getPlayer())) e.setCancelled(true);
     }
 
     /** Something killed them without going through damage: they are out, not dead. */
@@ -176,21 +210,31 @@ final class ArenaListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onFill(PlayerBucketFillEvent e) {
-        stop(e, e.getPlayer());
+        bucket(e, e.getPlayer(), e.getBlock());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onEmpty(PlayerBucketEmptyEvent e) {
-        stop(e, e.getPlayer());
+        bucket(e, e.getPlayer(), e.getBlock());
+    }
+
+    private void bucket(Cancellable e, Player p, Block b) {
+        Match match = of(p);
+        if (match != null) e.setCancelled(!match.builds(p, b));
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onUse(PlayerInteractEvent e) {
         Match match = of(e.getPlayer());
         Block block = e.getClickedBlock();
+        // Nothing is thrown or shot before the start.
+        if (match != null && match.phase() == Match.Phase.COUNTDOWN && e.getItem() != null && WAITS.contains(e.getItem().getType())) e.setUseItemInHand(Event.Result.DENY);
         if (match == null || block == null) return;
+        if (block.getType() == Material.RESPAWN_ANCHOR && e.getAction() == Action.RIGHT_CLICK_BLOCK && match.builds(e.getPlayer(), block)) return;
         if (e.getAction() == Action.LEFT_CLICK_BLOCK) match.hitBlock(e.getPlayer(), block);
         // With empty hands doors and buttons work; with an item in hand it could end up in a pot, a stand or a composter.
+        // In a duel with blocks the click has to go through, or the server puts nothing down.
+        else if (match.places(e.getPlayer()) && !block.getType().isInteractable()) return;
         else if (e.getItem() != null || !match.plays(e.getPlayer().getUniqueId())) e.setUseInteractedBlock(Event.Result.DENY);
     }
 
@@ -218,7 +262,7 @@ final class ArenaListener implements Listener {
 
     private void guard(Cancellable e, Player p, Block b) {
         if (of(p) != null) {
-            e.setCancelled(true);
+            e.setCancelled(!of(p).builds(p, b));
         } else if (arenas.guarded(b) && !p.hasPermission(ArenasModule.ADMIN)) {
             e.setCancelled(true);
             Msg.err(p, "This is an arena.");
@@ -235,13 +279,49 @@ final class ArenaListener implements Listener {
         guard(e, e.getPlayer(), e.getBlock());
     }
 
+    /**
+     * In a duel with blocks the block goes without the event, so that nobody is paid for it or has it counted. What
+     * players brought themselves comes back to them.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDig(BlockBreakEvent e) {
+        Match match = of(e.getPlayer());
+        if (match == null) return;
+        e.setCancelled(true);
+        if (!match.builds(e.getPlayer(), e.getBlock())) return;
+        Material was = e.getBlock().getType();
+        e.getBlock().setType(Material.AIR);
+        if (match.duel.brings(was)) e.getPlayer().getInventory().addItem(new org.bukkit.inventory.ItemStack(was));
+    }
+
+    /** Other rules about land do not count in a duel with blocks. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onBuild(BlockPlaceEvent e) {
+        Match match = of(e.getPlayer());
+        if (match != null) e.setCancelled(!match.builds(e.getPlayer(), e.getBlock()));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onFlow(BlockFromToEvent e) {
+        Match match = arenas.duelAt(e.getBlock().getLocation());
+        if (match != null && !match.building(e.getToBlock())) e.setCancelled(true);
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onExplode(EntityExplodeEvent e) {
-        e.blockList().removeIf(arenas::guarded);
+        blast(e.getLocation(), e.blockList());
+        if (arenas.duelAt(e.getLocation()) != null) e.setYield(0);
+    }
+
+    private void blast(Location at, List<Block> blocks) {
+        Match match = arenas.duelAt(at);
+        if (match != null) blocks.removeIf(b -> !match.building(b));
+        blocks.removeIf(arenas::guarded);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onExplode(BlockExplodeEvent e) {
-        e.blockList().removeIf(arenas::guarded);
+        blast(e.getBlock().getLocation(), e.blockList());
+        if (arenas.duelAt(e.getBlock().getLocation()) != null) e.setYield(0);
     }
 }

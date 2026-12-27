@@ -2,24 +2,19 @@ package com.mcserver.discordbot.game.settings;
 
 import com.mcserver.discordbot.cross.DiscordSettings;
 import com.mcserver.discordbot.cross.GuildOptions;
-import com.mcserver.discordbot.game.gui.ChatPrompt;
-import com.mcserver.discordbot.game.gui.Items;
+import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.gui.MenuManager;
+import com.mcserver.discordbot.game.gui.Screens;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.worlds.WorldsModule;
 import com.mcserver.discordbot.settings.FeatureList;
 import com.mcserver.discordbot.settings.ModuleManager;
 import com.mcserver.discordbot.settings.ModuleSide;
 import com.mcserver.discordbot.settings.SettingDefinition;
-import com.mcserver.discordbot.settings.SettingType;
 import com.mcserver.discordbot.settings.SettingsAdmin;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.inventory.ClickType;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.inventory.ItemStack;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -27,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -34,20 +30,21 @@ import java.util.function.Supplier;
  * The {@code /settings} screens: the features in the launcher's categories with a page of settings each, the settings
  * of every world, and those of every Discord server of the bot. Every click is checked against the permission again
  * (it may have been taken away while the menu was open), and every change goes the same way as the command, so the
- * launcher, the game and Discord always change the same value. Pages are redrawn from live values after each click.
+ * launcher, the game and Discord always change the same value. A screen opens again with live values after each click.
  */
 public final class SettingsMenus {
 
     public static final String PERMISSION = "cubora.settings";
 
-    private static final Map<String, String> ICONS = Map.ofEntries(
-            Map.entry("homes", "RED_BED"), Map.entry("warps", "COMPASS"), Map.entry("spawn", "GRASS_BLOCK"),
-            Map.entry("tpa", "ENDER_PEARL"), Map.entry("rtp", "ENDER_EYE"), Map.entry("economy", "GOLD_INGOT"),
-            Map.entry("trade", "EMERALD"), Map.entry("kits", "CHEST"), Map.entry("stats", "BOOK"),
-            Map.entry("moderation", "SHIELD"), Map.entry("activity", "WRITABLE_BOOK"), Map.entry("announcements", "BELL"), Map.entry("protection", "OAK_FENCE"), Map.entry("leveling", "EXPERIENCE_BOTTLE"));
+    /** Settings that are a word out of a few; they get a button for each. */
+    private static final Map<String, List<String>> WORDS = Map.of(
+            "hub.season", List.of("auto", "spring", "summer", "autumn", "winter", "off"),
+            "bridge.console", List.of("off", "staff", "everyone"),
+            "panel.colour", List.of("gold", "aqua", "green", "red", "light_purple", "blue", "yellow", "white"));
 
     private static final Map<String, Material> CATEGORY_ICONS = Map.ofEntries(
-            Map.entry("basics", Material.COMPASS), Map.entry("social", Material.WRITABLE_BOOK), Map.entry("money", Material.GOLD_INGOT),
+            Map.entry("mainrules", Material.TOTEM_OF_UNDYING), Map.entry("basics", Material.RED_BED), Map.entry("gifts", Material.CHEST), Map.entry("travel", Material.COMPASS),
+            Map.entry("games", Material.SLIME_BALL), Map.entry("chaos", Material.LAVA_BUCKET), Map.entry("social", Material.WRITABLE_BOOK), Map.entry("money", Material.GOLD_INGOT),
             Map.entry("goals", Material.EXPERIENCE_BOTTLE), Map.entry("protect", Material.SHIELD), Map.entry("modes", Material.DIAMOND_SWORD),
             Map.entry("staff", Material.COMMAND_BLOCK), Map.entry("extra", Material.REDSTONE), Map.entry("discord", Material.BELL),
             Map.entry("link", Material.LEAD));
@@ -57,6 +54,8 @@ public final class SettingsMenus {
     private final WorldChange changeWorld;
     private final Supplier<DiscordSettings> discord;
     private final Background background;
+    /** Why the last change did not work, until the next screen shows it. */
+    private final Map<UUID, String> problems = new HashMap<>();
 
     /** Changes one thing in one world. */
     public interface WorldChange {
@@ -77,174 +76,198 @@ public final class SettingsMenus {
         this.background = background;
     }
 
-    // ---- the first page ------------------------------------------------------------------------------
+    // ---- the first screen ----------------------------------------------------------------------------
 
-    public void openRoot(Player player) {
-        MenuManager.open(player, MenuManager.paged("Cubora settings", () -> rootEntries(player)));
-    }
-
-    private List<MenuManager.Entry> rootEntries(Player player) {
-        List<MenuManager.Entry> entries = new ArrayList<>();
+    public void openRoot(Player viewer) {
+        if (!allowed(viewer)) return;
+        Dialogs.Screen screen = screen(viewer, "Server settings");
         for (FeatureList.Category c : FeatureList.categories(admin.registry())) {
-            long on = c.features().stream().filter(f -> admin.row(f.id()).status() == SettingsAdmin.Status.ON).count();
-            entries.add(new MenuManager.Entry(Items.make(CATEGORY_ICONS.getOrDefault(c.id(), Material.CHEST), 1, "§e" + c.name(),
-                    List.of("§7" + c.text(), "§f" + on + " of " + c.features().size() + " on")),
-                    e -> push(player, MenuManager.paged(c.name(), () -> featureEntries(player, c)))));
+            screen.button(c.name(), c.text(), CATEGORY_ICONS.getOrDefault(c.id(), Material.CHEST), p -> openCategory(p, c));
         }
-        for (WorldsModule.View w : worlds.get()) {
-            entries.add(new MenuManager.Entry(Items.make(Material.GRASS_BLOCK, 1, "§aWorld: " + w.name(), List.of("§7Rules and features of this world only.")),
-                    e -> push(player, MenuManager.paged(w.name(), () -> worldEntries(player, w.id())))));
-        }
-        entries.add(new MenuManager.Entry(Items.make(Material.NAME_TAG, 1, "§9Your Discord", List.of("§7Channels, roles, welcome, log, AutoMod and more", "§7for each Discord server of the bot.")),
-                e -> openDiscord(player)));
-        return entries;
+        for (WorldsModule.View w : worlds.get()) screen.button("World: " + w.name(), Material.GRASS_BLOCK, p -> openWorld(p, w.id()));
+        screen.button("Your Discord", Material.NAME_TAG, this::openDiscord);
+        screen.back(p -> p.performCommand("settings")).open(viewer);
     }
 
     // ---- features ------------------------------------------------------------------------------------
 
-    private List<MenuManager.Entry> featureEntries(Player player, FeatureList.Category category) {
-        List<MenuManager.Entry> entries = new ArrayList<>();
+    private void openCategory(Player viewer, FeatureList.Category category) {
+        if (!allowed(viewer)) return;
+        Dialogs.Screen screen = screen(viewer, category.name());
         for (FeatureList.Feature f : category.features()) {
             SettingsAdmin.ModuleRow row = admin.row(f.id());
-            entries.add(new MenuManager.Entry(moduleItem(row, f), e -> onModuleClick(player, row, e)));
-        }
-        return entries;
-    }
-
-    private ItemStack moduleItem(SettingsAdmin.ModuleRow row, FeatureList.Feature words) {
-        String id = row.module().id();
-        Material icon = Material.matchMaterial(ICONS.getOrDefault(id, "PAPER"));
-        List<String> lore = new ArrayList<>();
-        lore.add("§7" + words.text());
-        lore.add("§fStatus: " + statusColour(row.status()) + SettingsAdmin.statusText(row.status()));
-        lore.add("§7Value: " + SettingsAdmin.sourceLabel(row.source()));
-        for (String extra : admin.relations(id, row.status())) lore.add("§8" + extra.strip());
-        if (row.status() == SettingsAdmin.Status.UNAVAILABLE) {
-            lore.add("§8" + (row.module().side() == ModuleSide.MINECRAFT ? "Not available in this build." : "Needs the Discord bot to be running."));
-        } else {
-            lore.add("§eLeft-click: turn " + (row.enabled() ? "off" : "on"));
-        }
-        if (row.extraSettings() > 0) lore.add("§eRight-click: " + row.extraSettings() + " setting" + (row.extraSettings() == 1 ? "" : "s"));
-        return Items.make(icon == null ? Material.PAPER : icon, 1, (row.status() == SettingsAdmin.Status.ON ? "§a" : "§c") + words.name(), lore);
-    }
-
-    private void onModuleClick(Player player, SettingsAdmin.ModuleRow row, InventoryClickEvent e) {
-        ClickType click = e.getClick();
-        if (click.isRightClick()) {
-            if (row.extraSettings() > 0) push(player, modulePage(player, row.module().id()));
-            else Msg.raw(player, "§7" + row.module().displayName() + " has no settings besides its switch.");
-        } else if (click.isLeftClick() && allowed(player)) {
-            act(player, admin.adjust(row.module().enabledKey(), 0, false, player.getName()));
-        }
-    }
-
-    private MenuManager.Page modulePage(Player player, String moduleId) {
-        return MenuManager.paged(FeatureList.of(admin.module(moduleId)).name(), () -> settingEntries(player, moduleId));
-    }
-
-    private List<MenuManager.Entry> settingEntries(Player player, String moduleId) {
-        List<MenuManager.Entry> entries = new ArrayList<>();
-        SettingsAdmin.ModuleRow row = admin.row(moduleId);
-        if (row == null) return entries;
-        // The module's own switch comes first so the page is useful on its own.
-        entries.add(new MenuManager.Entry(
-                Items.make(row.enabled() ? Material.LIME_DYE : Material.GRAY_DYE, 1,
-                        "§fSwitch: " + statusColour(row.status()) + SettingsAdmin.statusText(row.status()),
-                        List.of("§7" + row.module().description(), "§7Value: " + SettingsAdmin.sourceLabel(row.source()),
-                                "§eClick: turn " + (row.enabled() ? "off" : "on"), "§eQ: back to config.yml or default")),
-                e -> onSettingClick(player, row.module().enabledKey(), e)));
-        for (SettingsAdmin.SettingRow s : admin.settingsOf(moduleId)) {
-            entries.add(new MenuManager.Entry(settingItem(s), e -> onSettingClick(player, s.def().key(), e)));
-        }
-        return entries;
-    }
-
-    private ItemStack settingItem(SettingsAdmin.SettingRow s) {
-        SettingDefinition def = s.def();
-        Material icon = switch (def.type()) {
-            case BOOLEAN -> Material.LEVER;
-            case INT -> Material.REPEATER;
-            case STRING -> Material.NAME_TAG;
-        };
-        List<String> lore = new ArrayList<>();
-        lore.add("§7" + def.description());
-        lore.add("§fValue: §e" + SettingsAdmin.displayValue(def, s.value()));
-        lore.add("§7Default: " + SettingsAdmin.displayValue(def, def.defaultValue()) + " (" + SettingsAdmin.rangeText(def) + ")");
-        lore.add("§7Value: " + SettingsAdmin.sourceLabel(s.source()));
-        switch (def.type()) {
-            case BOOLEAN -> lore.add("§eClick: turn " + (Boolean.parseBoolean(s.value()) ? "off" : "on"));
-            case INT -> {
-                long unit = SettingsAdmin.unit(def);
-                lore.add("§eLeft-click: +" + unit + "   Right-click: -" + unit);
-                lore.add("§eShift-click: " + (unit * 10) + " at a time");
-            }
-            case STRING -> lore.add("§eClick: type a new text in chat");
-        }
-        lore.add("§eQ: back to config.yml or default");
-        return Items.make(icon, 1, "§f" + def.key(), lore);
-    }
-
-    private void onSettingClick(Player player, String key, InventoryClickEvent e) {
-        if (!allowed(player)) return;
-        ClickType click = e.getClick();
-        SettingDefinition def = admin.definition(key);
-        if (def == null) return;
-        if (isReset(click)) {
-            act(player, admin.reset(key, player.getName()));
-        } else if (def.type() == SettingType.BOOLEAN) {
-            if (click.isLeftClick() || click.isRightClick()) act(player, admin.adjust(key, 0, false, player.getName()));
-        } else if (def.type() == SettingType.INT) {
-            if (click.isLeftClick()) act(player, admin.adjust(key, 1, click.isShiftClick(), player.getName()));
-            else if (click.isRightClick()) act(player, admin.adjust(key, -1, click.isShiftClick(), player.getName()));
-        } else {
-            ChatPrompt.ask(player, def.description(), text -> {
-                if (!allowed(player)) return;
-                say(player, text.isEmpty() ? admin.reset(key, player.getName()) : admin.set(key, text, player.getName()));
-                openRoot(player);
-                MenuManager.push(player, modulePage(player, def.moduleId()));
+            if (row == null) continue;
+            // A feature with settings of its own opens them; its switch is on top there.
+            screen.toggle(f.name(), about(row, f), row.status() == SettingsAdmin.Status.ON, p -> {
+                if (row.extraSettings() > 0) openFeature(p, f.id(), q -> openCategory(q, category));
+                else flip(p, row.module().enabledKey(), q -> openCategory(q, category));
             });
         }
+        screen.back(this::openRoot).open(viewer);
+    }
+
+    private String about(SettingsAdmin.ModuleRow row, FeatureList.Feature words) {
+        StringBuilder out = new StringBuilder(words.text());
+        String state = state(row);
+        if (state != null) out.append('\n').append(state);
+        for (String extra : admin.relations(row.module().id(), row.status())) if (!extra.strip().startsWith("Commands:")) out.append('\n').append(extra.strip());
+        return out.toString();
+    }
+
+    /** What is worth knowing besides on and off, or null. */
+    private static String state(SettingsAdmin.ModuleRow row) {
+        return switch (row.status()) {
+            case ON, OFF -> null;
+            case UNAVAILABLE -> row.module().side() == ModuleSide.MINECRAFT ? "Not available in this build." : "Needs the Discord bot to be running.";
+            default -> "It is on, but " + SettingsAdmin.statusText(row.status()) + ".";
+        };
+    }
+
+    private void openFeature(Player viewer, String id, Consumer<Player> back) {
+        SettingsAdmin.ModuleRow row = admin.row(id);
+        if (row == null || !allowed(viewer)) return;
+        FeatureList.Feature words = FeatureList.of(row.module());
+        Consumer<Player> again = p -> openFeature(p, id, back);
+        Dialogs.Screen screen = screen(viewer, words.name()).text(words.text());
+        if (state(row) != null) screen.text(state(row));
+        screen.toggle(words.name(), row.enabled(), p -> flip(p, row.module().enabledKey(), again));
+        for (SettingsAdmin.SettingRow s : admin.settingsOf(id)) {
+            SettingDefinition def = s.def();
+            switch (def.type()) {
+                case BOOLEAN -> screen.toggle(name(def), def.description(), Boolean.parseBoolean(s.value()), p -> flip(p, def.key(), again));
+                case INT -> screen.button(name(def) + ": " + s.value(), def.description(), Material.REPEATER, p -> openNumber(p, def, s.value(), again));
+                case STRING -> screen.button(name(def) + ": " + cut(s.value()), def.description(), Material.NAME_TAG, p -> openText(p, def, s.value(), again));
+            }
+        }
+        screen.columns(1).back(back).open(viewer);
+    }
+
+    /** The key without the feature's name, as words: "homes.default-limit" is "Default limit". */
+    private static String name(SettingDefinition def) {
+        String words = def.key().substring(def.key().indexOf('.') + 1).replace('-', ' ').replace('.', ' ');
+        return capital(words);
+    }
+
+    private static String capital(String word) {
+        return word.isEmpty() ? word : Character.toUpperCase(word.charAt(0)) + word.substring(1);
+    }
+
+    private static String cut(String value) {
+        return value.isEmpty() ? "empty" : value.length() > 20 ? value.substring(0, 20) + "..." : value;
+    }
+
+    private void openNumber(Player viewer, SettingDefinition def, String value, Consumer<Player> back) {
+        screen(viewer, name(def)).text(def.description()).field("value", def.min() + " to " + def.max(), value)
+                .submit("Save", Material.LIME_DYE, (p, typed) -> {
+                    if (!allowed(p)) return;
+                    ModuleManager.Result result = admin.set(def.key(), typed.getOrDefault("value", ""), p.getName());
+                    say(p, result);
+                    if (result.ok()) back.accept(p);
+                    else openNumber(p, def, value, back);
+                })
+                .button("Use the default", Material.PAPER, p -> reset(p, def, back)).back(back).open(viewer);
+    }
+
+    private void openText(Player viewer, SettingDefinition def, String value, Consumer<Player> back) {
+        if (!WORDS.containsKey(def.key()) && Screens.fits(value)) {
+            Screens.type(viewer, name(def), def.description(), "Text", value, (int) def.max(), "Save", (p, text) -> save(p, def, text, back), back,
+                    screen -> screen.button("Use the default", Material.PAPER, p -> reset(p, def, back)));
+            return;
+        }
+        Dialogs.Screen screen = screen(viewer, name(def)).text(def.description());
+        List<String> words = WORDS.get(def.key());
+        if (words != null) {
+            for (String w : words) screen.button(capital(w).replace('_', ' ') + (w.equals(value) ? " (now)" : ""), w.equals(value) ? Material.LIME_DYE : Material.PAPER, p -> save(p, def, w, back));
+            if (!def.key().equals("panel.colour")) {
+                screen.back(back).open(viewer);
+                return;
+            }
+        }
+        screen.button("Type it", Material.NAME_TAG, p -> Screens.type(p, name(def), def.description(), "Text", value, (int) def.max(), "Save", (q, text) -> save(q, def, text, back), back));
+        if (words == null) screen.text("Now: " + (value.isEmpty() ? "empty" : value));
+        screen.button("Use the default", Material.PAPER, p -> reset(p, def, back)).back(back).open(viewer);
+    }
+
+    private void save(Player player, SettingDefinition def, String value, Consumer<Player> then) {
+        if (!allowed(player)) return;
+        say(player, admin.set(def.key(), value, player.getName()));
+        then.accept(player);
+    }
+
+    private void reset(Player player, SettingDefinition def, Consumer<Player> then) {
+        if (!allowed(player)) return;
+        say(player, admin.reset(def.key(), player.getName()));
+        then.accept(player);
+    }
+
+    private void flip(Player player, String key, Consumer<Player> then) {
+        if (!allowed(player)) return;
+        say(player, admin.adjust(key, 0, false, player.getName()));
+        then.accept(player);
     }
 
     // ---- one world -----------------------------------------------------------------------------------
 
-    private List<MenuManager.Entry> worldEntries(Player player, String id) {
-        List<MenuManager.Entry> entries = new ArrayList<>();
+    private void openWorld(Player viewer, String id) {
+        if (!allowed(viewer)) return;
         WorldsModule.View world = worlds.get().stream().filter(w -> w.id().equals(id)).findFirst().orElse(null);
-        if (world == null) return entries;
-        for (WorldsModule.RuleView r : world.rules()) {
-            boolean choice = !r.options().isEmpty();
-            boolean on = r.value().equals("on");
-            entries.add(new MenuManager.Entry(Items.make(choice ? Material.REPEATER : on ? Material.LIME_DYE : Material.GRAY_DYE, 1, "§f" + r.name(),
-                    List.of("§7" + r.about(), "§fValue: §e" + r.labels().getOrDefault(r.value(), r.value()), choice ? "§eClick: choose" : "§eClick: turn " + (on ? "off" : "on"))), e -> {
-                if (choice) push(player, optionPage(player, r.name(), r.options(), o -> r.labels().getOrDefault(o, o), r.value(), o -> inWorld(player, id, r.id(), o)));
-                else inWorld(player, id, r.id(), on ? "off" : "on");
-            }));
+        if (world == null) {
+            openRoot(viewer);
+            return;
         }
+        Dialogs.Screen screen = screen(viewer, world.name());
+        for (WorldsModule.RuleView r : world.rules()) {
+            boolean on = r.value().equals("on");
+            Function<String, String> name = o -> r.labels().getOrDefault(o, capital(o));
+            if (r.options().isEmpty()) screen.toggle(r.name(), r.about(), on, p -> inWorld(p, id, r.id(), on ? "off" : "on"));
+            else screen.button(r.name() + ": " + name.apply(r.value()), r.about(), Material.REPEATER,
+                    p -> choose(p, r.name(), r.about(), r.options(), name, r.value(), (q, o) -> inWorld(q, id, r.id(), o), q -> openWorld(q, id)));
+        }
+        screen.button("Features in this world", Material.CHEST, p -> openWorldFeatures(p, id)).back(this::openRoot).open(viewer);
+    }
+
+    private void openWorldFeatures(Player viewer, String id) {
+        if (!allowed(viewer)) return;
+        WorldsModule.View world = worlds.get().stream().filter(w -> w.id().equals(id)).findFirst().orElse(null);
+        if (world == null) {
+            openRoot(viewer);
+            return;
+        }
+        Dialogs.Screen screen = screen(viewer, world.name());
         for (WorldsModule.FeatureView f : world.features()) {
             FeatureList.Feature words = FeatureList.of(admin.module(f.id()));
-            entries.add(new MenuManager.Entry(Items.make(f.locked() ? Material.BARRIER : f.on() ? Material.LIME_DYE : Material.GRAY_DYE, 1, (f.on() ? "§a" : "§c") + words.name(),
-                    List.of("§7" + words.text(), f.locked() ? "§8This can't be changed in this world." : "§eClick: turn " + (f.on() ? "off" : "on") + " in this world")), e -> {
-                if (!f.locked()) inWorld(player, id, f.id(), f.on() ? "off" : "on");
-            }));
+            if (!f.locked()) screen.toggle(words.name(), words.text(), f.on(), p -> {
+                change(p, id, f.id(), f.on() ? "off" : "on");
+                openWorldFeatures(p, id);
+            });
         }
-        return entries;
+        screen.back(p -> openWorld(p, id)).open(viewer);
     }
 
     private void inWorld(Player player, String world, String what, String value) {
-        if (!allowed(player)) return;
-        if (!player.hasPermission(WorldsModule.ADMIN)) Msg.raw(player, "§cYou may not change the settings of a world.");
-        else act(player, changeWorld.apply(world, what, value, player.getName()));
+        change(player, world, what, value);
+        openWorld(player, world);
     }
 
-    /** Choosing goes back to the page before. */
-    private MenuManager.Page optionPage(Player player, String title, List<String> options, Function<String, String> name, String now, java.util.function.Consumer<String> then) {
-        List<MenuManager.Entry> entries = options.stream().map(o -> new MenuManager.Entry(
-                Items.make(o.equals(now) ? Material.LIME_DYE : Material.PAPER, 1, (o.equals(now) ? "§a" : "§f") + name.apply(o), List.of("§eClick: choose")), e -> {
-                    MenuManager.back(player);
-                    then.accept(o);
-                })).toList();
-        return MenuManager.paged(title, entries);
+    private void change(Player player, String world, String what, String value) {
+        if (!player.hasPermission(PERMISSION)) return; // the screen that follows says so
+        if (!player.hasPermission(WorldsModule.ADMIN)) say(player, new ModuleManager.Result(false, "You may not change the settings of a world."));
+        else say(player, changeWorld.apply(world, what, value, player.getName()));
+    }
+
+    private interface Chosen {
+        void accept(Player player, String option);
+    }
+
+    private void choose(Player viewer, String title, String about, List<String> options, Function<String, String> name, String now, Chosen then, Consumer<Player> back) {
+        if (!allowed(viewer)) return;
+        Dialogs.Screen screen = screen(viewer, title);
+        if (about != null && !about.isBlank()) screen.text(about);
+        for (String o : options) {
+            boolean chosen = o.equals(now);
+            screen.button(chosen ? name.apply(o) + " (now)" : name.apply(o), chosen ? Material.LIME_DYE : Material.PAPER, p -> then.accept(p, o));
+        }
+        screen.back(back).open(viewer);
     }
 
     // ---- Discord -------------------------------------------------------------------------------------
@@ -259,135 +282,147 @@ public final class SettingsMenus {
         }
     }
 
-    public void openDiscord(Player player) {
-        if (!allowed(player)) return;
+    public void openDiscord(Player viewer) {
+        if (!allowed(viewer)) return;
         DiscordSettings now = discord.get();
         List<DiscordSettings.Server> servers = now == null ? null : now.servers();
         if (servers == null || servers.isEmpty()) {
-            Msg.raw(player, "§c" + (now == null ? "This server has no Discord bot yet. The launcher's Discord page helps with that."
-                    : servers == null ? "The Discord bot is not connected right now." : "The Discord bot is in no Discord server yet. Invite it first."));
+            screen(viewer, "Your Discord").text(now == null ? "This server has no Discord bot yet. The launcher's Discord page helps with that."
+                    : servers == null ? "The Discord bot is not connected right now." : "The Discord bot is in no Discord server yet. Invite it first.").back(this::openRoot).open(viewer);
             return;
         }
         if (servers.size() == 1) {
-            readServer(player, now, servers.get(0));
+            readServer(viewer, now, servers.get(0), this::openRoot);
             return;
         }
-        push(player, MenuManager.paged("Your Discord", servers.stream().map(s -> new MenuManager.Entry(
-                Items.make(Material.NAME_TAG, 1, "§9" + s.name(), List.of("§eClick: open")), e -> readServer(player, now, s))).toList()));
+        Dialogs.Screen screen = screen(viewer, "Your Discord");
+        for (DiscordSettings.Server s : servers) screen.button(s.name(), Material.NAME_TAG, p -> readServer(p, now, s, this::openDiscord));
+        screen.back(this::openRoot).open(viewer);
     }
 
-    private void readServer(Player player, DiscordSettings now, DiscordSettings.Server server) {
+    private void readServer(Player player, DiscordSettings now, DiscordSettings.Server server, Consumer<Player> back) {
+        Dialogs.keep(player);
         background.run(() -> now.values(server.id()), values -> {
-            if (!player.isOnline() || values == null) {
-                if (player.isOnline()) Msg.raw(player, "§cThe settings could not be read. Try again.");
+            if (!player.isOnline()) return;
+            if (values == null) {
+                say(player, new ModuleManager.Result(false, "The settings could not be read. Try again."));
+                openRoot(player);
                 return;
             }
             Read read = new Read(server);
             read.values = values;
-            MenuManager.push(player, MenuManager.paged(server.name(), () -> groupEntries(player, now, read)));
+            openGroups(player, now, read, back);
         });
     }
 
-    private List<MenuManager.Entry> groupEntries(Player player, DiscordSettings now, Read read) {
-        return now.groups().stream().map(g -> {
-            List<String> lore = new ArrayList<>();
-            if (!g.about().isEmpty()) lore.add("§7" + g.about());
-            lore.add(now.running(g) ? "§eClick: open" : "§cOff for the whole Minecraft server.");
-            return new MenuManager.Entry(Items.make(now.running(g) ? Material.BOOK : Material.GRAY_DYE, 1, "§9" + g.name(), lore),
-                    e -> push(player, MenuManager.paged(g.name(), () -> optionEntries(player, now, read, g))));
-        }).toList();
+    private void openGroups(Player viewer, DiscordSettings now, Read read, Consumer<Player> back) {
+        if (!allowed(viewer)) return;
+        Dialogs.Screen screen = screen(viewer, read.server.name());
+        for (GuildOptions.Group g : now.groups()) {
+            boolean running = now.running(g);
+            screen.button(running ? g.name() : g.name() + " (off)", running ? g.about() : "Off for the whole Minecraft server.", running ? Material.BOOK : Material.GRAY_DYE,
+                    p -> openGroup(p, now, read, g, q -> openGroups(q, now, read, back)));
+        }
+        screen.back(back).open(viewer);
     }
 
-    private List<MenuManager.Entry> optionEntries(Player player, DiscordSettings now, Read read, GuildOptions.Group group) {
-        List<MenuManager.Entry> entries = new ArrayList<>();
+    private void openGroup(Player viewer, DiscordSettings now, Read read, GuildOptions.Group group, Consumer<Player> back) {
+        if (!allowed(viewer)) return;
+        Consumer<Player> again = p -> openGroup(p, now, read, group, back);
+        Dialogs.Screen screen = screen(viewer, group.name());
         for (GuildOptions.Option o : group.options()) {
             String value = read.values.getOrDefault(o.key(), o.fallback());
-            boolean on = value.equals("on");
+            if (o.type() == GuildOptions.Type.SWITCH) {
+                screen.toggle(o.name(), o.about(), value.equals("on"), p -> onDiscord(p, now, read, o, value.equals("on") ? "off" : "on", again));
+                continue;
+            }
             Material icon = switch (o.type()) {
-                case SWITCH -> on ? Material.LIME_DYE : Material.GRAY_DYE;
                 case NUMBER, CHOICE -> Material.REPEATER;
-                case TEXT -> Material.NAME_TAG;
                 case CHANNEL, CATEGORY, CHANNELS -> Material.OAK_SIGN;
                 case ROLE, ROLES -> Material.LEATHER_HELMET;
+                default -> Material.NAME_TAG;
             };
-            List<String> lore = new ArrayList<>();
-            if (!o.about().isEmpty()) lore.add("§7" + o.about());
-            lore.add("§fValue: §e" + now.describe(read.server.id(), o, value));
-            lore.add(switch (o.type()) {
-                case SWITCH -> "§eClick: turn " + (on ? "off" : "on");
-                case NUMBER -> "§eClick: type a number from " + o.min() + " to " + o.max();
-                case TEXT -> "§eClick: type a new text in chat";
-                default -> "§eClick: choose";
-            });
-            lore.add("§eQ: back to the default");
-            entries.add(new MenuManager.Entry(Items.make(icon, 1, "§f" + o.name(), lore), e -> onOption(player, now, read, group, o, value, e.getClick())));
+            screen.button(o.name() + ": " + cut(now.describe(read.server.id(), o, value)), o.about(), icon, p -> openOption(p, now, read, o, value, again));
         }
-        return entries;
+        screen.columns(1).back(back).open(viewer);
     }
 
-    private void onOption(Player player, DiscordSettings now, Read read, GuildOptions.Group group, GuildOptions.Option o, String value, ClickType click) {
-        if (isReset(click)) {
-            onDiscord(player, now, read, o, "", null);
-            return;
-        }
+    private void openOption(Player viewer, DiscordSettings now, Read read, GuildOptions.Option o, String value, Consumer<Player> back) {
+        if (!allowed(viewer)) return;
         switch (o.type()) {
-            case SWITCH -> onDiscord(player, now, read, o, value.equals("on") ? "off" : "on", null);
-            case CHOICE -> push(player, optionPage(player, o.name(), o.choices(), c -> c, value, c -> onDiscord(player, now, read, o, c, null)));
-            case NUMBER, TEXT -> ChatPrompt.ask(player, o.name() + (o.about().isEmpty() ? "" : ". " + o.about()), text -> onDiscord(player, now, read, o, text, () -> {
-                openRoot(player);
-                MenuManager.push(player, MenuManager.paged(read.server.name(), () -> groupEntries(player, now, read)));
-                MenuManager.push(player, MenuManager.paged(group.name(), () -> optionEntries(player, now, read, group)));
-            }));
-            case CHANNEL, CATEGORY, ROLE -> {
-                List<DiscordSettings.Choice> all = now.choices(read.server.id(), o);
-                if (all.isEmpty()) Msg.raw(player, "§cThere is nothing on that Discord server that fits. Check the bot's rights there.");
-                else push(player, optionPage(player, o.name(), all.stream().map(DiscordSettings.Choice::id).toList(), id -> now.name(read.server.id(), id), value,
-                        id -> onDiscord(player, now, read, o, id, null)));
+            case CHOICE -> choose(viewer, o.name(), o.about(), o.choices(), SettingsMenus::capital, value, (p, c) -> onDiscord(p, now, read, o, c, back), back);
+            case NUMBER -> about(screen(viewer, o.name()), o).field("value", o.min() + " to " + o.max(), value)
+                    .submit("Save", Material.LIME_DYE, (p, typed) -> onDiscord(p, now, read, o, typed.getOrDefault("value", ""), back))
+                    .button("Use the default", Material.PAPER, p -> onDiscord(p, now, read, o, "", back)).back(back).open(viewer);
+            case CHANNEL, CATEGORY, ROLE -> openOne(viewer, now, read, o, value, 0, back);
+            case CHANNELS, ROLES -> openMany(viewer, now, read, o, 0, back);
+            default -> {
+                if (Screens.fits(value)) Screens.type(viewer, o.name(), o.about().isEmpty() ? null : o.about(), "Text", value, (int) o.max(), "Save", (p, text) -> onDiscord(p, now, read, o, text, back), back,
+                        screen -> screen.button("Use the default", Material.PAPER, p -> onDiscord(p, now, read, o, "", back)));
+                else openLong(viewer, now, read, o, value, back);
             }
-            case CHANNELS, ROLES -> push(player, MenuManager.paged(o.name(), () -> manyEntries(player, now, read, o)));
         }
+    }
+
+    /** A text that is too long for a field. */
+    private void openLong(Player viewer, DiscordSettings now, Read read, GuildOptions.Option o, String value, Consumer<Player> back) {
+        about(screen(viewer, o.name()), o).text("Now: " + now.describe(read.server.id(), o, value))
+                .button("Type it", Material.NAME_TAG, p -> Screens.type(p, o.name(), null, "Text", value, (int) o.max(), "Save", (q, text) -> onDiscord(q, now, read, o, text, back), back))
+                .button("Use the default", Material.PAPER, p -> onDiscord(p, now, read, o, "", back)).back(back).open(viewer);
+    }
+
+    private void openOne(Player viewer, DiscordSettings now, Read read, GuildOptions.Option o, String value, int page, Consumer<Player> back) {
+        if (!allowed(viewer)) return;
+        String server = read.server.id();
+        Dialogs.Screen screen = about(screen(viewer, o.name()), o);
+        List<DiscordSettings.Choice> all = now.choices(server, o);
+        if (all.isEmpty()) screen.text("There is nothing on that Discord server that fits. Check the bot's rights there.");
+        Screens.list(screen, all, page, c -> {
+            boolean chosen = c.id().equals(value);
+            screen.button(now.name(server, c.id()) + (chosen ? " (now)" : ""), chosen ? Material.LIME_DYE : Material.PAPER, p -> onDiscord(p, now, read, o, c.id(), back));
+        }, to -> openOne(viewer, now, read, o, value, to, back));
+        screen.button("Use the default", Material.PAPER, p -> onDiscord(p, now, read, o, "", back)).back(back).open(viewer);
+    }
+
+    private static Dialogs.Screen about(Dialogs.Screen screen, GuildOptions.Option o) {
+        return o.about().isEmpty() ? screen : screen.text(o.about());
     }
 
     /** Several channels or roles: each click adds or removes one. */
-    private List<MenuManager.Entry> manyEntries(Player player, DiscordSettings now, Read read, GuildOptions.Option o) {
+    private void openMany(Player viewer, DiscordSettings now, Read read, GuildOptions.Option o, int page, Consumer<Player> back) {
+        if (!allowed(viewer)) return;
         Set<String> chosen = new LinkedHashSet<>(Arrays.asList(read.values.getOrDefault(o.key(), "").split(",")));
         chosen.remove("");
-        return now.choices(read.server.id(), o).stream().map(c -> {
-            boolean in = chosen.contains(c.id());
-            return new MenuManager.Entry(Items.make(in ? Material.LIME_DYE : Material.GRAY_DYE, 1, (in ? "§a" : "§f") + c.name(), List.of("§eClick: " + (in ? "take off" : "add"))), e -> {
-                Set<String> next = new LinkedHashSet<>(chosen);
-                if (!next.remove(c.id())) next.add(c.id());
-                onDiscord(player, now, read, o, String.join(",", next), null);
-            });
-        }).toList();
+        Dialogs.Screen screen = about(screen(viewer, o.name()), o);
+        Screens.list(screen, now.choices(read.server.id(), o), page, c -> screen.toggle(c.name(), chosen.contains(c.id()), p -> {
+            Set<String> next = new LinkedHashSet<>(chosen);
+            if (!next.remove(c.id())) next.add(c.id());
+            onDiscord(p, now, read, o, String.join(",", next), q -> openMany(q, now, read, o, page, back));
+        }), to -> openMany(viewer, now, read, o, to, back));
+        screen.back(back).open(viewer);
     }
 
-    private void onDiscord(Player player, DiscordSettings now, Read read, GuildOptions.Option o, String value, Runnable then) {
+    private void onDiscord(Player player, DiscordSettings now, Read read, GuildOptions.Option o, String value, Consumer<Player> then) {
         if (!allowed(player)) return;
+        Dialogs.keep(player);
         UUID who = player.getUniqueId();
         String name = player.getName();
         record Outcome(ModuleManager.Result result, Map<String, String> values) { }
         background.run(() -> new Outcome(now.set(read.server.id(), o.key(), value, who, name), now.values(read.server.id())), done -> {
             if (!player.isOnline()) return;
-            if (done == null) {
-                Msg.raw(player, "§cThat did not work. See the server log.");
-                return;
-            }
-            say(player, done.result());
-            if (done.values() != null) read.values = done.values();
-            if (then != null) then.run();
-            else if (MenuManager.isOpen(player)) MenuManager.refresh(player);
+            say(player, done == null ? new ModuleManager.Result(false, "That did not work. See the server log.") : done.result());
+            if (done != null && done.values() != null) read.values = done.values();
+            then.accept(player);
         });
     }
 
     // ---- shared --------------------------------------------------------------------------------------
 
-    private static boolean isReset(ClickType click) {
-        return click == ClickType.DROP || click == ClickType.CONTROL_DROP;
-    }
-
-    private static void push(Player player, MenuManager.Page page) {
-        if (allowed(player)) MenuManager.push(player, page);
+    /** A screen that first says why the last change did not work, if it did not. */
+    private Dialogs.Screen screen(Player viewer, String title) {
+        Dialogs.Screen screen = Dialogs.screen(title);
+        String problem = problems.remove(viewer.getUniqueId());
+        return problem == null ? screen : screen.text("§c" + problem);
     }
 
     private static boolean allowed(Player player) {
@@ -397,22 +432,8 @@ public final class SettingsMenus {
         return false;
     }
 
-    private static void say(Player player, ModuleManager.Result result) {
-        Msg.raw(player, (result.ok() ? "§a" : "§c") + result.message());
-    }
-
-    private static void act(Player player, ModuleManager.Result result) {
-        say(player, result);
-        MenuManager.refresh(player);
-    }
-
-    private static String statusColour(SettingsAdmin.Status status) {
-        return switch (status) {
-            case ON -> "§a";
-            case OFF -> "§7";
-            case FAILED -> "§c";
-            case PENDING -> "§e";
-            case UNAVAILABLE -> "§8";
-        };
+    /** What worked can be seen on the button. */
+    private void say(Player player, ModuleManager.Result result) {
+        if (!result.ok()) problems.put(player.getUniqueId(), result.message());
     }
 }

@@ -143,7 +143,7 @@ Mix several in one world, or let chance draw a new one every 20 minutes ([guide]
 ### Game modes and worlds
 
 - **Several worlds on one server,** each with its own rules, features and items ([guide](docs/WORLDS.md))
-- **Game modes:** Survival, Lifesteal, Hardcore, Skyblock, One Block, Creative, building plots, Prison mines, Land claim, Roleplay
+- **Game modes:** Survival, Lifesteal, Hardcore, Crystal SMP, Manhunt, Challenges, Skyblock, One Block, Creative, Creative Plots, Parkour, Prison mines, Team Land Claims, Roleplay, or one of your own
 - **A lobby:** a ready-built village with figures that take you to each game mode, and an endless parkour. Or bring your own build
 - **Ready-made server types** that switch on what fits together, or your own mix
 
@@ -177,7 +177,7 @@ Mix several in one world, or let chance draw a new one every 20 minutes ([guide]
 
 ### Safe and in your hands
 
-- **Protection:** land claims, block history with undo, spawn protection, chat filter, whitelist, password login for servers with online mode off
+- **Protection:** Land Claims, block history with undo, spawn protection, chat filter, whitelist, password login for servers with online mode off
 - **For your helpers:** reports, warnings, mutes, appeals, maintenance mode, an activity log
 - **Backups, health and security checks**
 - **Your own commands, menus and automations** without programming, and [addons](docs/ADDONS.md) with it

@@ -16,7 +16,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * The player's {@code /settings}: categories, and in each one buttons that are ON or OFF. A switch only shows while
+ * The player's {@code /settings}: buttons that are ON or OFF, in categories where there are several of a kind. A switch only shows while
  * the module behind it is on. Managers also get a button to the server's settings.
  */
 public final class PlayerSettings implements Listener {
@@ -48,12 +48,14 @@ public final class PlayerSettings implements Listener {
     }
 
     public void open(Player player) {
-        Dialogs.Screen screen = Dialogs.screen("Settings").text("Choose a category").columns(2);
+        Dialogs.Screen screen = Dialogs.screen("Settings");
         for (Category c : CATEGORIES) {
             if (c.command != null) {
                 if (settings.isModuleEnabled(c.module) && player.hasPermission("cubora." + c.command)) {
                     screen.button(c.name + " on or off", c.icon, p -> p.performCommand(c.command));
                 }
+            } else if (shown(c).size() == 1) {
+                add(screen, player, shown(c).get(0), this::open);
             } else if (!shown(c).isEmpty()) {
                 screen.button(c.name, c.icon, p -> open(p, c));
             }
@@ -71,15 +73,17 @@ public final class PlayerSettings implements Listener {
     }
 
     private void open(Player player, Category category) {
-        Dialogs.Screen screen = Dialogs.screen("Settings - " + category.name);
-        for (Switch s : shown(category)) {
-            boolean on = Prefs.on(player.getUniqueId(), s.key);
-            screen.toggle(s.label, on, p -> {
-                Prefs.set(p.getUniqueId(), s.key, !on);
-                open(p, category);
-            });
-        }
+        Dialogs.Screen screen = Dialogs.screen(category.name);
+        for (Switch s : shown(category)) add(screen, player, s, p -> open(p, category));
         screen.back(this::open).open(player);
+    }
+
+    private static void add(Dialogs.Screen screen, Player player, Switch s, Consumer<Player> again) {
+        boolean on = Prefs.on(player.getUniqueId(), s.key);
+        screen.toggle(s.label, on, p -> {
+            Prefs.set(p.getUniqueId(), s.key, !on);
+            again.accept(p);
+        });
     }
 
     /** Whoever switched public chat off reads nobody else's lines. */

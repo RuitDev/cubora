@@ -51,4 +51,23 @@ class JumpCourseTest {
         assertNull(course.first(c -> false));
         assertNull(course.next(MIDDLE, 0, c -> false));
     }
+
+    @Test
+    void aCourseFromAnIslandStaysInFrontOfItAndIsTheSameOnEveryLane() {
+        for (int seed = 0; seed < 40; seed++) {
+            JumpCourse.Cell a = new JumpCourse.Cell(0, 100, 5);
+            JumpCourse.Cell b = new JumpCourse.Cell(-64, 100, 5);
+            JumpCourse one = new JumpCourse(EndlessParkour.middle(a), new Random(seed));
+            JumpCourse two = new JumpCourse(EndlessParkour.middle(b), new Random(seed));
+            for (int i = 0; i < 200; i++) {
+                JumpCourse.Cell nextA = one.next(a, i, c -> true);
+                JumpCourse.Cell nextB = two.next(b, i, c -> true);
+                assertNotNull(nextA);
+                assertTrue(nextA.x() == nextB.x() + 64 && nextA.y() == nextB.y() && nextA.z() == nextB.z());
+                assertTrue(nextA.z() > 5, "not back over the island");
+                a = nextA;
+                b = nextB;
+            }
+        }
+    }
 }

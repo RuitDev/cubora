@@ -23,10 +23,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 /**
- * {@code /parkour}: the endless parkour of the hub, alone or as a race against a friend. The course is the hub's; this
- * only takes the players there with {@code /hub} and {@code /hub parkour} and counts their landings. Main thread.
+ * {@code /parkour}: the endless parkour, alone or as a race against a friend. It leads to the {@link ParkourWorld} when
+ * there is one. Otherwise the course is the hub's; this only takes the players there with {@code /hub} and
+ * {@code /hub parkour} and counts their landings. Main thread.
  */
 public final class ParkourCommand implements CommandExecutor, TabCompleter {
 
@@ -45,11 +47,16 @@ public final class ParkourCommand implements CommandExecutor, TabCompleter {
     private final Plugin plugin;
     private final SettingsService settings;
     private final HubModule hub;
+    private final ParkourWorld world;
+    private final BooleanSupplier hubRuns;
     private final AskLimits<UUID> asks = new AskLimits<>(60_000, 60_000);
     private final List<List<Racer>> races = new ArrayList<>();
     private BukkitTask clock;
 
-    public ParkourCommand(Plugin plugin, SettingsService settings, HubModule hub) {
+    /** @param hubRuns whether the module of the hub is on */
+    public ParkourCommand(Plugin plugin, SettingsService settings, HubModule hub, ParkourWorld world, BooleanSupplier hubRuns) {
+        this.world = world;
+        this.hubRuns = hubRuns;
         this.plugin = plugin;
         this.settings = settings;
         this.hub = hub;
@@ -65,20 +72,35 @@ public final class ParkourCommand implements CommandExecutor, TabCompleter {
         String name = args.length > 1 ? args[1] : "";
         switch (sub) {
             case "" -> go(p);
-            case "invite" -> invite(p, name);
+            case "invite", "race" -> {
+                if (name.isEmpty() && world.in(p)) world.ask(p);
+                else invite(p, name);
+            }
             case "accept" -> accept(p, name);
             case "deny" -> {
                 Player other = Bukkit.getPlayerExact(name);
                 if (other != null) asks.decline(p.getUniqueId(), other.getUniqueId());
                 Msg.ok(p, "Declined.");
             }
-            default -> Msg.info(p, "/parkour | invite <player> | accept <player> | deny <player>");
+            default -> Msg.info(p, "/parkour | race <player> | accept <player> | deny <player>");
         }
         return true;
     }
 
     /** To the hub if they are elsewhere, then onto the start. The hub says why not when it can't. */
     private void go(Player p) {
+        if (world.in(p)) {
+            Msg.info(p, "You are on the parkour already.");
+            return;
+        }
+        if (world.open()) {
+            world.enter(p);
+            return;
+        }
+        if (!open()) {
+            Msg.err(p, "There is no parkour on this server right now.");
+            return;
+        }
         if (hub.onParkour(p.getUniqueId())) {
             Msg.info(p, "You are on the parkour already.");
             return;
@@ -91,6 +113,11 @@ public final class ParkourCommand implements CommandExecutor, TabCompleter {
         arrive(p, 0);
     }
 
+    /** Whether there is a parkour to go to. */
+    public boolean open() {
+        return world.open() || hubRuns.getAsBoolean() && hub.arrival() != null && settings.getBoolean("hub.parkour");
+    }
+
     /** The way to the hub can take a few seconds. */
     private void arrive(Player p, int tries) {
         if (!p.isOnline()) return;
@@ -101,7 +128,7 @@ public final class ParkourCommand implements CommandExecutor, TabCompleter {
     private void invite(Player p, String name) {
         Player other = Bukkit.getPlayerExact(name);
         if (!settings.getBoolean("hub.parkour-invite")) Msg.err(p, "Parkour races are switched off.");
-        else if (other == null || other == p || !p.canSee(other)) Msg.err(p, "Usage: /parkour invite <online player>");
+        else if (other == null || other == p || !p.canSee(other)) Msg.err(p, "Usage: /parkour race <online player>");
         else {
             String no = AskLimits.refusal(asks.offer(p.getUniqueId(), other.getUniqueId(), p.getUniqueId()), other.getName());
             if (no != null) {
@@ -121,6 +148,14 @@ public final class ParkourCommand implements CommandExecutor, TabCompleter {
             return;
         }
         List<Player> both = List.of(other, p);
+        if (world.open()) {
+            for (Player one : both) {
+                Msg.info(one, "The race starts as soon as both of you are on the parkour.");
+                if (!world.in(one)) world.enter(one);
+            }
+            race(both, 0);
+            return;
+        }
         for (Player one : both) Msg.info(one, "The race starts in 3 seconds.");
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!both.stream().allMatch(Player::isOnline)) return;
@@ -129,6 +164,15 @@ public final class ParkourCommand implements CommandExecutor, TabCompleter {
             }
             start(both, 0);
         }, 60);
+    }
+
+    /** Waits until both have arrived in the parkour world. */
+    private void race(List<Player> both, int tries) {
+        if (!both.stream().allMatch(Player::isOnline)) return;
+        String no = world.race(both.get(0), both.get(1));
+        if (no == null) return;
+        if (tries < 40) Bukkit.getScheduler().runTaskLater(plugin, () -> race(both, tries + 1), 10);
+        else for (Player one : both) Msg.err(one, "The race could not start: " + no);
     }
 
     private void start(List<Player> both, int tries) {
@@ -192,7 +236,7 @@ public final class ParkourCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length == 1) return Lookup.matching(List.of("invite", "accept", "deny"), args);
+        if (args.length == 1) return Lookup.matching(List.of("race", "accept", "deny"), args);
         return args.length == 2 && sender instanceof Player p ? Lookup.matching(Lookup.visibleTo(p), args) : List.of();
     }
 }
