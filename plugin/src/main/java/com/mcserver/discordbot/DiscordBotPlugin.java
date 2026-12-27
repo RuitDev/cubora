@@ -359,6 +359,9 @@ public class DiscordBotPlugin extends JavaPlugin {
                 communityWiring.tasks().repeating("Console channel", 2, consoleChannel::tick)));
         moduleManager.start(ModuleSide.DISCORD);
 
+        // What members write can end up in an answer: only a message that asks for it may ping everyone or a role.
+        net.dv8tion.jda.api.utils.messages.MessageRequest.setDefaultMentions(java.util.EnumSet.complementOf(java.util.EnumSet.of(
+                net.dv8tion.jda.api.entities.Message.MentionType.EVERYONE, net.dv8tion.jda.api.entities.Message.MentionType.HERE, net.dv8tion.jda.api.entities.Message.MentionType.ROLE)));
         try {
             JDABuilder builder = JDABuilder.createLight(config.token(),
                             GatewayIntent.GUILD_MESSAGES,

@@ -42,8 +42,9 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
     private final SettingsService settings;
     private final Path file;
     private volatile SoundPack pack;
-    private boolean on;
-    private boolean told;
+    private final EarlyPack early = new EarlyPack(this::offer, this::undelivered);
+    private volatile boolean on;
+    private volatile boolean told;
 
     /** Who hears the live sound as soon as their game has loaded it, and until when that still makes sense. */
     private final java.util.Map<UUID, Long> awaiting = new java.util.HashMap<>();
@@ -84,6 +85,7 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
             throw new IllegalStateException("This server does not let Cubora answer on the Minecraft port", e);
         }
         on = true;
+        early.start(plugin);
         watch = Bukkit.getScheduler().runTaskTimer(plugin, this::follow, 20, 20);
         load(problem -> {
             if (problem != null) plugin.getLogger().warning("The sound pack could not be read: " + problem);
@@ -95,6 +97,7 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
         if (watch != null) watch.cancel();
         given.clear();
         awaiting.clear();
+        early.stop();
         closeDoor();
         if (pack != null) for (Player p : Bukkit.getOnlinePlayers()) ServerCompat.removePack(p, ID);
         pack = null;
@@ -134,12 +137,32 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
         for (Player p : Bukkit.getOnlinePlayers()) give(p);
     }
 
+    private String address(SoundPack now, java.net.InetSocketAddress joined) {
+        String elsewhere = settings.get("sounds.address").trim();
+        return elsewhere.isEmpty() ? now.url(joined) : elsewhere;
+    }
+
+    /** What someone gets before they are in the world: only sounds that are heard everywhere. Any thread. */
+    private EarlyPack.Offer offer(java.net.InetSocketAddress joined) {
+        SoundPack now = pack;
+        if (now == null || !on) return null;
+        String url = address(now, joined);
+        try {
+            boolean everywhere = Bukkit.getScheduler().callSyncMethod(plugin, () -> only.get().isEmpty()).get(5, java.util.concurrent.TimeUnit.SECONDS);
+            return url == null || !everywhere ? null : new EarlyPack.Offer(ID, url, now.sha1(), Msg.tr(null, PROMPT), settings.getBoolean("sounds.required"));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException | java.util.concurrent.CancellationException e) {
+            return null; // it comes after joining
+        }
+    }
+
     private void give(Player p) {
         SoundPack now = pack;
         java.util.Set<String> where = only.get();
         if (now == null || !where.isEmpty() && !where.contains(p.getWorld().getName())) return;
-        String elsewhere = settings.get("sounds.address").trim();
-        String url = elsewhere.isEmpty() ? now.url(p.getVirtualHost()) : elsewhere;
+        String url = address(now, p.getVirtualHost());
         if (url == null) return;
         given.add(p.getUniqueId());
         if (!ServerCompat.addPack(p, ID, url, now.sha1(), Msg.tr(p, PROMPT), settings.getBoolean("sounds.required")) && !told) {
@@ -150,7 +173,11 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        give(event.getPlayer());
+        Player p = event.getPlayer();
+        SoundPack now = pack;
+        // Loading it again would make the game stand still in the world.
+        if (now != null && early.had(p.getUniqueId(), now.sha1())) given.add(p.getUniqueId());
+        else give(p);
     }
 
     @EventHandler
@@ -190,8 +217,14 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
             }
         }
         if (told || pack == null || event.getStatus() != PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD || !ServerCompat.isPack(event, ID)) return;
+        undelivered(event.getPlayer().getName());
+    }
+
+    /** Any thread. */
+    private void undelivered(String name) {
+        if (told) return;
         told = true;
-        plugin.getLogger().warning("The game of " + event.getPlayer().getName() + " could not download the server's sounds. Behind a proxy such as Velocity, "
+        plugin.getLogger().warning("The game of " + name + " could not download the server's sounds. Behind a proxy such as Velocity, "
                 + "put the pack on the web and set its address: /settings set sounds.address");
     }
 

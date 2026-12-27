@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+- Password login: players are blind until they have registered or logged in (`login.blindness`).
+
+### Fixed
+- The game no longer loads two worlds in a row at every join: players come in at the lobby itself instead of being brought there a moment later.
+- Own sounds are loaded before a player is in the world, so the game does not stand still after joining (recent Minecraft versions; older ones get them after joining).
+- Security: a reminder or another text written by a member can no longer make the Discord bot ping everyone or a role.
+
 ## [1.0.0-beta.8] - 2026-12-26
 
 Fixes for sharing and sign-in, new challenges, and clearer setup. Still a **beta**: keep backups.

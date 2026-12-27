@@ -655,6 +655,7 @@ public final class GameplayModule {
                 teleports, arenas, audit, this::running, matchKeeper::busy, stays, warpCommands::spawnLocation);
         protectListener.leaveAlone(world -> running("hub") && hub.protects(world));
         hub.worlds(worlds);
+        hub.stays((player, world) -> manhunt.hunting(player) || plots.creativeIn(world));
         worlds.hub(hub);
         worlds.players(stays, matchKeeper::busy);
         // Always on: nobody comes in while the worlds or the lobby are being made.
