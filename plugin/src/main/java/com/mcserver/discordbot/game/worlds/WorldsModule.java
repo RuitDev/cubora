@@ -93,6 +93,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     /** Kept with a One Block world once somebody was asked whether everyone shares the block. */
     private static final String ASKED = "asked";
     private static final int SPAWN_SEARCH = 64;
+    private static final int OPEN_SEARCH = 60;
     private static final int[][] WAYS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
     /** What staff can change about how a world is shown. */
     private static final List<String> LOOKS = List.of("look", "icon", "about");
@@ -712,6 +713,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     private World world(String name, World.Environment environment, boolean flat, Long seed) {
         World loaded = Bukkit.getWorld(name);
         if (loaded != null) return loaded;
+        boolean fresh = !new java.io.File(Bukkit.getWorldContainer(), name).exists();
         WorldCreator how = new WorldCreator(name).environment(environment);
         if (flat) how.type(WorldType.FLAT).generateStructures(false);
         if (seed != null) how.seed(seed);
@@ -720,7 +722,32 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         } catch (LinkageError ignored) {
             // Minecraft 1.21.9 and newer never keep it loaded.
         }
-        return how.createWorld();
+        World made = how.createWorld();
+        if (made != null && fresh && !flat && environment == World.Environment.NORMAL) toGround(made);
+        return made;
+    }
+
+    /** Minecraft starts a world in the middle of a forest on top of the trees; ours start on open ground, if there is some near by. */
+    private static void toGround(World w) {
+        Location at = w.getSpawnLocation();
+        for (int far = 0; far <= OPEN_SEARCH; far += 12) {
+            for (int[] way : WAYS) {
+                Location there = ground(w, at.getBlockX() + way[0] * far, at.getBlockZ() + way[1] * far);
+                if (there == null || w.getHighestBlockYAt(there) >= there.getBlockY()) continue; // under a tree
+                w.setSpawnLocation(there);
+                return;
+            }
+        }
+        Location under = ground(w, at.getBlockX(), at.getBlockZ());
+        if (under != null) w.setSpawnLocation(under);
+    }
+
+    /** Where one stands on the earth here, below any tree, or null. */
+    private static Location ground(World w, int x, int z) {
+        Block b = w.getHighestBlockAt(x, z);
+        while (b.getY() > w.getMinHeight() && (org.bukkit.Tag.LEAVES.isTagged(b.getType()) || org.bukkit.Tag.LOGS.isTagged(b.getType()) || b.getType().name().contains("MUSHROOM") || b.isPassable() && !b.isLiquid())) b = b.getRelative(0, -1, 0);
+        Location there = b.getLocation().add(0.5, 1, 0.5);
+        return SafeLocation.isSafe(there) ? there : null;
     }
 
     private Location spawn(WorldBook.Entry e) {
@@ -992,7 +1019,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         WorldBook.Entry now = book.of(p.getWorld().getName());
         if (now == null || now == book.of(e.getFrom().getName()) || !several() || inMatch.test(p) || !settings.getBoolean("worlds.show-mode")) return;
         if (!value(now, WorldRule.TWIST).equals(Twists.OFF) && works(now, "twists")) return;
-        p.showTitle(Title.title(LegacyComponentSerializer.legacySection().deserialize("§a§l" + now.name()), LegacyComponentSerializer.legacySection().deserialize("§7" + Msg.tr(p, about(now)))));
+        p.showTitle(Title.title(LegacyComponentSerializer.legacySection().deserialize("§a§l" + now.name()), net.kyori.adventure.text.Component.empty()));
     }
 
     // ---- going somewhere

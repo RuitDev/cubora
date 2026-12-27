@@ -1,77 +1,68 @@
 console settings set worlds.enabled on
 wait 5
 console settings set mainrules.keep-inventory on
-console settings set friends.enabled on
 console worlds create lobby
 until 120 The hub is ready
 console worlds create crystal
 until 120 Crystal SMP is ready
 console worlds create fun
 until 120 Challenges is ready
+console worlds create manhunt
+until 120 Manhunt is ready
 wait 5
 join
 console op Viewer
 wait 4
-shot 01-lobby
-chat /hub menu
-move 200 100
-shot 02-modes
-key Escape
 chat /worlds go crystal
-wait 6
-shot 06-crystal
+wait 7
+shot 01-crystal
 console eco give Viewer 100000
 wait 1
 chat /shop
-shot 07-shop
-click 640 262
+click 584 224
 wait 1
-shot 08-buy
-click 640 266
+shot 02-buy
+click 640 346
 wait 1
-shot 09-bought
+shot 03-bought
 key Escape
-console give Viewer diamond 40
+wait 1
 chat /orders
-shot 10-orders
-key Escape
-chat /order new
-click 600 372
 wait 1
-shot 12-order-form
+shot 04-orders
 key Escape
 chat /order new diamond 128 5
+wait 2
+shot 05-order-made
+chat /orders
 wait 1
-move 498 262
-shot 13-my-orders
+shot 06-orders-full
 key Escape
+console give Viewer diamond 40
+wait 1
 chat /ah
-shot 14-auction
 click 640 372
 wait 1
-shot 15-sell
-click 640 226
+click 748 246
 wait 1
-shot 16-sell-price
+shot 07-sell-price
 key Escape
-chat /worlds
-shot 17-worlds
-click 640 292
 wait 1
-shot 18-change
-key Escape
+chat /worlds go fun
+wait 6
+shot 08-challenges-arrive
 chat /challenge
-shot 19-challenge
+wait 1
+shot 09-challenge
 click 640 242
 wait 1
-shot 20-challenge-group
+shot 10-group
 click 460 146
 wait 1
-shot 21-chosen
-key Escape
-chat /worlds go fun
-wait 5
-shot 22-challenges-arrive
-chat /challenge start
-wait 2
-shot 23-challenge-runs
+shot 11-chosen
+click 640 200
+wait 3
+shot 12-running
+chat /worlds go manhunt
+wait 7
+shot 13-manhunt

@@ -181,7 +181,7 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
             Msg.info(p, "You are on the list already. " + players().size() + " want to play.");
             toWaitingArea(p);
         } else {
-            Msg.ok(p, "You are on the list for Manhunt. Right click the things in your hotbar to start or to choose the runner.");
+            Msg.ok(p, "You are in for Manhunt. Start with the green dye in your hotbar.");
             toWaitingArea(p);
             if (!settings.getBoolean("manhunt.announce") || now - lastCall < CALL_SECONDS) return;
             lastCall = now;
@@ -498,6 +498,24 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
         }
     }
 
+    /** Whoever walks into the Manhunt world between two rounds wants to play, and whoever walks out does not. */
+    @EventHandler
+    public void onWorld(org.bukkit.event.player.PlayerChangedWorldEvent e) {
+        WorldsModule.Ground here = worlds.manhunt();
+        if (hunt != null || moving || here == null) return;
+        Player p = e.getPlayer();
+        UUID u = p.getUniqueId();
+        if (!here.worlds().contains(p.getWorld().getName())) {
+            if (here.worlds().contains(e.getFrom().getName()) && waiting.remove(u)) {
+                chosen.remove(u);
+                votes.remove(u);
+            }
+        } else if (!waiting.contains(u) && p.hasPermission(USE)) Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            WorldsModule.Ground still = worlds.manhunt();
+            if (p.isOnline() && hunt == null && still != null && still.id().equals(worlds.at(p)) && !waiting.contains(p.getUniqueId())) join(p);
+        }, 10);
+    }
+
     private boolean waitsHere(Player p) {
         if (hunt != null || !waiting.contains(p.getUniqueId())) return false;
         WorldsModule.Ground here = worlds.manhunt();
@@ -539,7 +557,10 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
                 else Bukkit.getScheduler().runTask(plugin, () -> { if (waitsHere(p)) begin(p, List.of()); });
             }
             case "vote" -> voteMenu(p);
-            case "leave" -> leave(p);
+            case "leave" -> {
+                leave(p);
+                p.performCommand("hub");
+            }
             default -> { }
         }
     }

@@ -348,7 +348,7 @@ public final class TwistsModule implements Listener, CommandExecutor, TabComplet
         for (Player p : s.stage.everyone()) {
             if (!s.inside.add(p.getUniqueId())) continue;
             p.showTitle(Title.title(text(p, "§d" + s.info.name()), text(p, "§7" + s.info.about())));
-            for (String line : s.info.how()) Msg.info(p, "§8» §7" + line);
+            if (!s.info.how().isEmpty()) Msg.info(p, s.info.how().get(0));
             safely(s, () -> s.twist.enter(p));
         }
         for (UUID u : List.copyOf(s.inside)) {
