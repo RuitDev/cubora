@@ -23,7 +23,7 @@ function playitSteps() {
   const theirs = (text) => h('span.theirs.menu', text);
   return h('ol.steps', { id: 'playit-steps' },
     h('li', 'Your browser opens a page of playit.gg. Press ', theirs('Create account'), ', or ', theirs('Sign in'), ' if you have one.'),
-    h('li', 'Enter any email address of yours and make up a password with at least 8 characters. It is free, and it does not have to be the address you use for Minecraft, Discord or Google.'),
+    h('li', 'Enter any email address of yours and make up a password with at least 8 characters. It is free. This is a playit.gg account of your own, not your Google, Minecraft or Discord one. Note which email you used: you need the same account later.'),
     h('li', 'Press ', theirs('Continue'), ', then ', theirs('Add Agent'), '. The agent is this computer.'),
     h('li', 'Come back here. Whatever playit.gg shows after that, you do not need it: the launcher makes the address.'));
 }
@@ -171,7 +171,7 @@ function bedrockFromAnywhere(port) {
   return h('div.steps-box', h('h3', 'For players outside your home: one step on playit.gg, only once'),
     bedrock.stale && h('p.hint', 'The address for phones is new, so this is needed once more.'),
     h('ol.steps',
-      h('li', 'Open the page of your address for phones.', h('div.row', h('button', { id: 'bedrock-page', onclick: (event) => act(event, () => call('openLink', 'playitBedrock')) }, 'Open the page'))),
+      h('li', 'Open the page of your address for phones. If it asks you to sign in, use the playit.gg account you used for “Get an address”, with the same email.', h('div.row', h('button', { id: 'bedrock-page', onclick: (event) => act(event, () => call('openLink', 'playitBedrock')) }, 'Open the page'))),
       h('li', 'On that page press ', h('span.theirs.menu', 'Configuration help'), ', then the tab ', h('span.theirs.menu', 'Geyser'), ', then ', h('span.theirs.menu', 'Copy'), '. You do not need to read the text.'),
       h('li', 'Come back here and press this button. The launcher does the rest.', h('div.row', h('button.primary', { id: 'bedrock-paste-button', onclick: (event) => save(event, 'pasteBedrock') }, 'Paste the copied text')))),
     h('p.help', h('button.link', { id: 'by-hand', onclick: () => { app.values.byHand = !app.values.byHand; render(); } }, 'Paste it into a box instead')),

@@ -5,11 +5,11 @@
 | Minecraft (Paper) | Java | State |
 |---|---|---|
 | 1.20.1 | 17 | Supported, oldest version. Tried with test players |
-| 1.20.2 to 1.21.10 | 17 or 21 | Should work, not tried |
+| 1.20.2 to 1.21.10 | 17 or 21 | Should work |
 | 1.21.11 | 21 | Supported. Tried with test players |
-| 26.1.1 to 26.2 | 25 | Should work, not tried |
-| 26.3 | 25 | Supported. Started and tried from the console, no players |
-| 26.4.1 | 25 | Early Paper builds. Started and tried from the console, no players |
+| 26.1.1 to 26.2 | 25 | Should work |
+| 26.3 | 25 | Supported. Started and tried from the console |
+| 26.4.1 | 25 | Early Paper builds. Started and tried from the console |
 | Older than 1.20.1 | | Not supported |
 
 - **Paper only.** Forks such as Purpur and Pufferfish are close to it but were not tried. Spigot and CraftBukkit lack parts Cubora needs. Folia is not supported.

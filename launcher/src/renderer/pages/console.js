@@ -7,6 +7,13 @@ function consolePage() {
   const onlyDiscord = app.values.onlyDiscord || false;
   log.classList.toggle('discord', onlyDiscord);
   for (const line of app.lines) log.append(logLine(line));
+  return h('section.console', head('Console', powerButtons()),
+    h('label.line.setting', h('span', 'Only what happens on Discord'), toggle({ id: 'only-discord', checked: onlyDiscord, label: 'Only what happens on Discord', onchange: (e) => { app.values.onlyDiscord = e.target.checked; render(); } })), log,
+    commandForm());
+}
+
+/** The line for typing a command, on the Console page and on Home. */
+function commandForm() {
   const enter = (event) => {
     event.preventDefault();
     const line = $('command').value.trim();
@@ -25,12 +32,10 @@ function consolePage() {
     app.historyAt = Math.max(0, Math.min(app.history.length, app.historyAt + (event.key === 'ArrowUp' ? -1 : 1)));
     event.target.value = app.values.command = app.history[app.historyAt] || '';
   };
-  return h('section.console', head('Console', powerButtons()),
-    h('label.line.setting', h('span', 'Only what happens on Discord'), toggle({ id: 'only-discord', checked: onlyDiscord, label: 'Only what happens on Discord', onchange: (e) => { app.values.onlyDiscord = e.target.checked; render(); } })), log,
-    h('form.row', { onsubmit: enter },
-      h('input', { id: 'command', placeholder: app.state.server.state === 'running' ? 'Type a command, for example: say Hello' : 'Start the server to type commands', autocomplete: 'off',
-        disabled: app.state.server.state !== 'running', value: app.values.command || '', oninput: (e) => { app.values.command = e.target.value; }, onkeydown: keys }),
-      h('button', 'Send')));
+  return h('form.row.command', { onsubmit: enter },
+    h('input', { id: 'command', placeholder: app.state.server.state === 'running' ? 'Type a command, for example: say Hello' : 'Start the server to type commands', autocomplete: 'off',
+      disabled: app.state.server.state !== 'running', value: app.values.command || '', oninput: (e) => { app.values.command = e.target.value; }, onkeydown: keys }),
+    h('button', 'Send'));
 }
 
 function logLine(line) {
