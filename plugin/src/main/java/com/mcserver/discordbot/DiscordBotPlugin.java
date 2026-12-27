@@ -111,6 +111,7 @@ import com.mcserver.discordbot.pvp.PvpCooldown;
 import com.mcserver.discordbot.setup.FirstRunListener;
 import com.mcserver.discordbot.setup.SetupCommand;
 import com.mcserver.discordbot.setup.ServerCounter;
+import com.mcserver.discordbot.setup.SocialLinks;
 import com.mcserver.discordbot.setup.ServerQuestions;
 import com.mcserver.discordbot.setup.SetupRunner;
 import com.mcserver.discordbot.setup.SetupService;
@@ -331,6 +332,13 @@ public class DiscordBotPlugin extends JavaPlugin {
                         Bukkit.getMaxPlayers(), ServerNotice.shortVersion(Bukkit.getBukkitVersion()))),
                 msg -> getLogger().warning(msg));
         communityWiring.onBoardTick(serverCounter::tick);
+        SocialLinks socialLinks = new SocialLinks(() -> jda, setupService, g -> setupRunner.progress(g) != null, msg -> getLogger().warning(msg));
+        try {
+            // Not a module: it is how people find Cubora, and it can not be switched off.
+            communityWiring.tasks().repeating("Cubora links", 60, socialLinks::tick).enable();
+        } catch (Exception e) {
+            getLogger().warning("The Cubora links channel is not kept: " + e.getMessage());
+        }
         slashRegistration.setFilter(guildModules::commandAllowed);
         registerCommands(config, settingsStore, moderationStore, levelingStore, linkStore, pvpStore, afkManager, reminderManager, chatBridge,
                 adminGuard, serverBridge, serverControl, confirmManager, linkEffects, linkedRoles, community, memberListener,

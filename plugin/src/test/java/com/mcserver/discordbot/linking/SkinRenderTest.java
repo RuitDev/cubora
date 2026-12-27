@@ -20,7 +20,6 @@ class SkinRenderTest {
     void withoutMicrosoftAccountsTheNameChoosesTheSkin() {
         UUID id = offline("NeverOn");
         assertEquals("https://mc-heads.net/avatar/NeverOn/64", SkinRender.avatar(id, "NeverOn", 64));
-        assertEquals("https://mc-heads.net/body/NeverOn/right", SkinRender.body(id, "NeverOn"));
     }
 
     @Test

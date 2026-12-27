@@ -15,7 +15,7 @@ async function readPlan(changes = null) {
   await act(null, async () => {
     // While a build runs the list is not asked again every few seconds: Discord allows only so much.
     if (!mine.guilds?.length || !mine.building) mine.guilds = (await patiently('botServers')).map((one) => ({ id: one.id, name: one.name }));
-    if (!mine.guilds.some((one) => one.id === mine.guild)) mine.guild = mine.guilds[0]?.id;
+    if (!mine.guilds.some((one) => one.id === mine.guild)) mine.guild = mine.guilds.length === 1 ? mine.guilds[0].id : undefined;
     if (!mine.guild) return;
     const given = changes && mine.setup ? { ...mine.setup.choices, ...changes } : mine.setup?.id === mine.guild ? mine.setup.choices : undefined;
     // Who it is for brings its usual parts.
@@ -45,8 +45,9 @@ function buildTab() {
   if (!guilds.length) return h('div.panel', h('p', 'The bot is in no Discord server yet.'), inviteBox(openInvite), h('div.row', again()));
   return [
     !setup?.built && !setup?.working && h('div.panel', h('h2', 'Build your Discord server'), h('p', 'Answer a few questions, look at the preview at the bottom, then press Build it. Nothing is made before that.')),
-    guilds.length > 1 && field('Discord server', select({ id: 'plan-guild', value: guild, options: guilds.map((one) => [one.id, one.name]), onchange: (e) => { Object.assign(plan(), { guild: e.target.value, setup: null, away: new Set() }); render(); readPlan(); } })),
-    !setup ? h('div.panel', h('p', 'The bot did not answer yet. After the start it needs a moment.'), h('div.row', again()))
+    guilds.length > 1 && field('Discord server', select({ id: 'plan-guild', value: guild || '', options: [...(guild ? [] : [['', 'Choose one…']]), ...guilds.map((one) => [one.id, one.name])], onchange: (e) => { Object.assign(plan(), { guild: e.target.value, setup: null, away: new Set() }); render(); readPlan(); } })),
+    !guild ? h('div.panel', h('p', 'The bot is in several Discord servers. Choose the one to build.'))
+      : !setup ? h('div.panel', h('p', 'The bot did not answer yet. After the start it needs a moment.'), h('div.row', again()))
       : setup.working ? h('div.panel', h('h2', 'Building your Discord server'), h('p', setup.working), h('progress'), h('p.help', 'This takes a minute or two. Discord limits how fast channels can be made.'))
         : [setup.last && lastBuild(setup.last), leftovers(setup), !setup.address && noAddress(), questions(setup), preview(setup), oldOnes(setup), h('div.row', buildButton(setup), again()), messages(setup)],
   ];
