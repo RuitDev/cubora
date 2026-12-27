@@ -34,7 +34,7 @@ The file is long. Do 300 lines at a time, give them to me as one code block, and
 **4. Upload it:**
 
 1. Make a folder on your computer named with your language code and put `all.yml` in it. Codes: `hu` Hungarian, `de` German, `es` Spanish, `fr` French, `pl` Polish, `pt_br` Brazilian Portuguese. Small letters.
-2. Open [github.com/botikaolife/cubora](https://github.com/botikaolife/cubora), click **Fork** (top right), then **Create fork**.
+2. Open [github.com/RuitDev/cubora](https://github.com/RuitDev/cubora), click **Fork** (top right), then **Create fork**.
 3. In your copy open the `translations` folder, click **Add file**, then **Upload files**, and drag your folder (such as `hu`) onto the page.
 4. Click **Commit changes**.
 

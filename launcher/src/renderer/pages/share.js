@@ -205,7 +205,7 @@ function turnPanel() {
     shared.problem && server.state === 'running' && shared.holding && h('p.help.bad.saved', shared.problem));
 }
 
-const LAUNCHER_PAGE = 'https://github.com/botikaolife/cubora/releases';
+const LAUNCHER_PAGE = 'https://github.com/RuitDev/cubora/releases';
 
 /** What a friend has to do, to read here and to send them. */
 function friendSteps() {

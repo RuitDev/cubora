@@ -37,7 +37,7 @@ public final class SocialLinks {
     }
 
     static MessageEmbed embed() {
-        return EmbedUtil.base().setTimestamp(null).setTitle("Made with Cubora", "https://github.com/botikaolife/cubora")
+        return EmbedUtil.base().setTimestamp(null).setTitle("Made with Cubora", "https://github.com/RuitDev/cubora")
                 .setDescription("""
                         This server runs on Cubora, free and open source.
 
@@ -45,7 +45,7 @@ public final class SocialLinks {
                         🎵 [TikTok](https://www.tiktok.com/@getcubora)
                         📸 [Instagram](https://www.instagram.com/getcubora/)
                         💬 [Discord](https://discord.gg/YEbB3juR5r)
-                        💻 [GitHub](https://github.com/botikaolife/cubora)""")
+                        💻 [GitHub](https://github.com/RuitDev/cubora)""")
                 .build();
     }
 

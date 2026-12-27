@@ -9,7 +9,7 @@ A working one is in [`examples/addon`](../examples/addon): it adds `/myaddon` an
 You need JDK 17 or newer, [Maven](https://maven.apache.org/) and Git.
 
 ```bash
-git clone https://github.com/botikaolife/cubora.git
+git clone https://github.com/RuitDev/cubora.git
 cd cubora/plugin
 mvn -q install -DskipTests
 cd ../examples/addon

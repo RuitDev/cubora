@@ -40,7 +40,7 @@ final class SetupContent {
     /** The part with the server address. */
     static final String JOIN = "how-to-join";
     static final String JOIN_TITLE = "📍 Server address";
-    private static final String FEEDBACK_URL = "https://github.com/botikaolife/cubora/issues/new/choose";
+    private static final String FEEDBACK_URL = "https://github.com/RuitDev/cubora/issues/new/choose";
 
     /** Where the how-to-join message is, as {@code channel/message}: it changes with the server address. */
     static final String JOIN_MESSAGE = "setup.join-message";

@@ -6,7 +6,7 @@
   "description": "Run your own Minecraft server with friends in a few clicks.",
   "license": "AGPL-3.0-or-later",
   "author": "Cubora contributors",
-  "homepage": "https://github.com/botikaolife/cubora",
+  "homepage": "https://github.com/RuitDev/cubora",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
@@ -143,7 +143,7 @@
     },
     "publish": {
       "provider": "github",
-      "owner": "botikaolife",
+      "owner": "RuitDev",
       "repo": "cubora"
     },
     "detectUpdateChannel": false

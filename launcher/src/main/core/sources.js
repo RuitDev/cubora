@@ -14,7 +14,7 @@ module.exports = {
   playitProgram: 'https://github.com/playit-cloud/playit-agent/releases/download',
   cloudflared: 'https://github.com/cloudflare/cloudflared/releases/download',
   ntfy: 'https://ntfy.sh',
-  phoneApp: 'https://botikaolife.github.io/cubora/phone/',
+  phoneApp: 'https://ruitdev.github.io/cubora/phone/',
   googleSignIn: 'https://accounts.google.com/o/oauth2/v2/auth',
   googleToken: 'https://oauth2.googleapis.com/token',
   googleRevoke: 'https://oauth2.googleapis.com/revoke',
@@ -22,5 +22,5 @@ module.exports = {
   driveUpload: 'https://www.googleapis.com/upload/drive/v3',
   modrinth: 'https://api.modrinth.com/v2',
   geyser: 'https://download.geysermc.org/v2/projects',
-  releases: 'https://api.github.com/repos/botikaolife/cubora/releases/latest',
+  releases: 'https://api.github.com/repos/RuitDev/cubora/releases/latest',
 };

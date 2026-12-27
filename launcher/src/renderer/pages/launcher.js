@@ -24,7 +24,7 @@ function supportPanel() {
   return h('div.panel', { id: 'support' }, h('h2', 'Support Cubora'),
     h('p', 'Cubora is free. These help others find it:'),
     h('div.row', h('button.primary', { type: 'button', id: 'star', onclick: (event) => act(event, () => call('openLink', 'project')) }, 'Star it on GitHub'),
-      h('button', { type: 'button', id: 'tell-a-friend', onclick: (event) => act(event, async () => { await call('copy', 'https://github.com/botikaolife/cubora'); notice('ok', 'The address is copied. Send it to a friend.'); }) }, 'Tell a friend')),
+      h('button', { type: 'button', id: 'tell-a-friend', onclick: (event) => act(event, async () => { await call('copy', 'https://github.com/RuitDev/cubora'); notice('ok', 'The address is copied. Send it to a friend.'); }) }, 'Tell a friend')),
     h('div.row', link('community', 'Discord'), link('youtube', 'YouTube'), link('tiktok', 'TikTok'), link('instagram', 'Instagram')));
 }
 
