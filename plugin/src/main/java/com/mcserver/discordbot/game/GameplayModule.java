@@ -194,6 +194,10 @@ public final class GameplayModule {
         PlayerDirectory directory = new PlayerDirectory(db);
 
         plugin.getServer().getPluginManager().registerEvents(new MenuManager(), plugin);
+        com.mcserver.discordbot.game.gui.Dialogs dialogs = new com.mcserver.discordbot.game.gui.Dialogs();
+        plugin.getServer().getPluginManager().registerEvents(dialogs, plugin);
+        PluginCommand menuClick = plugin.getCommand(com.mcserver.discordbot.game.gui.Dialogs.COMMAND);
+        if (menuClick != null) menuClick.setExecutor(dialogs);
         plugin.getServer().getPluginManager().registerEvents(new ChatPrompt(plugin), plugin);
         CommandOwners commandOwners = new CommandOwners(settings.registry(), plugin.getName());
         commandGate = new CommandGate(plugin, commandOwners, modules);
@@ -486,6 +490,11 @@ public final class GameplayModule {
         worlds = new WorldsModule(plugin, db, settings, modules, worldStore, worldKeeper, plots, islands, teleports, audit);
         modules.bind("worlds", listenerModule("worlds", List.of(worlds, new BlastGuard(worlds::quiet)), worlds::start, worlds::stop));
         bind("worlds", "worlds", worlds);
+        worlds.figureCommands((world, name) -> {
+            if (plugin.getCommand(name) == null) return false;
+            String owner = commandOwners.owner(name);
+            return owner == null || running(owner) && !worlds.off(world, owner) && !config.moduleOffInWorld(world, owner);
+        });
         hearts.worlds(w -> worlds.off(w, "hearts"), worlds::several);
         hardcore.worlds(w -> worlds.off(w, "hardcore"), worlds::several);
         worlds.onChange(p -> {
@@ -557,6 +566,13 @@ public final class GameplayModule {
         com.mcserver.discordbot.game.oneblock.OneBlockModule oneBlock = new com.mcserver.discordbot.game.oneblock.OneBlockModule(plugin, settings, worlds);
         worlds.oneBlockSpawn(oneBlock::spawn);
         modules.bind("oneblock", listenerModule("oneblock", oneBlock, oneBlock::start, oneBlock::stop));
+        // One command for both games in the sky; it says itself which of them are switched on.
+        PluginCommand skyblock = plugin.getCommand("skyblock");
+        if (skyblock != null) {
+            com.mcserver.discordbot.game.island.SkyblockCommand both = new com.mcserver.discordbot.game.island.SkyblockCommand(plugin, worlds, islands, this::running);
+            skyblock.setExecutor(both);
+            skyblock.setTabCompleter(both);
+        }
 
         mines = new MinesModule(plugin, db, config, settings, new MineStore(db, economyStore), teleports, directory, audit, outside);
         modules.bind("mines", listenerModule("mines", mines, mines::start, mines::stop));
@@ -641,7 +657,7 @@ public final class GameplayModule {
         combatlog.exempt(matchKeeper::busy);
         arenas.parties(u -> running("parties") ? parties.of(u) : null);
         modules.bind("arenas", listenerModule("arenas", arenas.listeners(), arenas::start, arenas::stop));
-        for (String name : List.of("arena", "duel")) bind(name, "arenas", arenas);
+        for (String name : List.of("arena", "duel", "duels")) bind(name, "arenas", arenas);
         java.util.function.Function<Player, String> stays = p -> {
             if (keeper.busy(p)) return "Leave the creative world first.";
             if (hunts.test(p)) return "Not during a Manhunt. /manhunt leave takes you out.";
@@ -666,6 +682,7 @@ public final class GameplayModule {
         door.start();
         modules.bind("hub", listenerModule("hub", hub.listeners(), hub::start, hub::stop));
         bind("hub", "hub", hub);
+        bind("parkour", "hub", new com.mcserver.discordbot.game.parkour.ParkourCommand(plugin, settings, hub));
         com.mcserver.discordbot.game.sheep.SheepModule sheep = new com.mcserver.discordbot.game.sheep.SheepModule(plugin, settings, audit, p -> {
             if (matchKeeper.busy(p) || hunts.test(p)) return "Not during a match.";
             if (hub.onParkour(p.getUniqueId())) return "Not from the parkour.";
@@ -675,6 +692,7 @@ public final class GameplayModule {
         });
         modules.bind("sheep", listenerModule("sheep", sheep, sheep::start, sheep::stop));
         bind("sheep", "sheep", sheep);
+        twists.sheep(sheep, () -> running("sheep"));
         com.mcserver.discordbot.game.troll.TrollModule troll = new com.mcserver.discordbot.game.troll.TrollModule(plugin, settings, audit, p -> {
             if (matchKeeper.busy(p) || hunts.test(p) || sheep.playing(p)) return "In a match.";
             if (hub.onParkour(p.getUniqueId())) return "On the parkour.";
@@ -816,6 +834,7 @@ public final class GameplayModule {
     public void disable() {
         // Modules (economy, homes, trade, kits, stats ...) are stopped by ModuleManager.shutdown(), which the plugin
         // calls first. What is left here is the always-on teleport core.
+        com.mcserver.discordbot.game.gui.Dialogs.forget();
         MenuManager.closeAll(); // players must not keep a menu whose handlers belong to a stopped module
         if (tpa != null) tpa.shutdown();
         if (rtp != null) rtp.shutdown();

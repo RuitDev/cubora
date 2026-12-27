@@ -78,6 +78,30 @@ public final class WorldStore {
         return out[0];
     }
 
+    /**
+     * Swaps the items and ender chest kept for two worlds, in one transaction. Places and beds stay with their world.
+     * False when nothing is kept for {@code from}.
+     *
+     * @param empty what stands for a player with nothing
+     */
+    boolean exchange(UUID player, String from, String to, String empty, long at) {
+        boolean[] done = new boolean[1];
+        db.transaction(() -> {
+            Kept first = kept(player, from);
+            if (first == null) return;
+            Kept second = kept(player, to);
+            put(player, to, first.data(), first.ender(), at);
+            put(player, from, second == null ? empty : second.data(), second == null ? empty : second.ender(), at);
+            done[0] = true;
+        });
+        return done[0];
+    }
+
+    private void put(UUID player, String id, String data, String ender, long at) {
+        db.update("INSERT INTO mc_world_items(uuid, world_id, data, ender, saved_at) VALUES (?,?,?,?,?) ON CONFLICT(uuid, world_id) DO UPDATE SET"
+                + " data = excluded.data, ender = excluded.ender, saved_at = excluded.saved_at", player.toString(), id, data, ender, at);
+    }
+
     private static String text(SavedLocation at) {
         return at == null ? "" : Places.write(at);
     }

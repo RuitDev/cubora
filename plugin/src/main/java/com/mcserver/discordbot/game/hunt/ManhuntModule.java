@@ -96,6 +96,10 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
     private final Set<UUID> waiting = new LinkedHashSet<>();
     /** Chosen by staff in the menu; empty: drawn. */
     private final Set<UUID> chosen = new HashSet<>();
+    /** While waiting: who wants whom as the runner. */
+    private final Map<UUID, UUID> votes = new HashMap<>();
+    /** On the things in the hotbar of the waiting area; the value says what a right click does. */
+    private final NamespacedKey lobbyKey;
     /** Where each runner was last seen, by world. */
     private final Map<UUID, Map<String, Location>> seen = new HashMap<>();
     private Hunt hunt;
@@ -115,6 +119,7 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
         this.audit = audit;
         this.busy = busy;
         this.compassKey = new NamespacedKey(plugin, "hunt_compass");
+        this.lobbyKey = new NamespacedKey(plugin, "hunt_lobby");
         this.watchKey = new NamespacedKey(plugin, "hunt_watching");
     }
 
@@ -126,7 +131,11 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
         if (hunt != null) callOff("Manhunt was switched off.");
         if (clock != null) clock.cancel();
         clock = null;
-        for (Player p : Bukkit.getOnlinePlayers()) play(p);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            play(p);
+            takeLobbyItems(p);
+        }
+        votes.clear();
         waiting.clear();
         chosen.clear();
     }
@@ -169,8 +178,10 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
             joinLate(p);
         } else if (!waiting.add(p.getUniqueId())) {
             Msg.info(p, "You are on the list already. " + players().size() + " want to play.");
+            toWaitingArea(p);
         } else {
-            Msg.ok(p, "You are on the list for Manhunt.");
+            Msg.ok(p, "You are on the list for Manhunt. Right click the things in your hotbar to start or to choose the runner.");
+            toWaitingArea(p);
             if (!settings.getBoolean("manhunt.announce") || now - lastCall < CALL_SECONDS) return;
             lastCall = now;
             for (Player other : Bukkit.getOnlinePlayers()) if (other != p && other.hasPermission(USE)) Msg.info(other, "§f" + p.getName() + "§7 wants to play Manhunt. Join with §f/manhunt join");
@@ -194,6 +205,8 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
     private void leave(Player p) {
         boolean was = waiting.remove(p.getUniqueId());
         chosen.remove(p.getUniqueId());
+        votes.remove(p.getUniqueId());
+        takeLobbyItems(p);
         if (hunting(p)) {
             if (hunt.caught(p.getUniqueId())) tell("§f" + p.getName() + "§7 gave up.");
             hunt.remove(p.getUniqueId());
@@ -259,6 +272,7 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
             Msg.err(by, "Manhunt needs at least two players. They join with /manhunt join.");
             return;
         }
+        if (runners.isEmpty() && words.isEmpty()) runners = new LinkedHashSet<>(Hunt.elect(votes, all, new Random()));
         if (runners.isEmpty()) runners = Hunt.draw(all, draw, new Random());
         Hunt next = new Hunt(runners, all);
         if (!next.possible()) {
@@ -321,7 +335,10 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
     private void second() {
         now++;
         for (Player p : Bukkit.getOnlinePlayers()) if (hunt == null || !there(p)) play(p);
-        if (hunt == null) return;
+        if (hunt == null) {
+            for (Player p : players()) if (waitsHere(p) && worlds.settled(p)) giveLobbyItems(p);
+            return;
+        }
         WorldsModule.Ground still = worlds.manhunt();
         if (still == null || !still.worlds().equals(ground.worlds())) {
             callOff("The Manhunt world was closed.");
@@ -343,6 +360,7 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (!there(p) || p.isDead() || !worlds.settled(p)) continue;
+            if (hunt.runs(p.getUniqueId()) && settings.getBoolean("manhunt.runner-glowing")) p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 3 * TICKS, 0, false, false));
             if (hunt.hunts(p.getUniqueId())) {
                 play(p);
                 if (settings.getBoolean("manhunt.compass")) point(p);
@@ -440,6 +458,7 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
             Player p = online(u);
             if (p == null) continue;
             takeCompass(p);
+            p.removePotionEffect(PotionEffectType.GLOWING);
             if (phase == Phase.HEAD_START) p.removePotionEffect(PotionEffectType.BLINDNESS);
         }
         hunt = null;
@@ -447,6 +466,118 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
         ground = null;
         seen.clear();
         chosen.clear();
+        votes.clear();
+    }
+
+    // ---- the waiting area
+
+    /** A glass floor with unseen walls high above the start of the Manhunt world. */
+    private void toWaitingArea(Player p) {
+        WorldsModule.Ground here = worlds.manhunt();
+        Location spawn = here == null ? null : worlds.spawnOf(here.id());
+        if (spawn == null) return;
+        World w = spawn.getWorld();
+        int y = Math.min(spawn.getBlockY() + 80, w.getMaxHeight() - 6);
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) {
+                boolean wall = Math.abs(x) == 5 || Math.abs(z) == 5;
+                for (int up = 0; up <= (wall ? 3 : 0); up++) {
+                    org.bukkit.block.Block b = w.getBlockAt(spawn.getBlockX() + x, y + up, spawn.getBlockZ() + z);
+                    if (b.getType().isAir()) b.setType(up == 0 ? Material.GLASS : Material.BARRIER, false);
+                }
+            }
+        }
+        moving = true;
+        try {
+            p.leaveVehicle();
+            p.setFallDistance(0);
+            p.teleport(new Location(w, spawn.getBlockX() + 0.5, y + 1, spawn.getBlockZ() + 0.5));
+        } finally {
+            moving = false;
+        }
+    }
+
+    private boolean waitsHere(Player p) {
+        if (hunt != null || !waiting.contains(p.getUniqueId())) return false;
+        WorldsModule.Ground here = worlds.manhunt();
+        return here != null && here.worlds().contains(p.getWorld().getName());
+    }
+
+    private void giveLobbyItems(Player p) {
+        lobbyItem(p, 0, Material.LIME_DYE, "start", "§aStart the hunt", "§7Right click when everyone is here");
+        lobbyItem(p, 4, Material.PLAYER_HEAD, "vote", "§eChoose the runner", "§7Right click to vote");
+        lobbyItem(p, 8, Material.RED_BED, "leave", "§cLeave the list", "§7Right click");
+    }
+
+    /** Only into an empty slot: nothing of the player's is ever replaced. */
+    private void lobbyItem(Player p, int slot, Material look, String does, String name, String about) {
+        for (ItemStack i : p.getInventory().getContents()) if (does.equals(lobbyAction(i))) return;
+        ItemStack item = Items.make(look, name, about);
+        org.bukkit.inventory.meta.ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(lobbyKey, PersistentDataType.STRING, does);
+        item.setItemMeta(meta);
+        if (p.getInventory().getItem(slot) == null) p.getInventory().setItem(slot, item);
+        else p.getInventory().addItem(item);
+    }
+
+    private String lobbyAction(ItemStack item) {
+        return item == null || !item.hasItemMeta() ? null : item.getItemMeta().getPersistentDataContainer().get(lobbyKey, PersistentDataType.STRING);
+    }
+
+    private void takeLobbyItems(Player p) {
+        ItemStack[] all = p.getInventory().getContents();
+        for (int i = 0; i < all.length; i++) if (lobbyAction(all[i]) != null) p.getInventory().setItem(i, null);
+    }
+
+    private void use(Player p, String does) {
+        if (!waitsHere(p) || !p.hasPermission(USE)) return;
+        switch (does) {
+            case "start" -> {
+                if (!settings.getBoolean("manhunt.anyone-starts") && !p.hasPermission(MANAGE)) Msg.err(p, "Staff start the round.");
+                // Not from inside the click: a new map unloads the world they stand in.
+                else Bukkit.getScheduler().runTask(plugin, () -> { if (waitsHere(p)) begin(p, List.of()); });
+            }
+            case "vote" -> voteMenu(p);
+            case "leave" -> leave(p);
+            default -> { }
+        }
+    }
+
+    private void voteMenu(Player viewer) {
+        MenuManager.open(viewer, MenuManager.paged("Who runs?", () -> {
+            List<MenuManager.Entry> out = new ArrayList<>();
+            for (Player p : players()) {
+                long n = votes.values().stream().filter(p.getUniqueId()::equals).count();
+                boolean mine = p.getUniqueId().equals(votes.get(viewer.getUniqueId()));
+                out.add(new MenuManager.Entry(Items.make(mine ? Material.DIAMOND_BOOTS : Material.LEATHER_BOOTS, 1, "§f" + p.getName(),
+                        List.of("§7Votes: " + n, "§eClick to vote")), click -> {
+                    if (!waitsHere(viewer) || !waiting.contains(p.getUniqueId())) return;
+                    votes.put(viewer.getUniqueId(), p.getUniqueId());
+                    MenuManager.refresh(viewer);
+                }));
+            }
+            return out;
+        }));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onInventory(org.bukkit.event.inventory.InventoryClickEvent e) {
+        if (lobbyAction(e.getCurrentItem()) != null) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onSwapHands(org.bukkit.event.player.PlayerSwapHandItemsEvent e) {
+        if (lobbyAction(e.getOffHandItem()) != null) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onHunger(org.bukkit.event.entity.FoodLevelChangeEvent e) {
+        if (e.getEntity() instanceof Player p && waitsHere(p)) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPlace(org.bukkit.event.block.BlockPlaceEvent e) {
+        if (waitsHere(e.getPlayer()) || lobbyAction(e.getItemInHand()) != null) e.setCancelled(true);
     }
 
     /** Everyone in the round, and who watches. */
@@ -567,7 +698,7 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
 
     @EventHandler(ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent e) {
-        if (isCompass(e.getItemDrop().getItemStack())) e.setCancelled(true);
+        if (isCompass(e.getItemDrop().getItemStack()) || lobbyAction(e.getItemDrop().getItemStack()) != null) e.setCancelled(true);
     }
 
     // ---- what happens
@@ -575,7 +706,7 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDeath(PlayerDeathEvent e) {
         Player p = e.getEntity();
-        e.getDrops().removeIf(this::isCompass);
+        e.getDrops().removeIf(i -> isCompass(i) || lobbyAction(i) != null);
         if (phase == null || phase == Phase.ARRIVING || !there(p) || !hunt.caught(p.getUniqueId())) return;
         int left = hunt.running().size();
         if (left > 0) tell("§f" + p.getName() + "§7 was caught. Still running: " + left + ".");
@@ -615,17 +746,24 @@ public final class ManhuntModule implements Listener, CommandExecutor, TabComple
 
     @EventHandler(ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
-        if (frozen(e.getPlayer())) e.setCancelled(true);
+        if (frozen(e.getPlayer()) || waitsHere(e.getPlayer())) e.setCancelled(true);
     }
 
     @EventHandler
     public void onUse(PlayerInteractEvent e) {
+        String does = lobbyAction(e.getItem());
+        if (does != null) {
+            e.setCancelled(true);
+            boolean right = e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_AIR || e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK;
+            if (right && e.getHand() == org.bukkit.inventory.EquipmentSlot.HAND) use(e.getPlayer(), does);
+            return;
+        }
         if (frozen(e.getPlayer())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onHurt(EntityDamageEvent e) {
-        if (e.getEntity() instanceof Player p && frozen(p)) e.setCancelled(true);
+        if (e.getEntity() instanceof Player p && (frozen(p) || waitsHere(p))) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)

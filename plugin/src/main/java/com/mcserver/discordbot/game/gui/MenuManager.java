@@ -123,6 +123,30 @@ public final class MenuManager implements Listener {
         return new PagedPage(title, entries, 0, footer);
     }
 
+    /**
+     * A small menu in a frame of coloured glass, its entries centred. At most {@value Layout#PER_SCREEN}; use
+     * {@link #paged} for more.
+     */
+    public static Page framed(String title, Supplier<List<Entry>> source) {
+        return player -> {
+            List<Entry> entries = source.get();
+            Menu menu = new Menu(title, Layout.rows(entries.size()));
+            int[] slots = Layout.slots(entries.size());
+            for (int i = 0; i < slots.length; i++) menu.set(slots[i], entries.get(i).item(), entries.get(i).onClick());
+            frame(menu, Material.GREEN_STAINED_GLASS_PANE);
+            return menu;
+        };
+    }
+
+    /** Glass around the edge, above the bottom row, wherever nothing else is. */
+    public static void frame(Menu menu, Material pane) {
+        ItemStack glass = Items.make(pane, " ");
+        for (int slot = 0; slot < menu.bottomRow(); slot++) {
+            boolean edge = slot < 9 || slot % 9 == 0 || slot % 9 == 8;
+            if (edge && menu.isFree(slot)) menu.set(slot, glass, null);
+        }
+    }
+
     private static final class PagedPage implements Page {
         private final String title;
         private final Supplier<List<Entry>> source;

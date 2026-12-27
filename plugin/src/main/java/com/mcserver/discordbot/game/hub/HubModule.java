@@ -76,13 +76,13 @@ public final class HubModule implements CommandExecutor, TabCompleter {
     private static final String PARKOUR = "parkour";
     /** Starts the id of a figure that leads to a world of the worlds module. */
     private static final String DOOR = "world_";
-    private static final List<String> STAFF = List.of("build", "rebuild", "games", "edit", "setspawn", "setparkour", "npc");
+    private static final List<String> STAFF = List.of("build", "rebuild", "games", "edit", "setspawn", "setparkour", "npc", "mob");
     private static final List<String> NPC = List.of("list", "create", "move", "look", "name", "about", "action", "delete");
     private static final Map<String, String> CHAT = Map.ofEntries(Map.entry("lime", "§a"), Map.entry("light_blue", "§b"), Map.entry("cyan", "§3"), Map.entry("yellow", "§e"),
             Map.entry("orange", "§6"), Map.entry("red", "§c"), Map.entry("magenta", "§d"), Map.entry("purple", "§5"), Map.entry("blue", "§9"), Map.entry("pink", "§d"),
             Map.entry("white", "§f"), Map.entry("green", "§2"), Map.entry("brown", "§6"), Map.entry("light_gray", "§f"), Map.entry("gray", "§b"), Map.entry("black", "§d"));
 
-    /** A game mode the hub can add a figure for by itself. {@code module} is null when it is always there. */
+    /** A game mode the hub can add a figure for by itself. {@code module} is null when it is always there; with {@code a|b} either will do. */
     private record Mode(String id, String module, String action, String look, String icon, String name, String about) { }
 
     private static final List<Mode> MODES = modes();
@@ -118,6 +118,13 @@ public final class HubModule implements CommandExecutor, TabCompleter {
     private java.util.function.BiPredicate<UUID, World> stays = (player, world) -> false;
     /** Players arrive in a lobby the owner uploaded, not in the village. */
     private boolean own;
+    /** The season whose decorations stand, or {@code off}. */
+    private String season = "off";
+    private BukkitTask decorating;
+    /** Goes up whenever a change of decorations must not happen any more. */
+    private int decoration;
+    private boolean working;
+    private int seconds;
 
     /**
      * @param inMatch the player's own items are kept aside because they are in an arena
@@ -146,10 +153,11 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         return List.of(
                 new Mode("survival", null, "survival", "villager", "GRASS_BLOCK", "Survival", "Back to where you were"),
                 new Mode("games", "arenas", "games", "allay", "NETHER_STAR", "All games", "Choose from everything that is open"),
-                new Mode("islands", "islands", "command island", "turtle", "OAK_SAPLING", "Islands", "Your own island in the sky"),
+                new Mode("skyblock", "islands|oneblock", "command skyblock", "turtle", "OAK_SAPLING", "Skyblock", "Your island in the sky"),
                 new Mode("plots", "plots", "command plot home", "sheep", "BRICKS", "Plots", "Build in creative mode"),
                 new Mode("mines", "mines", "command mine", "donkey", "IRON_PICKAXE", "Mines", "Dig, sell and rank up"),
-                new Mode("factions", "factions", "command faction", "horse", "SHIELD", "Factions", "Land, power and allies"),
+                new Mode("factions", "factions", "command faction", "horse", "SHIELD", "Land claim", "Land, power and allies"),
+                new Mode("duels", "arenas", "command duels", "vindicator", "IRON_SWORD", "Duels", "Fight another player"),
                 new Mode("sheep", "sheep", "command sheep join", "sheep", "WHITE_WOOL", "Hide among the sheep", "Look like a sheep and don't get found"));
     }
 
@@ -282,6 +290,9 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         for (HubNpc n : store.npcs()) npcs.put(n.id(), n);
         parkour.load();
         arrival.start(plugin);
+        String stands = store.get("season");
+        season = stands == null ? "off" : stands;
+        seconds = 0;
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, parkour::tick, 1, 1));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, figures::look, 20, 3));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::rescue, 20, 5));
@@ -338,6 +349,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         blocks.stop();
         figures.clear();
         building = false;
+        stopDecorating();
         editing.clear();
         clicked.clear();
         confirm.clear();
@@ -473,10 +485,11 @@ public final class HubModule implements CommandExecutor, TabCompleter {
 
     private void second() {
         if (building) return;
+        if (seconds++ % 60 == 0) decorate();
         fillPads();
         List<HubFigures.Wanted> wanted = new ArrayList<>();
         for (HubNpc n : npcs.values()) {
-            Location at = n.hidden() ? null : n.place().toLocation();
+            Location at = shows(n) ? n.place().toLocation() : null;
             if (at != null) wanted.add(new HubFigures.Wanted(n.id(), at, n.look(), label(n)));
         }
         Location board = plate == null || !settings.getBoolean("hub.parkour") ? null : plate.toLocation();
@@ -496,7 +509,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         HubNpc near = null;
         double best = 4.5 * 4.5;
         for (HubNpc n : npcs.values()) {
-            Location at = n.hidden() ? null : n.place().toLocation();
+            Location at = shows(n) ? n.place().toLocation() : null;
             if (at == null || !at.getWorld().equals(p.getWorld())) continue;
             double d = at.distanceSquared(p.getLocation());
             if (d < best && at.add(0, 1, 0).subtract(p.getEyeLocation()).toVector().angle(p.getLocation().getDirection()) < 0.6) {
@@ -516,8 +529,8 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         if (closed(n)) return "§c" + Msg.tr(null, "Closed right now");
         int playing = 0;
         int waiting = 0;
-        WorldsModule.Door door = door(n);
-        if (door != null) playing = worlds.online(door.id());
+        List<WorldsModule.Door> group = group(n);
+        if (!group.isEmpty()) for (WorldsModule.Door d : group) playing += worlds.online(d.id());
         else switch (n.action().kind()) {
             case GAME -> {
                 GameKind g = GameKind.find(n.action().value());
@@ -544,8 +557,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
     }
 
     private boolean closed(HubNpc n) {
-        Mode m = mode(n.id());
-        if (m != null && m.module() != null && !running.test(m.module())) return true;
+        if (!available(n)) return true;
         return switch (n.action().kind()) {
             case GAME -> !running.test("arenas") || arenas.openFor(GameKind.find(n.action().value())).isEmpty();
             case GAMES -> !running.test("arenas") || !anyGame();
@@ -553,6 +565,59 @@ public final class HubModule implements CommandExecutor, TabCompleter {
             case PARKOUR -> plate == null || !settings.getBoolean("hub.parkour");
             default -> false;
         };
+    }
+
+    private boolean on(String modules) {
+        for (String one : modules.split("\\|")) if (running.test(one)) return true;
+        return false;
+    }
+
+    /** Is what this figure stands for switched on at this server? */
+    private boolean available(HubNpc n) {
+        Mode m = mode(n.id());
+        if (m != null && m.id().equals("survival")) return !worlds.closed("survival");
+        if (m != null && m.id().equals("skyblock")) return on(m.module()) || !family().isEmpty();
+        if (m != null && m.module() != null && !on(m.module()) && door(n) == null) return false;
+        if (n.id().startsWith(DOOR)) {
+            WorldsModule.Door d = door(n);
+            if (d == null || !worlds.works(d.id())) return false;
+        }
+        return switch (n.action().kind()) {
+            case GAMES -> running.test("arenas") && anyGame();
+            case GAME -> running.test("arenas") && !arenas.openFor(GameKind.find(n.action().value())).isEmpty();
+            case PARKOUR -> plate != null && settings.getBoolean("hub.parkour");
+            default -> true;
+        };
+    }
+
+    private boolean shows(HubNpc n) {
+        return !n.hidden() && n.pad() != HubNpc.RESTING && available(n);
+    }
+
+    private static boolean skyKind(String kind) {
+        return kind.equals("skyblock") || kind.equals("oneblock");
+    }
+
+    /** The open worlds behind the one Skyblock figure. */
+    private List<WorldsModule.Door> family() {
+        return worlds.doors().stream().filter(d -> skyKind(d.kind()) && worlds.works(d.id())).toList();
+    }
+
+    /** The id of the figure that stands for a world, when it is the first of its kind. */
+    private static String figureId(WorldsModule.Door d) {
+        return d.id().equals("survival") ? "survival" : DOOR + d.id();
+    }
+
+    /** The worlds a figure leads to: several when it stands for a mode that has more than one. Empty when it leads elsewhere. */
+    private List<WorldsModule.Door> group(HubNpc n) {
+        if (n.id().equals("skyblock")) {
+            List<WorldsModule.Door> family = family();
+            return family.size() == 1 && running.test("islands") && running.test("oneblock") ? List.of() : family;
+        }
+        WorldsModule.Door door = door(n);
+        if (door == null) return List.of();
+        List<WorldsModule.Door> same = worlds.doors().stream().filter(d -> d.kind().equals(door.kind()) && worlds.works(d.id())).toList();
+        return !same.isEmpty() && n.id().equals(figureId(same.get(0))) ? same : List.of(door);
     }
 
     private boolean anyGame() {
@@ -574,45 +639,90 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         return new SavedLocation(ModeWorlds.hub(), p.x(), p.y(), p.z(), p.yaw(), 0);
     }
 
-    /** Gives every game mode that can be played a figure in a free house, once. */
+    /** Gives every game mode that can be played a figure in a free house, and takes the house back while it is off. */
     private void fillPads() {
-        if (!built || !settings.getBoolean("hub.auto-npcs")) return;
+        if (!built) return;
         List<HubPlan.Pad> pads = HubPlan.pads();
-        Set<Integer> taken = new HashSet<>();
-        for (HubNpc n : npcs.values()) taken.add(n.pad());
-        List<Mode> wanted = new ArrayList<>(MODES);
         List<WorldsModule.Door> doors = worlds.doors();
-        for (WorldsModule.Door d : doors) {
-            if (!d.id().equals("survival")) wanted.add(1, new Mode(DOOR + d.id(), null, "world " + d.world(), d.look(), d.icon(), d.name(), d.about()));
-            // The world's own figure takes the place of the one its module has without the worlds module.
-            String twin = d.kind().equals("skyblock") ? "islands" : d.kind();
-            wanted.removeIf(m -> m.id().equals(twin) && !m.id().equals("survival"));
-            HubNpc old = twin.equals("survival") ? null : npcs.get(twin);
-            if (old != null && old.pad() >= 0) forget(twin);
+        // Before version 2 of the plan every game had a figure of its own.
+        for (HubNpc n : List.copyOf(npcs.values())) if (n.id().startsWith("game_") && n.pad() >= 0) forget(n.id());
+        // One figure stands for both kinds of islands.
+        HubNpc old = npcs.get("islands");
+        if (old != null && old.pad() != -1) forget("islands");
+        // The first world of a kind has the figure for all of them.
+        Map<String, WorldsModule.Door> first = new java.util.LinkedHashMap<>();
+        for (WorldsModule.Door d : doors) if (worlds.works(d.id())) first.putIfAbsent(d.kind(), d);
+        for (HubNpc n : List.copyOf(npcs.values())) {
+            if (!n.id().startsWith(DOOR) || n.pad() == -1) continue;
+            WorldsModule.Door d = door(n);
+            // A world that was removed takes its figure along.
+            if (d == null || skyKind(d.kind()) || first.containsKey(d.kind()) && !n.id().equals(figureId(first.get(d.kind())))) forget(n.id());
         }
-        // A closed first world has no way back to it.
+        // Factions are called "Land claim" now.
+        for (HubNpc n : List.copyOf(npcs.values())) {
+            WorldsModule.Door d = n.id().startsWith(DOOR) ? door(n) : null;
+            if ((n.id().equals("factions") || d != null && d.kind().equals("factions")) && n.name().endsWith("§lFactions")) {
+                keep(n.name(n.name().replace("§lFactions", "§l" + Msg.tr(null, "Land claim"))));
+            }
+        }
+        boolean moved = false;
+        for (HubNpc n : List.copyOf(npcs.values())) {
+            if (!n.hidden() && n.pad() >= 0 && !available(n)) {
+                keep(n.rest());
+                moved = true;
+            }
+        }
+        if (moved) arrange();
+        Set<Integer> taken = new HashSet<>();
+        for (HubNpc n : npcs.values()) if (n.pad() >= 0) taken.add(n.pad());
+        for (HubNpc n : List.copyOf(npcs.values())) {
+            if (n.hidden() || n.pad() != HubNpc.RESTING || !available(n)) continue;
+            int pad = free(taken);
+            if (pad >= pads.size()) break;
+            keep(n.house(pad(pad), pad));
+        }
+        if (!settings.getBoolean("hub.auto-npcs")) return;
+        List<Mode> wanted = new ArrayList<>(MODES);
+        for (WorldsModule.Door d : first.values()) {
+            if (skyKind(d.kind())) continue;
+            if (d.kind().equals("survival")) {
+                if (d.id().equals("survival")) continue;
+                if (!worlds.closed("survival")) continue;
+                wanted.removeIf(m -> m.id().equals("survival"));
+            }
+            String name = d.kind().equals("factions") && d.name().equals("Factions") ? "Land claim" : d.name();
+            wanted.add(1, new Mode(DOOR + d.id(), null, "world " + d.world(), d.look(), d.icon(), name, d.about()));
+            // The world's own figure takes the place of the one its module has without the worlds module.
+            if (!d.kind().equals("survival")) {
+                wanted.removeIf(m -> m.id().equals(d.kind()));
+                HubNpc twin = npcs.get(d.kind());
+                if (twin != null && twin.pad() != -1) forget(d.kind());
+            }
+        }
+        // A closed first world has no way back to it, unless there is another of its kind.
         if (worlds.closed("survival")) {
             wanted.removeIf(m -> m.id().equals("survival"));
             if (npcs.containsKey("survival")) forget("survival");
         }
-        // Before version 2 of the plan every game had a figure of its own.
-        for (HubNpc n : List.copyOf(npcs.values())) if (n.id().startsWith("game_") && n.pad() >= 0) forget(n.id());
-        // A world that was removed takes its figure along.
-        for (HubNpc n : List.copyOf(npcs.values())) if (n.id().startsWith(DOOR) && n.pad() >= 0 && door(n) == null) forget(n.id());
         for (Mode m : wanted) {
-            if (npcs.containsKey(m.id()) || m.module() != null && !running.test(m.module())) continue;
+            if (npcs.containsKey(m.id()) || m.module() != null && !on(m.module()) && !(m.id().equals("skyblock") && !family().isEmpty())) continue;
             HubAction action = HubAction.parse(m.action());
             if (action.kind() == HubAction.Kind.GAMES && !anyGame() || action.kind() == HubAction.Kind.GAME && arenas.openFor(GameKind.find(action.value())).isEmpty()) continue;
-            int pad = 0;
-            while (taken.contains(pad)) pad++;
+            int pad = free(taken);
             if (pad >= pads.size()) break; // the compass still leads to the rest
-            taken.add(pad);
             keep(new HubNpc(m.id(), m.look(), action, CHAT.get(pads.get(pad).colour()) + "§l" + Msg.tr(null, m.name()), m.about(), pad(pad), pad, false));
         }
         if (!npcs.containsKey(PARKOUR) && settings.getBoolean("hub.parkour")) {
             keep(new HubNpc(PARKOUR, "frog", HubAction.parse(PARKOUR), "§b§l" + Msg.tr(null, "Endless parkour"), "The way never ends. How far can you get?",
                     parkourFigure(), -1, false));
         }
+    }
+
+    private static int free(Set<Integer> taken) {
+        int pad = 0;
+        while (taken.contains(pad)) pad++;
+        taken.add(pad);
+        return pad;
     }
 
     /** Where a figure stands: on the terrace, or in a half circle before the place where players arrive in an own lobby. */
@@ -676,9 +786,13 @@ public final class HubModule implements CommandExecutor, TabCompleter {
             Msg.err(p, "That is closed right now.");
             return;
         }
-        WorldsModule.Door door = door(n);
-        if (door != null) {
-            worlds.go(p, door.id());
+        List<WorldsModule.Door> group = group(n);
+        if (group.size() > 1) {
+            choose(p, n, group);
+            return;
+        }
+        if (!group.isEmpty()) {
+            worlds.go(p, group.get(0).id());
             return;
         }
         switch (n.action().kind()) {
@@ -695,11 +809,39 @@ public final class HubModule implements CommandExecutor, TabCompleter {
             case COMMAND -> {
                 // Commands of a mode that is played in some of the worlds don't work in the lobby: go there first.
                 Mode m = mode(n.id());
-                String there = m == null || !WorldsModule.perWorld(m.id()) || m.id().equals("sheep") ? null : worlds.where(m.module());
+                String there = m == null || m.module() == null || !WorldsModule.perWorld(m.id()) || m.id().equals("sheep") ? null : worlds.where(m.module());
                 if (there != null) worlds.go(p, there);
                 else p.performCommand(n.action().value());
             }
         }
+    }
+
+    /** The worlds of a mode that has several, in a framed menu. */
+    private void choose(Player p, HubNpc n, List<WorldsModule.Door> group) {
+        if (group.size() > HubChoice.MOST) {
+            MenuManager.open(p, MenuManager.paged(n.name(), () -> group.stream().map(d -> choice(p, d)).toList()));
+            return;
+        }
+        MenuManager.open(p, viewer -> {
+            MenuManager.Menu menu = new MenuManager.Menu(n.name(), 6);
+            org.bukkit.inventory.ItemStack pane = Items.make(Material.LIGHT_BLUE_STAINED_GLASS_PANE, " ");
+            for (int slot = 0; slot < 54; slot++) if (HubChoice.frame(slot)) menu.set(slot, pane, null);
+            List<Integer> slots = HubChoice.slots(group.size());
+            for (int i = 0; i < group.size(); i++) {
+                MenuManager.Entry entry = choice(viewer, group.get(i));
+                menu.set(slots.get(i), entry.item(), entry.onClick());
+            }
+            return menu;
+        });
+    }
+
+    private MenuManager.Entry choice(Player p, WorldsModule.Door d) {
+        Material icon = Material.matchMaterial(d.icon());
+        return new MenuManager.Entry(Items.make(icon == null ? Material.GRASS_BLOCK : icon, 1, "§a" + d.name(),
+                List.of("§7" + Msg.tr(p, d.about()), "§e" + Msg.tr(p, worlds.online(d.id()) + " playing"))), click -> {
+            MenuManager.close(p);
+            if (p.hasPermission(USE) && !inMatch.test(p)) worlds.go(p, d.id());
+        });
     }
 
     private void startParkour(Player p) {
@@ -781,14 +923,14 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         MenuManager.open(p, MenuManager.paged("Hub", () -> {
             List<MenuManager.Entry> entries = new ArrayList<>();
             for (HubNpc n : npcs.values()) {
-                if (n.hidden()) continue;
+                if (!shows(n)) continue;
                 Mode m = mode(n.id());
                 Material icon = m == null ? null : Material.matchMaterial(m.icon());
                 entries.add(new MenuManager.Entry(Items.make(icon != null ? icon : n.id().equals(PARKOUR) ? Material.FEATHER : Material.COMPASS, 1, n.name(),
                         List.of("§7" + n.about(), state(n))), e -> {
                     MenuManager.close(p);
                     HubNpc now = npcs.get(n.id());
-                    if (now != null && !now.hidden()) act(p, now);
+                    if (now != null && shows(now)) act(p, now);
                 }));
             }
             return entries;
@@ -814,7 +956,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         if (sub.equals("help") || !(sender instanceof Player p)) {
             Msg.info(sender, "/hub takes you to the hub, /hub back to where you were. Also: /hub menu, /hub parkour, /hub top");
             if (sender.hasPermission(ADMIN)) {
-                Msg.info(sender, "Staff: /hub build makes a ready hub, /hub games builds arenas for it, /hub edit lets you build there. /hub setspawn and /hub setparkour use your own lobby. /hub npc changes the figures.");
+                Msg.info(sender, "Staff: /hub build makes a ready hub, /hub games builds arenas for it, /hub edit lets you build there. /hub setspawn and /hub setparkour use your own lobby. /hub npc changes the figures, /hub mob <figure> <mob> picks the mob that stands for a mode, /settings set hub.season <season|auto|off> the decorations.");
             }
             return true;
         }
@@ -852,6 +994,11 @@ public final class HubModule implements CommandExecutor, TabCompleter {
             }
             case "games" -> games(by);
             case "npc" -> npc(by, args);
+            case "mob" -> {
+                if (args.length != 3) {
+                    Msg.info(by, "/hub mob <figure> <mob> picks the mob that stands for a mode. /hub npc list shows the figures.");
+                } else npc(by, new String[] {"npc", "look", args[1], args[2]});
+            }
             default -> {
                 if (by instanceof Player p) place(p, sub);
                 else Msg.err(by, "Only players can do that: it uses the place where you stand.");
@@ -916,6 +1063,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
             return;
         }
         building = true;
+        stopDecorating();
         closing.run();
         parkour.stop();
         figures.clear();
@@ -986,6 +1134,67 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         tasks.add(task[0]);
     }
 
+    // ---- the seasons
+
+    private void stopDecorating() {
+        decoration++;
+        working = false;
+        if (decorating != null) {
+            decorating.cancel();
+            tasks.remove(decorating);
+            decorating = null;
+        }
+    }
+
+    /** Puts up the decorations of the season that is wanted now, and takes down those of any other. */
+    private void decorate() {
+        if (!built || building || working) return;
+        HubSeasons.Season wanted = HubSeasons.of(settings.get("hub.season"), java.time.LocalDate.now());
+        String key = wanted == null ? "off" : wanted.name().toLowerCase(Locale.ROOT);
+        if (key.equals(season) || Bukkit.getWorld(ModeWorlds.hub()) == null) return;
+        working = true;
+        int mine = decoration;
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            HubPlan plan = HubPlan.make();
+            return Map.entry(HubSeasons.all(plan), wanted == null ? Map.<HubSeasons.Spot, String>of() : HubSeasons.decorations(plan, wanted));
+        }).whenComplete((made, error) -> Tasks.sync(plugin, () -> {
+            World world = Bukkit.getWorld(ModeWorlds.hub());
+            if (mine != decoration) return;
+            if (made == null || world == null) {
+                working = false;
+                if (error != null) plugin.getLogger().warning("The decorations could not be planned: " + error);
+                return;
+            }
+            var spots = made.getKey().entrySet().iterator();
+            decorating = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+                long until = System.nanoTime() + BUILD_TIME / 2;
+                while (spots.hasNext() && System.nanoTime() < until) {
+                    var spot = spots.next();
+                    change(world, spot.getKey(), spot.getValue(), made.getValue().get(spot.getKey()));
+                }
+                if (spots.hasNext()) return;
+                stopDecorating();
+                season = key;
+                db.async(() -> store.put("season", key));
+            }, 1, 1);
+            tasks.add(decorating);
+        }));
+    }
+
+    /** Only where the plan's block or a decoration stands, so what somebody built stays. */
+    private void change(World world, HubSeasons.Spot spot, List<String> may, String decoration) {
+        String goal = decoration == null ? may.get(0) : decoration;
+        Block block = world.getBlockAt(spot.x(), spot.y(), spot.z());
+        String now = block.getType().getKey().getKey();
+        if (now.equals(base(goal)) || may.stream().noneMatch(one -> base(one).equals(now))) return;
+        block.setBlockData(block(goal), false);
+    }
+
+    private static String base(String name) {
+        int states = name.indexOf('[');
+        return states < 0 ? name : name.substring(0, states);
+    }
+
     /** Air for a block this Minecraft version does not know, so one name can't stop the whole hub. */
     private BlockData block(String text) {
         try {
@@ -1001,11 +1210,14 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         world.removePluginChunkTickets(plugin);
         boolean first = !built;
         built = true;
+        season = "off"; // every block is as in the plan again
+        seconds = 0;
         if (first || hub == null || stands(hub, 0.5, 15.5) || stands(hub, 0.5, 60.5)) hub = at(HubPlan.SPAWN);
         if (first || plate == null || stands(plate, 0, -68) || stands(plate, 0, -84)) plate = villagePlate();
         for (HubNpc n : List.copyOf(npcs.values())) if (n.id().startsWith("game_") && n.pad() >= 0) forget(n.id());
         HubNpc jumper = npcs.get(PARKOUR);
-        if (jumper != null && (stands(jumper.place(), 5.5, -15.5) || stands(jumper.place(), 4.5, -17.5) || stands(jumper.place(), -1.5, 56.5))) {
+        if (jumper != null && (stands(jumper.place(), 5.5, -15.5) || stands(jumper.place(), 4.5, -17.5) || stands(jumper.place(), -1.5, 56.5)
+                || stands(jumper.place(), HubPlan.PARKOUR_FIGURE.x(), HubPlan.PARKOUR_FIGURE.z()))) {
             keep(new HubNpc(PARKOUR, jumper.look(), jumper.action(), jumper.name(), jumper.about(), parkourFigure(), -1, jumper.hidden()));
         }
         arrange();
@@ -1017,6 +1229,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
             store.put("spawn", Places.write(spawnNow));
             store.put(PARKOUR, Places.write(plateNow));
             store.put("built", "1");
+            store.remove("season");
             store.put("plan", String.valueOf(HubPlan.VERSION));
             store.put("plan-added", String.valueOf(HubPlan.ADDED));
         });
@@ -1152,6 +1365,10 @@ public final class HubModule implements CommandExecutor, TabCompleter {
             List<String> out = new ArrayList<>(List.of("back", "menu", PARKOUR, "top", "help"));
             if (staff) out.addAll(STAFF);
             return Lookup.matching(out, args);
+        }
+        if (staff && args[0].equalsIgnoreCase("mob")) {
+            if (args.length == 2) return Lookup.matching(npcs.values().stream().filter(n -> !n.hidden()).map(HubNpc::id).toList(), args);
+            return args.length == 3 ? Lookup.matching(HubFigures.looks(), args) : List.of();
         }
         if (!staff || !args[0].equalsIgnoreCase("npc")) return List.of();
         String what = args[1].toLowerCase(Locale.ROOT);

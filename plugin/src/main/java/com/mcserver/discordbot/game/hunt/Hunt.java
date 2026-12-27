@@ -34,6 +34,17 @@ final class Hunt {
         return new LinkedHashSet<>(order.subList(0, Math.max(1, Math.min(count, order.size() - 1))));
     }
 
+    /** Who got the most votes among {@code players}, ties drawn; empty without a vote. */
+    static Set<UUID> elect(Map<UUID, UUID> votes, Collection<UUID> players, Random chance) {
+        Map<UUID, Integer> count = new HashMap<>();
+        votes.forEach((voter, choice) -> {
+            if (players.contains(voter) && players.contains(choice)) count.merge(choice, 1, Integer::sum);
+        });
+        int most = count.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+        List<UUID> first = new ArrayList<>(players.stream().filter(u -> count.getOrDefault(u, 0) == most).toList());
+        return most == 0 ? Set.of() : Set.of(first.get(chance.nextInt(first.size())));
+    }
+
     boolean possible() {
         return !runners.isEmpty() && !hunters.isEmpty();
     }
