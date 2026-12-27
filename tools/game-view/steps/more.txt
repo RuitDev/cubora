@@ -1,62 +1,28 @@
 console settings set worlds.enabled on
-console settings set arenas.enabled on
-console settings set sheep.enabled on
 wait 5
-console settings set mainrules.keep-inventory on
 console worlds create lobby
 until 120 The hub is ready
-console worlds create lifesteal
-until 120 Lifesteal is ready
-console worlds create hardcore
-until 120 Hardcore is ready
-console worlds create fun
-until 120 Challenges is ready
 console worlds create manhunt
 until 120 Manhunt is ready
-console worlds create oneblock
-until 120 One Block is ready
-console worlds create plots
-until 120 Creative Plots is ready
-console worlds create creative
-until 120 Creative is ready
-console worlds create parkour
-until 120 Parkour is ready
-console worlds create crystal
-until 120 Crystal SMP is ready
-console hub games duel,sumo,spleef,bridge
-wait 40
+wait 5
 join
 console op Viewer
 wait 4
-shot 01-lobby
-chat /hub menu
-move 200 100
-shot 02-modes
-key Escape
-chat /games
-shot 03-games
-click 460 146
-wait 1
-shot 04-duels
-key Escape
-chat /worlds
-shot 05-worlds
-key Escape
-chat /worlds go parkour
-wait 5
-shot 06-parkour
-chat /worlds go oneblock
-wait 6
-shot 07-oneblock
-key Escape
-chat /setup
-shot 08-setup
-key Escape
-chat /profiles
-shot 09-profiles
-key Escape
-chat /hub
-wait 3
 chat /worlds go manhunt
-wait 5
-shot 10-manhunt
+wait 9
+shot 01-manhunt
+chat /settings
+wait 1
+shot 02-settings
+key Escape
+chat /troll
+wait 1
+shot 03-troll
+key Escape
+chat /help
+wait 1
+shot 04-help
+key Escape
+chat /orders
+wait 1
+shot 05-orders-off
