@@ -26,7 +26,7 @@ public final class HubPlan {
     /** The ground of the village. Players walk on {@code GROUND + 1}. */
     public static final int GROUND = 64;
     /** Goes up when the plan changes so much that hubs which stand already are built anew. */
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
     /** Middle of the terrace where players arrive, on the z axis; its floor is {@code TERRACE} above the ground. */
     private static final int ARRIVAL_Z = 67;
     private static final int TERRACE = 4;
@@ -47,7 +47,7 @@ public final class HubPlan {
     /** The floating welcome text. */
     public static final Pad WELCOME = new Pad(0.5, PARKOUR_Y + 5.2, PARKOUR_Z - 1.5, 0, "");
     /** The figure that starts the parkour, beside its plate. */
-    public static final Pad PARKOUR_FIGURE = new Pad(-2.5, PARKOUR_Y + 1, PARKOUR_Z + 0.5, 0, "light_blue");
+    public static final Pad PARKOUR_FIGURE = new Pad(-2.5, PARKOUR_Y, PARKOUR_Z + 0.5, 0, "light_blue");
 
     private static final String[] COLOURS = {"lime", "light_blue", "cyan", "yellow", "orange", "red", "magenta", "purple", "blue", "pink", "white", "green"};
 
@@ -137,7 +137,7 @@ public final class HubPlan {
             // Worked out for one side and mirrored, so that left and right are exactly alike.
             long x = Math.round(Math.sin(angle) * RING) * (i % 2 == 0 ? -1 : 1);
             long z = -Math.round(Math.cos(angle) * RING);
-            out.add(new Pad(x + 0.5, PARKOUR_Y + 1, ARRIVAL_Z + z + 0.5, (float) Math.toDegrees(Math.atan2(x, -z)), PADS[i]));
+            out.add(new Pad(x + 0.5, PARKOUR_Y, ARRIVAL_Z + z + 0.5, (float) Math.toDegrees(Math.atan2(x, -z)), PADS[i]));
         }
         return out;
     }
@@ -483,11 +483,12 @@ public final class HubPlan {
         for (Pad p : pads()) {
             int x = (int) Math.floor(p.x());
             int z = (int) Math.floor(p.z());
-            pedestal(x, y, z, p.colour());
+            pedestal(x, y, z);
         }
         // The figure of the parkour, and a lamp on the other side of its plate.
-        pedestal(-3, y, PARKOUR_Z, "light_blue");
-        pedestal(3, y, PARKOUR_Z, "light_blue");
+        pedestal(-3, y, PARKOUR_Z);
+        pedestal(3, y, PARKOUR_Z);
+        c.set(3, y + 1, PARKOUR_Z, "cobblestone_wall");
         c.set(3, y + 2, PARKOUR_Z, "lantern");
         // The plate of the parkour shines in the middle of it all.
         for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) c.set(a, y, PARKOUR_Z + b, a == 0 && b == 0 ? "gold_block" : Math.abs(a) + Math.abs(b) == 1 ? "polished_deepslate" : "chiseled_stone_bricks");
@@ -523,10 +524,10 @@ public final class HubPlan {
         for (int x : new int[] {-2, 2}) c.set(x, y + 6, back, "lantern[hanging=true]");
     }
 
-    /** A block a figure stands on, in its colour, with a pale rim in the floor around it. */
-    private void pedestal(int x, int floor, int z, String colour) {
-        for (int[] s : new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) c.set(x + s[0], floor, z + s[1], "smooth_quartz");
-        c.set(x, floor + 1, z, colour + "_concrete");
+    /** The mark in the floor a figure stands on: red in the middle, pale all around. */
+    private void pedestal(int x, int floor, int z) {
+        for (int[] s : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) c.set(x + s[0], floor, z + s[1], "smooth_quartz");
+        c.set(x, floor, z, "red_nether_bricks");
     }
 
     /** The clearing in the north: a ring of broken pillars. */

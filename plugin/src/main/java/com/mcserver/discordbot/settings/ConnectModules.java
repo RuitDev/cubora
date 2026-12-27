@@ -35,7 +35,7 @@ public final class ConnectModules {
 
         module(r, "worldedit", "WorldEdit", "WorldEdit selections for /mine selection and /arena edit <name> selection.", false);
 
-        module(r, "regions", "WorldGuard", "Claims, factions and random teleports stay out of WorldGuard regions.", false);
+        module(r, "regions", "WorldGuard", "Claims, land claim teams and random teleports stay out of WorldGuard regions.", false);
         bool(r, "regions.claims", true, "Nobody claims land that a region covers, unless they may build there.");
         bool(r, "regions.random-teleport", true, "Random teleports never land in a region.");
 

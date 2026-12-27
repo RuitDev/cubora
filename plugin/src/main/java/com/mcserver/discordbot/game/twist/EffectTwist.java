@@ -27,7 +27,7 @@ final class EffectTwist extends Twist {
     private static final int BAD_SECONDS = 20;
     private static final int STRONGEST = 3;
 
-    private int clock = SECONDS - 5;
+    private int clock = SECONDS - 1;
 
     static boolean fits(String effect) {
         return !NOT.contains(effect);
@@ -35,10 +35,7 @@ final class EffectTwist extends Twist {
 
     @Override
     protected void second() {
-        if (++clock < SECONDS) {
-            if (SECONDS - clock <= 5) for (Player p : stage.players()) stage.hint(p, "§eNew effect in " + (SECONDS - clock) + "...");
-            return;
-        }
+        if (++clock < SECONDS) return;
         clock = 0;
         List<PotionEffectType> all = StreamSupport.stream(Registry.POTION_EFFECT_TYPE.spliterator(), false).filter(t -> fits(t.getKey().getKey())).toList();
         for (Player p : stage.players()) {

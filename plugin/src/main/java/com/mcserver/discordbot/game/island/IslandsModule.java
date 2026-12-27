@@ -69,6 +69,7 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class IslandsModule extends LandGuard implements CommandExecutor, TabCompleter {
 
+    public static final String USE = "cubora.islands";
     public static final String ADMIN = "cubora.islands.admin";
     public static final String BYPASS = "cubora.islands.bypass";
     private static final int LEVEL_WAIT_SECONDS = 60;
@@ -328,6 +329,19 @@ public final class IslandsModule extends LandGuard implements CommandExecutor, T
         SavedLocation saved = Places.read(i.home);
         Location at = saved == null ? null : saved.toLocation();
         return at != null ? at : new Location(world(), i.x() + 0.5, ModeWorlds.GROUND + 1, i.z() + 2.5, 180, 0);
+    }
+
+    /** Whether there is an island world to go to. */
+    boolean ready() {
+        return world() != null;
+    }
+
+    /** To the player's island; who has none gets one. For {@code /skyblock}, which works from every world. */
+    void visitOwn(Player player) {
+        Island i = byMember.get(player.getUniqueId());
+        if (!loaded) Msg.err(player, "Islands are still loading; try again in a moment.");
+        else if (i != null) teleports.teleport(player, home(i), "home", "your island", true, null);
+        else if (world() != null) create(player);
     }
 
     // ---- commands

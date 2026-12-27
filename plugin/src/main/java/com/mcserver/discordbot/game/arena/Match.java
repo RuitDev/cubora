@@ -71,6 +71,8 @@ public final class Match {
     private final Consumer<Result> done;
     private final Region region;
     private final World world;
+    /** What players fight with when it is not the arena's own kit, or null. */
+    java.util.function.Consumer<Player> outfit;
 
     /** Everyone who was let in, with their name; stays complete until the end. */
     private final Map<UUID, String> names = new LinkedHashMap<>();
@@ -237,6 +239,10 @@ public final class Match {
     }
 
     private void kit(Player p) {
+        if (outfit != null) {
+            outfit.accept(p);
+            return;
+        }
         if (!arena.kit.isEmpty()) {
             try {
                 p.getInventory().setContents(KeptState.decode(arena.kit).items());

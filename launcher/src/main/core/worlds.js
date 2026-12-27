@@ -23,7 +23,7 @@ const KINDS = [
   { id: 'hardcore', name: 'Hardcore', text: 'Three lives. After that you can only watch.', many: true },
   { id: 'fun', name: 'Challenges', text: 'Survival with a twist, like in videos: ten times smaller, random drops, a floor of lava...', many: true },
   { id: 'manhunt', name: 'Manhunt', text: 'One runs and tries to kill the dragon, the others hunt. Every round has a new map.', many: false },
-  { id: 'factions', name: 'Factions', text: 'Groups claim land and fight over it, in a world of their own.', many: false },
+  { id: 'factions', name: 'Land claim', text: 'Teams claim land and fight over it, in a world of their own.', many: false },
   { id: 'oneblock', name: 'One Block', text: 'Start on a single block in the sky that comes back each time you break it.', many: true },
   { id: 'survival', name: 'Another survival world', text: 'One more normal world with its own items, for another group.', many: true },
 ];
@@ -57,6 +57,10 @@ const TWISTS = [
   { id: 'grow', name: 'Grow as you mine', text: 'The more you dig, the bigger you get.' },
   { id: 'faster', name: 'Faster every minute', text: 'Run faster and jump higher the longer you live.' },
   { id: 'level-hearts', name: 'Levels are hearts', text: 'Start with three hearts; every XP level is one more.' },
+  { id: 'crumble', name: 'Crumbling floor', text: 'Every block you step on breaks away a moment later.' },
+  { id: 'keep-moving', name: 'Never stop moving', text: 'Stand still and you get hurt.' },
+  { id: 'midas-touch', name: 'Midas touch', text: 'The ground you walk on turns into gold.' },
+  { id: 'shuffle', name: 'Shuffled pockets', text: 'Everything you carry changes its place every 20 seconds.' },
   { id: 'our-sounds', name: 'Custom sounds', text: 'The sounds you recorded, and each friend’s own ouch.', apart: true },
 ];
 
