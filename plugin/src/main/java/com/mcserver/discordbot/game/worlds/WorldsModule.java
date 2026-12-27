@@ -727,19 +727,34 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         return made;
     }
 
-    /** Minecraft starts a world in the middle of a forest on top of the trees; ours start on open ground, if there is some near by. */
+    /** Minecraft may start a world on top of trees or in a gorge; ours start on open, even ground, if there is some near by. */
     private static void toGround(World w) {
         Location at = w.getSpawnLocation();
-        for (int far = 0; far <= OPEN_SEARCH; far += 12) {
+        Location best = null;
+        int least = Integer.MAX_VALUE;
+        for (int far = 0; far <= OPEN_SEARCH && least > 0; far += 12) {
             for (int[] way : WAYS) {
                 Location there = ground(w, at.getBlockX() + way[0] * far, at.getBlockZ() + way[1] * far);
-                if (there == null || w.getHighestBlockYAt(there) >= there.getBlockY()) continue; // under a tree
-                w.setSpawnLocation(there);
-                return;
+                int rough = there == null ? Integer.MAX_VALUE : rough(w, there);
+                if (rough >= least) continue;
+                least = rough;
+                best = there;
             }
         }
-        Location under = ground(w, at.getBlockX(), at.getBlockZ());
-        if (under != null) w.setSpawnLocation(under);
+        if (best != null) w.setSpawnLocation(best);
+    }
+
+    /** How uneven it is around a place: 0 on a meadow, more for each step, tree and bit of water near by. */
+    private static int rough(World w, Location at) {
+        int out = 0;
+        for (int[] way : WAYS) {
+            for (int far = 3; far <= 6; far += 3) {
+                Block top = w.getHighestBlockAt(at.getBlockX() + way[0] * far, at.getBlockZ() + way[1] * far);
+                int step = Math.abs(top.getY() + 1 - at.getBlockY());
+                out += (step <= 1 ? 0 : Math.min(step, 10)) + (top.isLiquid() ? 10 : 0);
+            }
+        }
+        return out;
     }
 
     /** Where one stands on the earth here, below any tree, or null. */

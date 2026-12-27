@@ -19,6 +19,6 @@ public final class Toggles {
 
     /** The refusal text, without colour. Pure. */
     public static String refusal(String what, String key, boolean canManage) {
-        return what + " is turned off on this server." + (canManage ? " Turn it on with /settings set " + key + " on." : "");
+        return what + " is turned off on this server." + (canManage ? " /settings switches it on." : "");
     }
 }

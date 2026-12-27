@@ -5,28 +5,25 @@ wait 3
 until 60 Cubora is ready: players can join
 join
 console op Viewer
+chat /orders
+wait 1
+shot 01-off
 chat /settings
-shot 01-settings
-click 540 215
-shot 02-settings-inside
+wait 1
+shot 02-settings
 key Escape
 chat /help
+wait 1
 shot 03-help
 key Escape
-chat /kit
-shot 04-kits
-key Escape
 chat /troll
-shot 05-troll
-key Escape
-chat /setup
-shot 06-setup
-key Escape
-chat /profiles
-shot 07-profiles
+wait 1
+shot 04-troll
 key Escape
 chat /friend
-shot 08-friends
+wait 1
+shot 05-friends
 key Escape
-chat /shop
-shot 09-shop
+chat /cubora
+wait 1
+shot 06-cubora
