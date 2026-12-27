@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## [1.0.0-beta.9] - 2026-12-27
+
+New menus, duels, parkour races, a shorter setup and a cleaner Home page. Still a **beta**: keep backups.
+
+### Updating from beta 8
+- Let the launcher update itself on the Launcher page. Then update the server's plugin on the Updates page, with the server off.
+- The lobby village is built again once. A copy of the old one is kept.
+- Old combat now behaves much more like 1.8. Each part has its own switch.
+
 ### Menus, shop and orders
 - Menus are drawn as Minecraft's own button screens (1.21.6 and newer; older servers get a framed chest menu).
 - `/settings` is now for every player: switch public chat, alerts, sounds, teleport requests, payments, vein miner and the panel on or off. Operators reach the server's settings from there.

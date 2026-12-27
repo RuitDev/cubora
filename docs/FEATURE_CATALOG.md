@@ -74,6 +74,7 @@ Earn money, trade with each other and open shops.
 | Money | Everyone has a balance and can pay others: /balance. | `economy` |
 | Trading | Swap items safely with another player: /trade. | `trade` |
 | Server shop | Buy and sell items at fixed prices: /shop. Needs Money. | `shop` |
+| Buy orders | Say what you want to buy, others deliver it: /order. Needs Money. | `orders` |
 | Jobs | Earn money by mining, farming or fishing: /jobs. Needs Money. | `jobs` |
 | Chest shops | Players sell from their own chests with a sign. Needs Money. | `chestshops` |
 | Auction house | Sell to the highest bidder: /ah. Needs Money. | `auction` |
@@ -140,6 +141,7 @@ The wild ideas from videos: hide among the sheep, and sounds you recorded yourse
 
 | Feature | What it does | Module |
 |---|---|---|
+| Vein miner | Sneak to mine a whole ore vein or tree at once. | `veinminer` |
 | Hide among the sheep | Look like a sheep and don't get found: /sheep. | `sheep` |
 | Own sounds | Players hear sounds you recorded, such as your own oink. Record them from the Worlds page. | `sounds` |
 

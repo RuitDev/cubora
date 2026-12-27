@@ -73,6 +73,7 @@ to everyone, whatever they may do.
 | `cubora.menus` | Open custom menus | `/menu` |
 | `cubora.mines` | Use mines, /rankup and /prestige | `/mine` `/rankup` `/prestige` |
 | `cubora.mydata` | See, copy or ask to delete your own data | `/mydata` |
+| `cubora.orders` | Use buy orders with /order | `/order` |
 | `cubora.panel` | Hide or show the on-screen panel | `/panel` |
 | `cubora.parties` | Start and join parties | `/party` |
 | `cubora.pay` | Use /pay | `/pay` |
@@ -98,6 +99,7 @@ to everyone, whatever they may do.
 | `cubora.twist` | See, choose and start the challenge of a world | `/twist` |
 | `cubora.unlink` | Use /unlink to remove your Discord link | `/unlink` |
 | `cubora.unlocks` | See when gear unlocks | `/unlocks` |
+| `cubora.veinminer` | Mine whole veins and trees by sneaking |  |
 | `cubora.warp` | Use /warp and /warps | `/warp` `/warps` |
 | `cubora.workstations` | Open workstations by command | `/smithing` `/stonecutter` `/loom` `/cartography` `/grindstone` |
 | `cubora.worlds` | Go to the worlds of the server | `/worlds` |
@@ -193,6 +195,7 @@ to everyone, whatever they may do.
 | `cubora.mod.exempt` | Cannot be muted, warned or frozen by staff |  |
 | `cubora.mute` | Use /mute | `/mute` |
 | `cubora.ops.alerts` | Get warnings about lag, backups and security in the game |  |
+| `cubora.orders.admin` | Cancel anybody's buy order |  |
 | `cubora.plots.admin` | Make the plot world and manage any plot |  |
 | `cubora.plots.bypass` | Build on every plot |  |
 | `cubora.privacy.admin` | Decide requests about personal data and write copies of it | `/datarequests` |
@@ -208,7 +211,7 @@ to everyone, whatever they may do.
 | `cubora.rtp.free` | Random teleport costs nothing |  |
 | `cubora.security` | Look at staff access, staff actions and warnings, and tick them off | `/security` |
 | `cubora.setspawn` | Use /setspawn | `/setspawn` |
-| `cubora.settings` | Use /settings: switch features, change their settings and those of your Discord server | `/settings` |
+| `cubora.settings` | Use /settings: switch features, change their settings and those of your Discord server |  |
 | `cubora.setup` | Use /setup: run the Minecraft setup wizard and apply presets | `/setup` |
 | `cubora.sheep.manage` | Start and stop a round of hide among the sheep |  |
 | `cubora.social.ignore.exempt` | Cannot be ignored (staff) |  |
