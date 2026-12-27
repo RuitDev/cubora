@@ -3,6 +3,7 @@ package com.mcserver.discordbot.game.rewards;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.util.Money;
+import com.mcserver.discordbot.game.util.JoinNotes;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.util.Tasks;
 import com.mcserver.discordbot.settings.SettingsService;
@@ -158,8 +159,7 @@ public final class DailyCommand implements CommandExecutor, TabCompleter, Listen
         long today = today();
         Tasks.db(plugin, db, () -> store.last(id), last -> {
             if (last == null || last.day() == today || !player.isOnline()) return;
-            long streak = DailyRules.currentStreak(last.day(), last.streak(), today);
-            Msg.info(player, "Your daily reward is ready: /daily" + (streak > 0 ? " (keep your " + streak + "-day streak)" : "") + ".");
+            JoinNotes.add(player, "Daily reward: /daily");
         });
     }
 

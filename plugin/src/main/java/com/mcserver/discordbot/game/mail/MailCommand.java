@@ -3,6 +3,7 @@ package com.mcserver.discordbot.game.mail;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.social.SocialRules;
 import com.mcserver.discordbot.game.util.Durations;
+import com.mcserver.discordbot.game.util.JoinNotes;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.util.PlayerDirectory;
 import com.mcserver.discordbot.game.util.Tasks;
@@ -138,7 +139,7 @@ public final class MailCommand implements CommandExecutor, TabCompleter, Listene
         Player player = event.getPlayer();
         Tasks.db(plugin, db, () -> store.unread(player.getUniqueId()), n -> {
             if (n != null && n > 0 && player.isOnline()) {
-                Msg.info(player, "You have " + n + " unread mail. Read it with /mail read.");
+                JoinNotes.add(player, n + " unread mail: /mail read");
             }
         });
     }

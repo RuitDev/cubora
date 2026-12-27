@@ -9,6 +9,7 @@ import com.mcserver.discordbot.game.social.SocialRules;
 import com.mcserver.discordbot.game.util.Confirm;
 import com.mcserver.discordbot.game.util.Durations;
 import com.mcserver.discordbot.game.util.Lookup;
+import com.mcserver.discordbot.game.util.JoinNotes;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.util.Names;
 import com.mcserver.discordbot.game.util.PlayerDirectory;
@@ -193,7 +194,6 @@ public final class GroupsModule implements CommandExecutor, TabCompleter, Listen
         db.async(() -> store.put(m, "GIVE", "Cubora", now));
         audit.record("Cubora", "group.give", p.getName(), OWNER_GROUP + " forever: groups.owner");
         apply(p);
-        Msg.ok(p, "You run this server, so you have the Owner rank now.");
     }
 
     /** True while the player wears the owner's mark, which is the one rank shown then. Any thread. */
@@ -330,7 +330,7 @@ public final class GroupsModule implements CommandExecutor, TabCompleter, Listen
         long notice = settings.getInt("groups.notice-days") * 86_400;
         for (GroupBook.Member m : book.of(p.getUniqueId())) {
             if (!m.name().equals(p.getName())) book.put(new GroupBook.Member(m.uuid(), p.getName(), m.group(), m.by(), m.reason(), m.since(), m.expires()));
-            if (m.timed() && m.expires() - now <= notice) Msg.info(p, "Your group " + m.group() + " ends in " + Durations.format(m.expires() - now) + ".");
+            if (m.timed() && m.expires() - now <= notice) JoinNotes.add(p, "Your group " + m.group() + " ends in " + Durations.format(m.expires() - now) + ".");
         }
     }
 

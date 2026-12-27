@@ -82,7 +82,7 @@ Minecraft on phones, tablets, Windows ("Bedrock edition") and consoles is anothe
 - **Same Wi-Fi:** they add a server with this computer's address and port `19132`.
 - **From elsewhere:** first get an address as above. Then, once: on playit.gg open the address of type **Minecraft Bedrock (NetherNet)**, press **Configuration help**, choose **Geyser**, **Copy**, and paste it into the launcher. They then use that address with port `19132`.
 - **Who may join:** with "only people I allow" on, add them on the Players page with a dot before their Xbox name, like `.Steve`, and start the server.
-- **Password login:** they are not asked for a password, their Xbox account vouches for them.
+- **Password login:** they are asked for a password like everyone. With `login.everyone` off their Xbox account is enough.
 
 **What does not work**
 
@@ -98,7 +98,8 @@ Under **Server settings**, **Accounts and passwords**, you can switch online mod
 - **Operators register like everyone, but their rights wait**, or a stranger could take their name first and run the server. Make them an operator again on the **Players** page (or `op <player>` in the console) once you know it is them.
 - **Forgotten?** On the **Players** page press **Password code** while the server is on. The player types `/login <code>` and then `/register <new password>`. A code works once, for an hour. In the console it is `/password code <player>`.
 - Everyone else can choose a password for a name that has none yet, also for the name of a friend who played before. If you don't want that, switch on `login.code-for-known` under Features, Password login.
-- With `/password` players change their password. They can also choose one before you switch online mode off.
+- With `/password` players change their password.
+- With online mode on, password login asks at every join too. Switch `login.everyone` off if a checked Microsoft account is enough for you.
 - Who played here while accounts were checked keeps their things, rights and place on the list, as long as password login is on. If you later switch online mode on again, those who first joined without it start from the beginning.
 - After five wrong passwords the name has to wait, from one minute up to 15.
 

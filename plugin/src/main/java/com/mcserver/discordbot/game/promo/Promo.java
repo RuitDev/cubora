@@ -48,6 +48,5 @@ public final class Promo implements CommandExecutor, Listener {
         Player player = event.getPlayer();
         // Another plugin that writes under the player list keeps its own text.
         if (player.playerListFooter() == null) player.sendPlayerListFooter(line("Made with Cubora ", "github.com/RuitDev/cubora"));
-        if (!player.hasPlayedBefore()) player.sendMessage(line("This server is made with Cubora: ", "https://github.com/RuitDev/cubora"));
     }
 }

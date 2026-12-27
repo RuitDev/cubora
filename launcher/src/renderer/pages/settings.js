@@ -93,16 +93,15 @@ function accountsPanel() {
       toggle({ id: 'online-mode', checked, label: 'Only Microsoft accounts', onchange: (e) => setChecked(e.target.checked) })),
     !checked && !passwords && h('p.hint.warn', 'Anyone can join under anyone’s name, also under an operator’s, and use their things. ',
       h('button.link', { id: 'use-passwords', onclick: () => setPasswords(true) }, 'Switch on password login')),
-    (!checked || passwords) && h('label.line', h('span', 'Password login', h('span.help.block', checked
-      ? 'Nobody has to log in while accounts are checked, but players can already choose a password with /password.'
-      : 'Everyone types their own password in the chat when they join, in the lobby or in your world. Until then they can do nothing. Nobody else sees it.')),
+    h('label.line', h('span', 'Password login', h('span.help.block',
+      'Everyone types their own password in the chat when they join, in the lobby or in your world. Until then they can do nothing. Nobody else sees it.')),
     toggle({ id: 'password-login', checked: passwords, label: 'Password login', onchange: async (e) => {
       const on = e.target.checked;
       if (!on && !checked && !(await confirmFirst({ title: 'Switch password login off?', text: 'Anyone can then join under anyone’s name. The passwords are kept for when you switch it on again.', yes: 'Switch off', danger: true }))) { render(); return; }
       setPasswords(on);
     } })),
     passwords && [
-      h('p.help', 'An operator needs a code to choose the first password, so nobody can take the name before them. So does anyone who forgot theirs. You make the code on the ', h('button.link', { onclick: () => go('players') }, 'Players page'), '.'),
+      h('p.help', 'Anyone who forgot their password needs a code. You make it on the ', h('button.link', { onclick: () => go('players') }, 'Players page'), '.'),
       h('p.help', h('b', 'Who can see the passwords? '), 'Nobody can simply read them, not even you: only a scrambled form is saved, and they are kept out of the console and of Discord. But it is saved with the server, so a friend who runs the server too has it on their computer. They could try to guess short passwords, give anyone a new one, or change the server. So let only people you trust run it, and use a password that you use nowhere else.'),
     ]);
 }

@@ -7,6 +7,9 @@
 - After you invite the bot, one button builds the whole Discord server. The old channels are deleted and made new instead of renamed. The bot shows the list and asks once before it deletes anything, and the new channels are made first.
 - The bot now writes one welcome message instead of two: how to join, and where to go.
 - "Start here" has a welcome channel, a live server status and the links to Cubora.
+### Joining
+- **Password login asks at every join**, also on servers that only let Microsoft accounts in (before, nobody was asked there). `login.everyone` off brings the old way back.
+- **A calm arrival:** no questions or windows pop up any more. Mail, daily reward, deliveries, friend requests and the like come in one line, 15 seconds after joining or logging in.
 
 ## [1.0.0-beta.10] - 2026-12-27
 
