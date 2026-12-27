@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [1.0.0-beta.10] - 2026-12-27
+
+Cubora is now by **Ruit**. Nothing else changes in how it works. Still a **beta**: keep backups.
+
 - Cubora is now by **Ruit**: the credit line in the launcher, in `/cubora about`, on the website and in the licence notice.
 
 ## [1.0.0-beta.9] - 2026-12-27
