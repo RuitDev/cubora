@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Joining
+- **Password login asks at every join**, also on servers that only let Microsoft accounts in (before, nobody was asked there). `login.everyone` off brings the old way back.
+- **A calm arrival:** no questions or windows pop up any more. Mail, daily reward, deliveries, friend requests and the like come in one line, 15 seconds after joining or logging in.
+
 ## [1.0.0-beta.10] - 2026-12-27
 
 A small update. Still a **beta**: keep backups.

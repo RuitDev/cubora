@@ -106,7 +106,8 @@ public final class ExtraModules {
         bool(r, "sounds.required", false, "Players who do not want the sounds can not play here.");
         r.define(SettingDefinition.string("sounds.address", "sounds", "", 300, null, "Web address of the sound pack. Only needed behind a proxy such as Velocity."));
 
-        module(r, "login", "Password login", "With online mode off: /register <password> the first time, then /login <password>.");
+        module(r, "login", "Password login", "/register <password> the first time, then /login <password> at every join.");
+        bool(r, "login.everyone", true, "Also asks players whose Minecraft or Xbox account was checked already.");
         integer(r, "login.seconds", 120, 20, 900, "Seconds to log in after joining.");
         integer(r, "login.min-length", 6, 4, 32, "Shortest password.");
         integer(r, "login.tries", 5, 2, 20, "Wrong passwords before the name has to wait, each time longer.");
