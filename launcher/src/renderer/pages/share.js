@@ -97,7 +97,8 @@ function inviteField() {
   if (google.waiting) return googleWaiting();
   if (busy === 'share' && !shared) return workLine();
   const invite = (event) => act(event, async () => {
-    const email = app.values.invite || '';
+    const email = (app.values.invite || '').trim();
+    if (email && !(await confirmFirst({ title: `Invite ${email}?`, text: 'Check the address: whoever owns it can run this server and see its world.', yes: 'Yes, invite' }))) return;
     await call('shareWith', email);
     app.values.invite = '';
     notice('ok', `${email.trim()} can run this server now. Google sent them an email that says how.`);

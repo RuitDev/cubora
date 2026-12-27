@@ -13,6 +13,8 @@ const importing = require('./importing');
 const ownWorld = require('./own-world');
 const paper = require('./paper');
 const themes = require('./themes');
+
+const ACCENT = /^#[0-9a-f]{6}$/;
 const languages = require('./languages');
 const remove = require('./remove');
 const places = require('./places');
@@ -168,7 +170,7 @@ class Launcher extends EventEmitter {
   preferences() {
     const saved = this.store.data.app || {};
     const language = this.languages.some((one) => one.id === saved.language) ? saved.language : null; // null: not chosen yet
-    return { theme: themes.theme(saved.theme).id, language, tray: saved.tray === true, liveKey: LIVE_KEYS.includes(saved.liveKey) ? saved.liveKey : '' };
+    return { theme: themes.theme(saved.theme).id, accent: ACCENT.test(saved.accent) ? saved.accent : '', language, tray: saved.tray === true, liveKey: LIVE_KEYS.includes(saved.liveKey) ? saved.liveKey : '' };
   }
 
   setPreferences(changes) {
@@ -176,6 +178,10 @@ class Launcher extends EventEmitter {
     if (changes?.liveKey !== undefined) {
       if (!LIVE_KEYS.includes(changes.liveKey)) throw new UserError('Unknown setting.');
       next.liveKey = changes.liveKey;
+    }
+    if (changes?.accent !== undefined) {
+      if (changes.accent !== '' && !ACCENT.test(changes.accent)) throw new UserError('Unknown colour.');
+      next.accent = changes.accent;
     }
     if (changes?.theme !== undefined) {
       if (!themes.THEMES.some((one) => one.id === changes.theme)) throw new UserError('Unknown theme.');
@@ -254,9 +260,19 @@ class Launcher extends EventEmitter {
     return [this.options.dataDir, data.from, data.shared?.place?.folder, ...rest.flatMap((one) => [one.root && path.join(one.root, 'server'), one.root && path.join(one.root, 'backups'), one.shared?.place?.folder])];
   }
 
+  /** Before a server is removed: it is stopped and no longer shared, so that nobody has to do that by hand. */
+  async release(id) {
+    const server = this.installed().find((one) => one.id === id);
+    if (!server) throw new UserError('Unknown server.');
+    if (server.server.state !== 'stopped') await server.stop();
+    await server.turns.quiet();
+    if (server.store.data.shared) await server.turns.leave();
+  }
+
   /** What deleting would free, in bytes. Throws when it would be refused anyway. */
   async sizeOnDisk(id) {
-    const server = this.idle(id);
+    const server = this.installed().find((one) => one.id === id);
+    if (!server) throw new UserError('Unknown server.');
     const sizes = await Promise.all(remove.parts(server.store.data, this.others(server), os.homedir()).map(remove.sizeOf));
     return { bytes: sizes.reduce((sum, one) => sum + one, 0), root: server.store.data.root, backups: server.snapshot().backups.length };
   }

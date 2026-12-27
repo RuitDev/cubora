@@ -28,6 +28,19 @@ function supportPanel() {
     h('div.row', link('community', 'Discord'), link('youtube', 'YouTube'), link('tiktok', 'TikTok'), link('instagram', 'Instagram')));
 }
 
+const ACCENTS = [['', 'Green'], ['#5cb8f0', 'Blue'], ['#b794ff', 'Purple'], ['#ff8ac4', 'Pink'], ['#ff7b6b', 'Red'], ['#ffa94d', 'Orange']];
+
+function accentPicker(accent, set) {
+  const swatch = ([colour, name]) => {
+    const dot = h('i');
+    dot.style.background = colour || '#7ccb57';
+    return h('button.swatch', { type: 'button', id: `accent-${name.toLowerCase()}`, role: 'radio', 'aria-checked': String(accent === colour), onclick: () => set({ accent: colour }) }, dot, name);
+  };
+  return h('div.field', h('span.label', 'Favourite colour'),
+    h('div.row.swatches', { role: 'radiogroup', 'aria-label': 'Favourite colour' }, ACCENTS.map(swatch),
+      h('label.swatch', 'Your own', h('input', { id: 'accent-own', type: 'color', value: accent || '#7ccb57', onchange: (e) => set({ accent: e.target.value }) }))));
+}
+
 function launcherPage() {
   const { app: preferences, themes, version, canUpdate } = app.state;
   const set = (changes) => act(null, () => call('setPreferences', changes));
@@ -36,9 +49,11 @@ function launcherPage() {
     h('div.panel', h('h2', 'Theme'),
       h('div.choices', { role: 'radiogroup', 'aria-label': 'Theme' }, themes.map((one) => h('button.choice', {
         id: `theme-${one.id}`, type: 'button', role: 'radio', 'aria-checked': String(one.id === preferences.theme), onclick: () => set({ theme: one.id }),
-      }, h('strong', one.name), h('span', one.about))))),
+      }, h('strong', one.name), h('span', one.about)))),
+      accentPicker(preferences.accent, set)),
+    widgetPanel(),
     trayPanel(preferences.tray, set),
-    app.state.open && h('div.panel.line', h('div', h('strong', 'Tour'), h('p.help', 'Six short stops through the most useful pages.')),
+    app.state.open && h('div.panel.line', h('div', h('strong', 'Tour'), h('p.help', 'A walk through every page in the menu.')),
       h('button', { id: 'tour-again', onclick: () => startTour() }, 'Show the tour again')),
     canUpdate && h('div.panel.line', h('div', h('strong', 'Update the launcher'), h('p.help', 'Gets only what changed, then closes and opens again. Your servers stay as they are.')),
       updateLauncherButton('Look for an update')),

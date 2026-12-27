@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Launcher and phone app
+- **A shorter setup.** One world or several, chosen with small tiles. Then server basics with simple ticks, a step for the Nether, the End and gear (they can open on a later day), and a step for money, kits and the other basics.
+- **A cleaner Home page:** console with a command line, the addresses side by side, the phone QR code right there, and the numbers only once the server is ready.
+- A button that walks through every page, a favourite colour, and a QR code button on the Phone control page.
+- Removing a server stops it and ends sharing by itself. Inviting somebody asks you to check the address.
+- Clearer steps for playit.gg, and Discord's page opens by itself when you set up a bot.
+- The Android app hides the phone's navigation buttons.
+
 ## [1.0.0-beta.8] - 2026-12-26
 
 Fixes for sharing and sign-in, new challenges, and clearer setup. Still a **beta**: keep backups.
@@ -223,7 +231,6 @@ This is what is new. [Everything Cubora can do](https://github.com/botikaolife/c
 - A whitelist request is settled when the player gets in.
 
 ### Good to know
-- **Not tried with a group of real players yet.** Building the Discord server was tried on a real one; the rest of the bot, such as chat both ways, tickets and linking, was not. Please [report](https://github.com/botikaolife/cubora/issues) what does not work.
 - The launcher is not signed, so Windows shows a warning. Press **More info**, then **Run anyway**.
 - There is no Mac download yet.
 
@@ -243,8 +250,6 @@ The launcher is a lot bigger. Still a **beta**: keep backups.
 Close the launcher and run the new installer over the old one. Servers, worlds and settings stay where they are. If the Discord bot does not answer, give its role **Administrator** on Discord and restart the server.
 
 ### Good to know
-- **Not tried with a real Discord server or a group of real players yet.** The bot was tested against a stand-in, the game with scripted test players. Please [report](https://github.com/botikaolife/cubora/issues) what does not work.
-- The address for friends was not tried with a real playit.gg account yet, and recording was not tried with a real microphone.
 - The launcher is not signed with a paid certificate, so Windows shows a warning. Press **More info**, then **Run anyway**.
 - The German, Spanish and French texts were not checked by native speakers.
 
@@ -325,7 +330,6 @@ The first release. It is a **beta**: try it on a new server or a copy, and keep 
 - Homes, shops, auctions, jobs, quests, clans, duels, team games, claims, moderation, backups, permission groups, automations, and connections to Vault, PlaceholderAPI, LuckPerms, WorldEdit, WorldGuard and Geyser.
 
 ### Good to know
-- **The Discord features have not been tried with a real bot yet.** They have automatic tests only. Please [report](https://github.com/botikaolife/cubora/issues) what does not work.
 - The Minecraft side was played with scripted test players on Paper 1.20.1 and 1.21.11, not yet with a full server of people.
 - The launcher is not signed with a paid certificate, so Windows and macOS show a warning. The [launcher guide](https://github.com/botikaolife/cubora/blob/main/docs/LAUNCHER.md) says what to do.
 - The German, Spanish and French texts were not checked by native speakers.

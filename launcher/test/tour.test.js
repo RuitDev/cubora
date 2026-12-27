@@ -31,11 +31,12 @@ function tour() {
   return { ...context.exported, app, unfolded, pages: context.PAGES };
 }
 
-test('the tour is short and stops only at pages of the menu, once each', () => {
+test('the tour stops at every page of the menu, once each', () => {
   const { TOUR, pages } = tour();
   const menu = Object.entries(pages).filter(([, page]) => page.name && !page.under).map(([id]) => id);
   const stops = Array.from(TOUR, ([page]) => page);
-  assert.ok(stops.length <= 6 && new Set(stops).size === stops.length);
+  assert.ok(new Set(stops).size === stops.length);
+  assert.deepEqual(menu.filter((page) => !stops.includes(page)), []);
   assert.deepEqual(stops.filter((page) => !menu.includes(page)), []);
   assert.equal(stops[0], 'home');
 });

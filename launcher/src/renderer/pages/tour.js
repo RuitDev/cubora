@@ -6,11 +6,19 @@
  */
 
 const TOUR = [
-  ['home', 'Your server is here: start and stop it, and copy the address your friends type to join.'],
-  ['join', 'Play together: get an address that works from anywhere. Who may join is on the Players page.'],
+  ['home', 'Your server is here: start and stop it, type commands, and copy the address your friends type to join.'],
   ['worlds', 'Something new to play: One Block, Manhunt, Challenges and more, each in a world of its own.'],
   ['features', 'Switch on homes, money, minigames and more. What is off is simply not there.'],
+  ['plugins', 'Add other plugins to the server, or switch them off.'],
   ['discord', 'Optional: your own bot joins the game chat with Discord and can build your Discord server.'],
+  ['players', 'Who may join, who is an operator, and who is banned.'],
+  ['join', 'Play together: get an address that works from anywhere.'],
+  ['share', 'Let friends run the same server when you are away.'],
+  ['console', 'Everything the server says, and a line for commands.'],
+  ['backups', 'Make a copy of your worlds, or go back to an older one.'],
+  ['settings', 'Name, players, memory, passwords and updates.'],
+  ['developer', 'For people who build their own additions.'],
+  ['launcher', 'Language, theme and your favourite colour.'],
   ['phone', 'Scan a code with your phone, then look after the server from the sofa. That is all!'],
 ];
 
@@ -68,7 +76,7 @@ function tourBar() {
   const bar = (title, text, ...buttons) => h('div.panel.line.tour', h('div', h('strong', title), h('p.help', text)), h('div.row', buttons));
   const skip = () => h('button', { id: 'tour-skip', onclick: endTour }, 'Skip tour');
   if (status === 'offered' && app.page === 'home') {
-    return bar('Shall we show you around?', 'Six short stops: play, invite friends, and the fun parts.',
+    return bar('Shall we show you around?', 'A walk through every page in the menu, one short stop each.',
       h('button', { id: 'tour-skip', onclick: endTour }, 'No thanks'), h('button.primary', { id: 'tour-start', onclick: startTour }, 'Show me around'));
   }
   if (status !== 'on' || !TOUR[at]) return null;

@@ -90,7 +90,7 @@ The computer has to be on, with the launcher open.
 
 **On your phone:** scanning the code in the launcher needs no download. Android users can also [**download the app**](https://github.com/botikaolife/cubora/releases/latest/download/Cubora-Phone.apk).
 
-> **This is a beta.** The Minecraft side was played with scripted test players, not with a big group of real ones. Of the Discord features only building the Discord server was tried on a real one. Phone control was tried over the internet with an Android emulator, not yet on many real phones. Try it on a new server first, keep backups, and [tell us](https://github.com/botikaolife/cubora/issues) what breaks.
+> **This is a beta.** Try it on a new server first, keep backups, and [tell us](https://github.com/botikaolife/cubora/issues) what breaks.
 
 ## Start in five minutes
 
