@@ -380,8 +380,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
     }
 
     private static void sayUnproven(Player p) {
-        Msg.info(p, "This name had special rights before it had a password. They wait until the owner makes you an operator again: in the launcher under Players, or with op " + p.getName()
-                + " in the console. A code from there works too: /login <code>.");
+        Msg.info(p, "You are not an operator yet, because anyone could have taken this name. In the launcher: Players, make " + p.getName() + " an operator. In the console: op " + p.getName() + ".");
     }
 
     /** The owner has said that this really is the player the name belongs to. */

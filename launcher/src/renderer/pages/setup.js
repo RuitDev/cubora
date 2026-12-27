@@ -11,7 +11,7 @@ const newDraft = () => ({
   me: '', name: 'My server', moderation: false, keepInventory: false,
   // What opens when: { mode: open | day | locked, day }.
   opens: { nether: { mode: 'open', day: 3 }, end: { mode: 'open', day: 7 }, iron: { mode: 'open', day: 2 }, diamond: { mode: 'open', day: 3 }, netherite: { mode: 'open', day: 7 }, elytra: { mode: 'open', day: 10 } },
-  features: new Set(POPULAR), extraTab: 'basics', root: null, rootFor: null, version: null,
+  features: new Set(POPULAR), extraTab: 'basics', root: null, rootFor: null, rootChosen: false, version: null,
   maxPlayers: 10, difficulty: 'normal', whitelist: true, owner: '', memoryMb: null, token: '', bot: null, discordGuilds: null, discordGuild: null, discordFresh: true, discordBuild: false, eula: false, versions: null, versionsError: null,
 });
 let draft = newDraft();
@@ -119,7 +119,19 @@ function refreshNext() {
 const change = (values) => { Object.assign(draft, values); refreshNext(); };
 
 function nameField(help) {
-  return field('Name of the server', h('input', { id: 'name', value: draft.name, maxLength: NAME_MAX, oninput: (e) => change({ name: e.target.value }) }), help);
+  return field('Name of the server', h('input', { id: 'name', value: draft.name, maxLength: NAME_MAX, oninput: (e) => { change({ name: e.target.value }); suggestFolder(); } }), help);
+}
+
+/** A folder named like the server, until the user chooses one. The page is not drawn again, since the name is being typed. */
+async function suggestFolder() {
+  const mine = draft;
+  if (mine.rootChosen || mine.rootFor === mine.name) return;
+  const name = mine.name;
+  mine.rootFor = name;
+  const root = await act(null, () => call('suggestRoot', name, mine.found?.from || mine.shared?.from));
+  if (!root || mine.name !== name || mine.rootChosen) return;
+  mine.root = root;
+  if (mine === draft && $('root')) $('root').textContent = root;
 }
 
 function versionField(help) {
@@ -354,14 +366,17 @@ function playersStep() {
 /** Who the owner is. Without a name the server works too, but nobody is its operator yet. */
 function ownerField() {
   const problem = h('span.problem', { id: 'owner-problem', hidden: !nameIsBad(draft.owner) }, NAME_PROBLEM);
+  // The whitelist would keep the owner out of their own server.
+  const noName = h('span.help', { id: 'owner-missing', hidden: Boolean(draft.owner.trim()) }, 'Needed to join: your server only lets in people you allow.');
   return h('div.field', h('label.label', { htmlFor: 'owner' }, 'Your Minecraft name'), h('input', {
     id: 'owner', value: draft.owner, maxLength: 17, placeholder: 'For example Alex_123', 'aria-invalid': nameIsBad(draft.owner) ? 'true' : undefined,
     oninput: (e) => {
       change({ owner: e.target.value });
       problem.hidden = !nameIsBad(draft.owner);
+      noName.hidden = Boolean(draft.owner.trim());
       e.target.setAttribute('aria-invalid', String(nameIsBad(draft.owner)));
     },
-  }), problem);
+  }), problem, draft.whitelist && noName);
 }
 
 function maxPlayersField(memory) {
@@ -445,14 +460,11 @@ function botStep() {
 function finishStep() {
   // A brought or shared server skips the basics, so the memory is suggested here.
   if (!draft.memoryChosen) draft.memoryMb = memoryFor(draft.maxPlayers).mb;
-  if (draft.rootFor !== draft.name) {
-    draft.rootFor = draft.name;
-    act(null, async () => { draft.root = await call('suggestRoot', draft.name, draft.found?.from || draft.shared?.from); render(); });
-  }
+  suggestFolder();
   const fresh = !(draft.found || draft.shared || draft.setup);
   const memory = h('div', memoryBlock());
-  const folder = h('div.field', h('span.label', 'Folder'), h('div.row', h('code.path', raw(draft.root || '…')), h('button', {
-    type: 'button', id: 'folder', onclick: (event) => act(event, async () => { const chosen = await call('chooseFolder'); if (chosen) { draft.root = chosen; render(); } }),
+  const folder = h('div.field', h('span.label', 'Folder'), h('div.row', h('code.path', { id: 'root' }, raw(draft.root || '…')), h('button', {
+    type: 'button', id: 'folder', onclick: (event) => act(event, async () => { const chosen = await call('chooseFolder'); if (chosen) { Object.assign(draft, { root: chosen, rootChosen: true }); render(); } }),
   }, 'Change')), draft.found && h('span.help', `Needs about ${size(draft.found.size + INSTALL_SIZE)} of free space.`));
   return h('div.form',
     fresh ? h('div.panel.form', nameField(), versionField(), ownerField())

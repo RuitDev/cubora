@@ -200,6 +200,9 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
         String word = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         if (!word.equals("on") && !word.equals("off")) {
             Msg.info(sender, rule.text(is(here, rule)));
+            if (rule != Rule.KEEP_INVENTORY && is(here, rule) && settings.isModuleEnabled("unlocks") && settings.getInt("unlocks." + command.getName().toLowerCase(Locale.ROOT) + "-day") > 1) {
+                Msg.info(sender, "It has a day of its own: /unlocks");
+            }
             if (!sender.hasPermission(CHANGE)) return true;
             boolean next = !is(here, rule);
             String button = next ? "[Turn on]" : "[Turn off]";

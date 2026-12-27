@@ -93,7 +93,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     /** Kept with a One Block world once somebody was asked whether everyone shares the block. */
     private static final String ASKED = "asked";
     private static final int SPAWN_SEARCH = 64;
-    private static final int OPEN_SEARCH = 60;
+    private static final int OPEN_SEARCH = 240;
     private static final int[][] WAYS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
     /** What staff can change about how a world is shown. */
     private static final List<String> LOOKS = List.of("look", "icon", "about");
@@ -740,7 +740,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         Location at = w.getSpawnLocation();
         Location best = null;
         int least = Integer.MAX_VALUE;
-        for (int far = 0; far <= OPEN_SEARCH && least > 0; far += 12) {
+        for (int far = 0; far <= OPEN_SEARCH && least > 0; far += far < 60 ? 12 : 30) {
             for (int[] way : WAYS) {
                 Location there = ground(w, at.getBlockX() + way[0] * far, at.getBlockZ() + way[1] * far);
                 int rough = there == null ? Integer.MAX_VALUE : rough(w, there);
@@ -759,16 +759,22 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             for (int far = 3; far <= 6; far += 3) {
                 Block top = w.getHighestBlockAt(at.getBlockX() + way[0] * far, at.getBlockZ() + way[1] * far);
                 int step = Math.abs(top.getY() + 1 - at.getBlockY());
-                out += (step <= 1 ? 0 : Math.min(step, 10)) + (top.isLiquid() ? 10 : 0);
+                out += (step <= 1 ? 0 : Math.min(step, 10)) + (sea(top) ? 10 : 0);
             }
         }
         return out;
     }
 
-    /** Where one stands on the earth here, below any tree, or null. */
+    /** Water, also when it is frozen. */
+    private static boolean sea(Block b) {
+        return b.isLiquid() || org.bukkit.Tag.ICE.isTagged(b.getType());
+    }
+
+    /** Where one stands on the earth here, below any tree, or null at sea. */
     private static Location ground(World w, int x, int z) {
         Block b = w.getHighestBlockAt(x, z);
         while (b.getY() > w.getMinHeight() && (org.bukkit.Tag.LEAVES.isTagged(b.getType()) || org.bukkit.Tag.LOGS.isTagged(b.getType()) || b.getType().name().contains("MUSHROOM") || b.isPassable() && !b.isLiquid())) b = b.getRelative(0, -1, 0);
+        if (sea(b)) return null;
         Location there = b.getLocation().add(0.5, 1, 0.5);
         return SafeLocation.isSafe(there) ? there : null;
     }

@@ -231,6 +231,13 @@ public final class PlotsModule extends LandGuard implements CommandExecutor, Tab
         return false;
     }
 
+    /** Says what to do here to whoever has no plot yet. */
+    @EventHandler
+    public void onArrive(org.bukkit.event.player.PlayerChangedWorldEvent e) {
+        Player p = e.getPlayer();
+        if (covers(p.getWorld()) && owned(p.getUniqueId()).isEmpty()) Msg.hint(p, "Creative Plots", "Type /plot auto to get a plot of your own");
+    }
+
     @EventHandler(priority = EventPriority.LOW)
     public void onPortal(PlayerPortalEvent e) {
         if (covers(e.getFrom().getWorld())) e.setCancelled(true);

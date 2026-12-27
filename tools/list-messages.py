@@ -22,7 +22,7 @@ CALLS = {r"\bMsg\.(?:ok|err|info|raw|tr)\(": 1, r"\bItems\.make\(": 1, r"\bLoreW
          r"\bGroupMenus\.ask\(": 1, r"\bGroupMenus\.head\(": 1, r"\bGroupMenus\.confirm\(": 0,
          r"\bAnswer\.(?:done|failed)\(": 0,
          # Twists: their name and sentence, and what they and Manhunt tell everyone.
-         r"\bInfo\.of\(": 1, r"\bstage\.tell\(": 0, r"\bstage\.hint\(": 1, r"(?<![\w.])(?:tell|callOff|over)\(": 0, r"(?<![\w.])(?:hint|title|text)\(p, ": 1}
+         r"\bInfo\.of\(": 1, r"\bstage\.tell\(": 0, r"\bstage\.hint\(": 1, r"\bMsg\.hint\(": 1, r"(?<![\w.])(?:tell|callOff|over)\(": 0, r"(?<![\w.])(?:hint|title|text)\(p, ": 1}
 
 # The button screens and item lists, in files that use them; elsewhere these names mean something else.
 SCREEN_CALLS = {r"\bDialogs\.screen\(": 0, r"\bDialogs\.confirm\(": 1, r"(?<!Component)\.(?:text|button|toggle|submit|closeLabel)\(": 0, r"\.(?:field|player)\(": 1,

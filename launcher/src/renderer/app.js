@@ -124,8 +124,8 @@ function render(fresh = false) {
   if (!app.state) return;
   document.documentElement.dataset.theme = app.state.app.theme;
   paintAccent(app.state.app.accent);
-  // Until a language is chosen, that is the only page.
-  if (!app.state.app.language) app.page = 'language';
+  // Until a language is chosen, that is the only page. With one language there is nothing to choose.
+  if (!app.state.app.language && app.state.languages.length > 1) app.page = 'language';
   document.documentElement.lang = (app.state.app.language || 'en').replace('_', '-');
   const current = PAGES[app.page];
   if (current.name && !current.anywhere && !app.state.open) app.page = startPage();

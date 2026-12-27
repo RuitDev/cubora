@@ -65,6 +65,14 @@ function worldType(world) {
 /** The rules people look for first, above everything else. */
 const mainRules = (...lines) => h('div.panel.lines', { id: 'main-rules' }, h('h2', 'Main rules'), lines);
 
+/** The day the Nether or the End opens, when that is later than the first one. */
+function opensOn(id) {
+  const module = app.state.features?.find((one) => one.id === 'unlocks');
+  const setting = module && isOn(module) && module.settings.find((one) => one.key === `unlocks.${id}-day`);
+  const day = setting ? Number(app.state.waitingSettings[setting.key] ?? setting.value) : 1;
+  return day > 1 && `Opens on day ${day}.`;
+}
+
 /** The Nether and the End of a server with one world, which are settings of the whole server. */
 function sideLines() {
   const module = app.state.features?.find((one) => one.id === 'mainrules');
@@ -74,7 +82,7 @@ function sideLines() {
     const setting = module.settings.find((one) => one.key === `mainrules.${id}`);
     if (!setting) return null;
     const open = !isOn(module) || (waiting[setting.key] ?? setting.value) === 'on';
-    return h('div.line', h('div', h('strong', title), h('p.help', 'Off: nobody gets in, and who is inside is brought out. Nothing there is deleted.')),
+    return h('div.line', h('div', h('strong', title), h('p.help', (open && opensOn(id)) || 'Off: nobody gets in, and who is inside is brought out. Nothing there is deleted.')),
       toggle({ id: `side-${id}`, checked: open, label: title, onchange: async (e) => {
         const on = e.target.checked;
         if (!isOn(module)) await act(null, () => call('setFeature', 'mainrules.enabled', true));
@@ -127,7 +135,7 @@ function worldPanels(world) {
   const othersOpen = app.state.worlds.list.some((one) => !one.removed && one.id !== world.id);
   const twist = world.rules.some((one) => one.id === 'twist');
   const first = ['keep-inventory', 'nether', 'end'].map((id) => world.rules.find((one) => one.id === id)).filter(Boolean);
-  const ruleLine = (rule) => h('div.line', h('div', h('strong', rule.name), h('p.help', rule.about)), control(rule));
+  const ruleLine = (rule) => h('div.line', h('div', h('strong', rule.name), h('p.help', (rule.value === 'on' && ['nether', 'end'].includes(rule.id) && opensOn(rule.id)) || rule.about)), control(rule));
   const parts = [['features', 'Features'], ['rules', 'Rules'], ...(twist ? [['twists', 'Funny twists']] : []), ['sky', 'Time and weather'], ['map', 'Name and spawn']];
   const part = parts.some(([id]) => id === app.values.worldPart) ? app.values.worldPart : 'features';
   const content = {

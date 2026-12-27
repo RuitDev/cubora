@@ -155,13 +155,15 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         this.perks = new HubPerks(settings, this::safe, p -> parkour.running(p.getUniqueId()), p -> worlds.itemsReady(p), this::menu, p -> plate != null && settings.getBoolean("hub.parkour"), this::startParkour);
     }
 
+    private static final Mode ONE_BLOCK = new Mode("skyblock", null, "command skyblock", "turtle", "DIRT", "One Block", "One block that always comes back");
+
     private static List<Mode> modes() {
         return List.of(
-                new Mode("survival", null, "survival", "villager", "GRASS_BLOCK", "Survival", "Back to where you were"),
+                new Mode("survival", null, "survival", "villager", "GRASS_BLOCK", "Survival", "Normal Minecraft"),
                 new Mode("skyblock", "islands|oneblock", "command skyblock", "turtle", "OAK_SAPLING", "Skyblock", "Your island in the sky"),
                 new Mode("plots", "plots", "command plot home", "sheep", "SCAFFOLDING", "Creative Plots", "Build on a plot of your own"),
                 new Mode("mines", "mines", "command mine", "donkey", "IRON_PICKAXE", "Mines", "Dig, sell and rank up"),
-                new Mode(MINIGAMES, null, "games", "allay", "FIREWORK_ROCKET", "Minigames", "Short games against each other"));
+                new Mode(MINIGAMES, null, "games", "allay", "TARGET", "Minigames", "Short games against each other"));
     }
 
     /** The lines of the chest of game modes, with the kinds of world and the modes that belong there. */
@@ -722,7 +724,16 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         // A closed first world has no way back to it, unless there is another of its kind.
         if (worlds.closed("survival") && npcs.containsKey("survival")) forget("survival");
         for (Mode m : wanted()) {
-            if (npcs.containsKey(m.id())) continue;
+            HubNpc there = npcs.get(m.id());
+            if (there != null) {
+                String was = bare(there.name());
+                if (m.id().equals("skyblock") && !was.equals(m.name()) && Set.of("Skyblock", "One Block").contains(was)) {
+                    keep(there.name(there.name().replace(was, m.name())).about(m.about()));
+                } else if (there.about().equals("Back to where you were")) {
+                    keep(there.about(m.about()));
+                }
+                continue;
+            }
             int pad = free(taken);
             if (pad >= pads.size()) break; // the compass still leads to the rest
             keep(figure(m, pads.get(pad).colour(), pad(pad), pad));
@@ -750,7 +761,11 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         boolean closed = worlds.closed("survival");
         int at = 1;
         for (WorldsModule.Door d : first().values()) {
-            if (skyKind(d.kind())) continue;
+            if (skyKind(d.kind())) {
+                // Its one figure is called what is really there.
+                if (d.kind().equals("oneblock") && !first().containsKey("skyblock") && !on("islands")) wanted.replaceAll(m -> m.id().equals("skyblock") ? ONE_BLOCK : m);
+                continue;
+            }
             if (d.kind().equals("survival") && !closed) continue;
             wanted.removeIf(m -> m.id().equals(d.kind()));
             wanted.add(Math.min(at++, wanted.size()), new Mode(DOOR + d.id(), null, "world " + d.world(), d.look(), d.icon(), d.name(), d.about()));

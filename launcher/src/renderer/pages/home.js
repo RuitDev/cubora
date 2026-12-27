@@ -74,13 +74,16 @@ function drawLastLines() {
   $('last-log')?.replaceChildren(...app.lines.slice(-LAST_LINES).map(logLine));
 }
 
+// Building worlds and arenas keeps a server busy after it starts; that passes by itself.
+const SETTLING = 3 * 60_000;
+
 /** Only what should not wait: [what, button, what the button does]. */
 function homeTodo() {
   const { server, settings, updates, canUpdate } = app.state;
   const to = (page) => () => go(page);
   const { tps } = (server.state === 'running' && app.values.stats) || {};
   return [
-    typeof tps === 'number' && tps < 15 && ['The server is lagging. A shorter view distance helps most.', 'Server settings', to('settings')],
+    typeof tps === 'number' && tps < 15 && Date.now() - server.startedAt > SETTLING && ['The server is lagging. A shorter view distance helps most.', 'Server settings', to('settings')],
     settings['online-mode'] === 'false' && !passwordLoginOn() && ['Anyone can join under any name. Switch on password login.', 'Fix', to('settings')],
     updates?.launcher && [`A newer launcher is out: ${updates.launcher.version}.`, canUpdate ? 'Update' : 'Download', to('settings')],
   ].filter(Boolean);
