@@ -65,8 +65,9 @@ An Electron app in plain JavaScript, without a build step. It only talks to the 
 | `src/main/core/server.js` | The Paper process: states, who is on, typing commands and collecting their answers |
 | `src/main/core/features.js` | Reads the console's answer to `/settings list`. **Changing the format of `SettingsAdmin.describe` breaks the Features page**, so change both |
 | `src/main/core/feature-categories.json` | The features in plain words, by category, for the setup and the Features page. `LauncherCategoriesTest` in the plugin checks it against `ModuleCatalog` |
-| `src/main/core/worlds.js` | The kinds of worlds in the setup, and the console format of `/worlds json` (see `WORLDS.md`) |
+| `src/main/core/worlds.js` | The modes in their categories, and the console format of `/worlds json` (see `WORLDS.md`) |
 | `src/main/core/discord-settings.js` | The settings of a Discord server, and the console format of `/settings discord` (see `SETTINGS.md`) |
+| `src/renderer/pages/modes.js` | The tiles of the modes by category, shared by the setup and "Add a world", and the dialog for a mode of one's own |
 | `src/renderer/pages/discord*.js`, `bot-steps.js` | The Discord bot page: making a bot, building the server, settings, writing as the bot |
 | `src/main/core/importing.js`, `nbt.js` | Recognises and copies a server made elsewhere |
 | `src/main/core/own-world.js` | A world the user brings: reads it, makes it the first world, or puts it in the place of a world Cubora has just made (while the server is off) |

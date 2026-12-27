@@ -27,6 +27,13 @@ class ModeRulesTest {
     }
 
     @Test
+    void aRoadLiesBetweenTwoPlotsAndACrossingBetweenFour() {
+        assertEquals(java.util.List.of(new Grid.Cell(0, 0), new Grid.Cell(1, 0)), Grid.besideRoad(33, 5, 32, 7));
+        assertEquals(java.util.List.of(new Grid.Cell(-1, -1), new Grid.Cell(-1, 0)), Grid.besideRoad(-20, -1, 32, 7));
+        assertEquals(java.util.Set.of(new Grid.Cell(0, 0), new Grid.Cell(1, 0), new Grid.Cell(0, 1), new Grid.Cell(1, 1)), Set.copyOf(Grid.besideRoad(38, 32, 32, 7)));
+    }
+
+    @Test
     void theSpiralVisitsEveryCellOnceNearestRingsFirst() {
         Set<Grid.Cell> seen = new HashSet<>();
         int ring = 0;

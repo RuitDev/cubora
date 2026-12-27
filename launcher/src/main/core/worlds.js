@@ -11,22 +11,47 @@ const LIST = 'Cubora worlds: ';
 const ONE = 'Cubora world: ';
 const ANSWER = /^Cubora worlds (done|failed): (.*)$/;
 
+/** The four things people play. Every mode belongs to one of them, here and in the game. */
+const CATEGORIES = [
+  { id: 'survival', name: 'Survival' },
+  { id: 'skyblock', name: 'Skyblock' },
+  { id: 'creative', name: 'Creative' },
+  { id: 'games', name: 'Minigames' },
+];
+
 /**
- * What the setup offers. The survival world is always there. "features" are not worlds but switches of the whole server;
- * a running Cubora says itself which kinds it can make.
+ * The modes, which are kinds of worlds. A running Cubora says itself which kinds it can make. "retired" ones are still
+ * there on old servers and in old setups, but not offered any more.
  */
 const KINDS = [
-  { id: 'skyblock', name: 'Skyblock', text: 'A small island in the sky that you make grow. Everyone together at first; on the Worlds page you can give each their own.', many: false },
-  { id: 'lifesteal', name: 'Lifesteal', text: 'Every kill takes a heart. Lose the last one and you are out.', many: true },
-  { id: 'creative', name: 'Creative', text: 'Unlimited blocks on flat land, for building together.', many: true },
-  { id: 'plots', name: 'Creative plots', text: 'Unlimited blocks, and everyone has a plot of their own.', many: false },
-  { id: 'hardcore', name: 'Hardcore', text: 'Three lives. After that you can only watch.', many: true },
-  { id: 'fun', name: 'Challenges', text: 'Survival with a twist, like in videos: ten times smaller, random drops, a floor of lava...', many: true },
-  { id: 'manhunt', name: 'Manhunt', text: 'One runs and tries to kill the dragon, the others hunt. Every round has a new map.', many: false },
-  { id: 'factions', name: 'Land claim', text: 'Teams claim land and fight over it, in a world of their own.', many: false },
-  { id: 'oneblock', name: 'One Block', text: 'Start on a single block in the sky that comes back each time you break it.', many: true },
-  { id: 'survival', name: 'Another survival world', text: 'One more normal world with its own items, for another group.', many: true },
+  { id: 'survival', category: 'survival', name: 'Survival', text: 'Normal Minecraft.', many: true },
+  { id: 'lifesteal', category: 'survival', name: 'Lifesteal', text: 'Every kill takes a heart.', many: true },
+  { id: 'hardcore', category: 'survival', name: 'Hardcore', text: 'Three lives, then you only watch.', many: true },
+  { id: 'crystal', category: 'survival', name: 'Crystal SMP', text: 'Crystal PvP with a shop and orders.', many: true },
+  { id: 'manhunt', category: 'survival', name: 'Manhunt', text: 'One runs, the others hunt.', many: false },
+  { id: 'fun', category: 'survival', name: 'Challenges', text: 'Drops x100, tiny players, rising lava.', many: true },
+  { id: 'skyblock', category: 'skyblock', name: 'Skyblock', text: 'Grow a small island in the sky.', many: false },
+  { id: 'oneblock', category: 'skyblock', name: 'One Block', text: 'One block that always comes back.', many: true },
+  { id: 'creative', category: 'creative', name: 'Creative', text: 'Build together on flat land.', many: true },
+  { id: 'plots', category: 'creative', name: 'Creative Plots', text: 'Everyone builds on their own plot.', many: false },
+  { id: 'parkour', category: 'games', name: 'Parkour', text: 'Jump from start to finish.', many: false },
+  { id: 'factions', category: 'survival', name: 'Land wars', text: 'Teams claim land and fight over it.', many: false, retired: true },
 ];
+
+/** Minigames in arenas of the lobby, by what the setup calls them. "arenas" are the plugin's own names (GameKind). */
+const GAMES = [
+  { id: 'duels', name: 'Duels', text: 'One against one, with kits.', arenas: ['duel', 'sumo'] },
+  { id: 'party', name: 'Party games', text: 'Spleef, TNT Run, Hide-and-Seek.', arenas: ['spleef', 'tntrun', 'hideseek', 'ffa'] },
+  { id: 'teams', name: 'Team games', text: 'Capture the flag, team fights.', arenas: ['ctf', 'teamfight', 'tdm'] },
+];
+
+/** The arenas for the chosen games: a list for "hub games", '' for all of them, or null for none. */
+function arenas(wanted) {
+  if (wanted === true) return '';
+  const chosen = GAMES.filter((one) => Array.isArray(wanted) && wanted.includes(one.id));
+  if (!chosen.length) return null;
+  return chosen.length === GAMES.length ? '' : chosen.flatMap((one) => one.arenas).join(',');
+}
 
 /** The challenges a world can have, several at once. The same list is in the plugin (Twists.java). */
 const TWISTS = [
@@ -69,8 +94,8 @@ const FREE_ITEMS = ['creative', 'plots', 'fun', 'manhunt'];
 const EXTRAS = [
   { id: 'hearts', not: ['lifesteal', 'hardcore', ...FREE_ITEMS] },
   { id: 'hardcore', not: ['lifesteal', 'hardcore', ...FREE_ITEMS] },
-  ...['homes', 'warps', 'tpa', 'rtp', 'claims', 'economy', 'trade', 'jobs', 'kits', 'rewards', 'quests', 'achievements'].map((id) => ({ id, not: [] })),
-  ...['shop', 'auction', 'crates'].map((id) => ({ id, not: FREE_ITEMS })),
+  ...['homes', 'warps', 'tpa', 'rtp', 'claims', 'economy', 'trade', 'jobs', 'kits', 'rewards', 'quests', 'achievements', 'veinminer'].map((id) => ({ id, not: [] })),
+  ...['shop', 'orders', 'auction', 'crates'].map((id) => ({ id, not: FREE_ITEMS })),
 ];
 
 /** The first world of a server has the id "survival", and the lobby its own. */
@@ -118,6 +143,13 @@ function check({ kind, name, twists, features }) {
   return { kind, name: text, id: toId(text) || kind, ...(picked && { twists: picked }), ...(extras.length && { features: extras }) };
 }
 
+/** What the console takes as a seed: a number or a few words. '' for a map by chance. */
+function cleanSeed(seed) {
+  const text = String(seed ?? '').replace(/[\u0000-\u001f\u007f§]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (text.length > 60) throw new UserError('This seed is too long.');
+  return text;
+}
+
 /** The worlds of the setup: known kinds, each name once. */
 function checkAll(wanted) {
   const out = [];
@@ -125,7 +157,7 @@ function checkAll(wanted) {
   for (const one of wanted) {
     const kind = KINDS.find((known) => known.id === one?.kind);
     if (!kind) throw new UserError('Unknown kind of world.');
-    const made = check({ kind: kind.id, name: one.name || kind.name });
+    const made = check({ kind: kind.id, name: one.name || kind.name, twists: kind.id === 'fun' ? one.twists : [], features: one.features });
     while (RESERVED.includes(made.id) || out.some((other) => other.id === made.id)) made.id = `${made.id.slice(0, 22)}_2`;
     out.push(made);
   }
@@ -157,4 +189,4 @@ function buildName(file) {
 /** A Minecraft command for this world instead of the main one. */
 const inside = (one, command) => `execute in ${one.key} run ${command}`;
 
-module.exports = { EXTRAS, KINDS, RESERVED, TWISTS, answer, buildName, change, check, checkAll, cleanName, find, inside, isAnswer, isListLine, parse };
+module.exports = { CATEGORIES, EXTRAS, GAMES, KINDS, RESERVED, TWISTS, answer, arenas, buildName, change, check, checkAll, cleanName, cleanSeed, find, inside, isAnswer, isListLine, parse };

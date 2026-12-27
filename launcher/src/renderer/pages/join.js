@@ -16,7 +16,7 @@ async function readTunnels() {
   } catch { /* the page then links to the website */ }
 }
 
-const WHAT_IS_PLAYIT = 'playit.gg is a free service that carries your friends to this computer, so you need no router settings and your home address stays hidden. It gives out addresses: one for Java players and, if you want, one for phones and consoles.';
+const WHAT_IS_PLAYIT = 'The address comes from playit.gg, a free service that carries your friends to this computer. You need no router settings, and your home address stays hidden.';
 
 /** What to press at playit.gg, for someone who has never been there. */
 function playitSteps() {
@@ -29,9 +29,9 @@ function playitSteps() {
 }
 
 /** Phones and consoles in one click: switches them on and gets the address too, as far as that is still to do. */
-function getBedrockButton() {
+function getBedrockButton(small = false) {
   const { bedrock, friends } = app.state;
-  return h('button.primary.small', {
+  return h(small ? 'button.link' : 'button.primary.small', {
     id: 'get-bedrock', disabled: bedrock.coming, onclick: async (event) => {
       const wanted = bedrock.on || bedrock.waiting === true;
       if (friends.phase === 'off' && !(await act(event, async () => { await call('getAddress'); return true; }))) return;
@@ -83,7 +83,7 @@ function friendsPanel() {
     if (address && !(await confirmFirst({ title: 'Make a new address?', text: `${address} stops working for good. Your friends need the new one.`, yes: 'Make a new address' }))) return;
     act(button, () => call('newAddress'));
   };
-  return h('div.panel.friends', h('h2', 'Play with friends'),
+  return h('div.panel.friends', h('h2', 'Play with friends', tip(WHAT_IS_PLAYIT)),
     phase !== 'off' && address && copyable(address),
     friendsStatus(),
     address && phase !== 'off' && h('p.help', `Send it to them. In Minecraft ${paper.version} they choose Multiplayer, Add Server, and paste it.`),
@@ -92,8 +92,7 @@ function friendsPanel() {
       ? h('p.help', 'Only people you allow can join. ', h('button.link', { onclick: () => go('players') }, 'Allow your friends'))
       : h('p.hint.warn', 'Anyone who knows the address can join. ', h('button.link', { onclick: () => go('players') }, 'Let in only people you allow'))),
     friends.guest && h('p.hint.warn', 'You are a guest at playit.gg, so the address can get lost. ', link('playitSave', 'Make it a free account')),
-    !['off', 'browser'].includes(phase) && !problem?.limit && h('p.help', 'Does it not work any more? ', h('button.link', { id: 'new-address', onclick: renew }, 'Make a new address')),
-    h('p.help', WHAT_IS_PLAYIT));
+    !['off', 'browser'].includes(phase) && !problem?.limit && h('p.help', 'Does it not work any more? ', h('button.link', { id: 'new-address', onclick: renew }, 'Make a new address')));
 }
 
 /** The addresses in the account. A free one has room for four, and what older servers left there counts too. */
@@ -112,7 +111,7 @@ function tunnelsPanel() {
   return h('div.panel.lines', { id: 'tunnels', className: `panel lines ${full ? 'warn' : ''}` },
     full ? h('h2', 'Make room for a new address') : h('button.expand', { id: 'show-tunnels', 'aria-expanded': String(open), onclick: () => { app.values.showTunnels = !open; render(); } }, h('strong', 'Your addresses at playit.gg')),
     open && [
-      h('p.help', 'A free playit.gg account has room for 4 addresses. Addresses of old servers stay there until you delete them.'),
+      h('p.help', 'A free account has room for 4 addresses. Those of old servers stay until you delete them.'),
       tunnels?.length > 0 ? tunnels.map((one) => h('div.line', h('div', h('strong', raw(one.address || one.name)),
         h('p.help', h('span', one.bedrock ? 'For phones and consoles. ' : ''), one.servers.length ? h('span', `Used by ${one.servers.join(', ')}`) : h('span', one.here ? 'Not used any more' : 'Not used by this launcher'))),
       h('button.small', { disabled: one.on, title: one.on ? 'Stop the server first' : '', onclick: (event) => remove(one, event) }, 'Delete')))
@@ -129,9 +128,9 @@ function bedrockPanel() {
   const wanted = bedrock.coming || (bedrock.waiting ?? bedrock.on);
   const restart = (text) => h('div.hint.line', h('span', text), h('button.primary', { id: 'bedrock-restart', disabled: server.state !== 'running' || Boolean(busy), onclick: (event) => act(event, () => call('restart')) }, 'Restart to apply'));
   return h('div.panel.bedrock', { id: 'bedrock' },
-    h('div.line', h('div', h('h2', 'Phones and consoles'), h('p.help', 'Minecraft on phones, tablets, consoles and in the Windows store is the Bedrock edition. This lets them join your server too.')),
+    h('div.line', h('h2', 'Phones and consoles', tip('Minecraft on phones, tablets, consoles and from the Windows store is the Bedrock edition. This lets them join your server too.')),
       toggle({ id: 'bedrock-on', checked: wanted, disabled: bedrock.coming || (Boolean(busy) && !wanted), label: 'Let phones and consoles join', onchange: (event) => act(null, () => call('setBedrock', event.target.checked)).then(() => render()) })),
-    bedrock.coming && [h('p', 'Two small programs are being downloaded, Geyser and Floodgate. They translate between the two editions.'), workLine()],
+    bedrock.coming && [h('p', 'Geyser and Floodgate are being downloaded. They translate between the two editions.'), workLine()],
     running && bedrock.waiting === true && restart('Downloaded. It works after a restart of the server.'),
     running && bedrock.waiting === false && restart('It is switched off after a restart of the server.'),
     running && bedrock.restart && bedrock.waiting === null && restart('Saved. It works after a restart of the server.'),
@@ -139,7 +138,7 @@ function bedrockPanel() {
       bedrockFromAnywhere(port),
       lan && h('p.help', 'On the same Wi-Fi: address ', h('code', lan), ', port ', h('code', port), '.'),
       settings['white-list'] === 'true' && h('p.hint', 'Only people you allow can join. On the Players page, add Bedrock players with a dot before their Xbox name, like .Steve.'),
-      h('p.help', h('strong', 'Consoles: '), 'Xbox, PlayStation and Switch have no Add Server button, so they can not type an address.')]);
+      h('p.help', 'Xbox, PlayStation and Switch have no Add Server button, so they can not type an address.')]);
 }
 
 /** Bedrock players from elsewhere. playit.gg shows one text only on its website, so that is copied by hand, once. */
@@ -189,16 +188,16 @@ function joinPage() {
     (friends.problem?.limit || friends.bedrock.limit) && tunnelsPanel(),
     bedrockPanel(),
     friends.phase !== 'off' && h('div.panel.line',
-      h('div', h('h2', 'Close it to the internet'), h('p.help', 'Friends can no longer join from elsewhere. You keep the address for the next time.')),
+      h('h2', 'Close it to the internet', tip('Friends can no longer join from elsewhere. You keep the address for the next time.')),
       h('button', { onclick: (event) => act(event, () => call('dropAddress')) }, 'Close')),
     h('div.panel',
       h('button.expand', { id: 'other-ways', 'aria-expanded': String(open), onclick: () => { app.values.otherWays = !open; render(); } }, h('strong', 'Other ways to join')),
       open && [
-        h('p', 'In your home, on the same Wi-Fi, this also works, and it is a little faster:'),
+        h('p', 'On the same Wi-Fi:'),
         addresses.lan.length ? h('div.row', addresses.lan.map((address) => copyable(address + port))) : h('p.help', 'This computer is not connected to a network.'),
         h('p.help', 'If it does not work, allow Java in the firewall of this computer. Windows asks about this at the first start.'),
         h('p', 'With your router, without playit.gg: forward TCP port ', copyable(String(addresses.port)), ' to this computer', addresses.lan[0] ? [' (', h('code', addresses.lan[0]), ')'] : '', '. Friends then enter your public address, which the router shows.'),
-        h('p.help', 'Everyone who joins this way learns your public address, so only do this with people you trust. Some internet providers do not allow it.'),
+        h('p.help', 'Everyone who joins this way learns your public address, so only do this with people you trust.'),
       ]),
     !(friends.problem?.limit || friends.bedrock.limit) && tunnelsPanel(),
     friends.known && h('p.help', 'This computer is connected to your playit.gg account. ', link('playitTunnels', 'Open it'), ' · ',

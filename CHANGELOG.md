@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Launcher
+- The setup is five short steps. Modes are in four categories (Survival, Skyblock, Creative, Minigames), and you can make a mode of your own.
+- The Nether, the End, iron, diamond, netherite and the elytra can each be open, open on a later day, or stay locked.
+- Home shows how to join first, then how the server is doing, phone control and the console.
+- **Start over** on the Worlds page gives any world a new map, also from a seed you paste. A server with one plain world has it too.
+- One button builds the whole Discord server once the bot is invited. It deletes the old channels, after asking.
+- Own sounds has its own place in the menu. Features of a world are short buttons by category.
+- Far fewer explanations on every page; what is left is behind a small question mark.
+- Fixed: the Worlds page on the phone did not open while the server was on. Switching moderation off in the setup no longer warns when there is no bot.
+
+### Creative Plots
+- Plots of one player that lie next to each other are joined by themselves; the road between them becomes part of the plot.
+- New setting `plots.limit`: how many plots the world has in all (0 is no limit).
+- `/worlds renew <world> new <seed>` starts a world over from a seed.
+
 ## [1.0.0-beta.10] - 2026-12-27
 
 A small update. Still a **beta**: keep backups.

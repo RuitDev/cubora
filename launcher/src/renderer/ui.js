@@ -81,6 +81,19 @@ function field(label, control, help) {
   return h('label.field', h('span.label', label), control, help && h('span.help', help));
 }
 
+/** A question mark that explains the word before it, for those who want to know. */
+function tip(text) {
+  // In a label, a click would otherwise turn the switch that belongs to it.
+  return h('span.tip', { tabIndex: 0, role: 'note', 'aria-label': text, onclick: (event) => { event.preventDefault(); event.currentTarget.focus(); } }, '?', h('span.tip-text', text));
+}
+
+/** A few choices side by side, of which one counts. */
+function segment(id, label, value, options, onchange) {
+  return h('div.segment', { role: 'radiogroup', 'aria-label': label }, options.map(([key, name]) => h('button', {
+    type: 'button', id: `${id}-${key}`, role: 'radio', 'aria-checked': String(key === value), onclick: () => key !== value && onchange(key),
+  }, name)));
+}
+
 function select({ id, value, options, onchange }) {
   return h('select', { id, onchange }, options.map((one) => {
     const [key, text, off] = Array.isArray(one) ? one : [one, one[0].toUpperCase() + one.slice(1)];
@@ -210,8 +223,7 @@ function survivalTypes(name, value, onchange) {
   return h('div.field', h('span.label', 'What kind of survival?'),
     h('div.types', { role: 'radiogroup', 'aria-label': 'What kind of survival?' }, SURVIVAL_TYPES.map(([id, title, text]) => h('button.card', {
       type: 'button', id: `${name}-${id}`, role: 'radio', 'aria-checked': String(value === id), onclick: () => value !== id && onchange(id),
-    }, h('strong', title), h('span.help', text)))),
-    h('span.help', 'You can change this later.'));
+    }, h('strong', title), h('span.help', text)))));
 }
 
 /* The same words in the setup and under Server settings. */
@@ -233,12 +245,11 @@ function memoryField(value, change, players, { version = app.state.paper?.versio
   const { memory } = app.state;
   const { total, system, server } = memory.share;
   const row = memoryFor(players);
-  const many = row.players === null ? 'more than 20 players' : `up to ${row.players} players at once`;
-  const about = (mb) => `With ${gigabytes(mb)}, about ${memory.estimates.find(([from]) => mb >= from)[1]} players can play at once. A rough guess.`;
+  const about = (mb) => `Enough for about ${memory.estimates.find(([from]) => mb >= from)[1]} players`;
   const output = h('output', gigabytes(value));
   const estimate = h('span', { id: 'memory-estimate' }, about(value));
   const tooMuch = h('p.hint.warn', { id: 'memory-warning', hidden: value <= server * 1024 }, 'That leaves little for the rest of the computer, which may get slow.');
-  const slider = h('input', { id: 'memory', type: 'range', min: memory.min, max: memory.max, step: 512, value,
+  const slider = h('input', { id: 'memory', type: 'range', min: memory.min, max: memory.max, step: 512, value, 'aria-label': 'Memory for the server',
     oninput: (e) => {
       const mb = Number(e.target.value);
       change(mb);
@@ -247,15 +258,13 @@ function memoryField(value, change, players, { version = app.state.paper?.versio
       tooMuch.hidden = mb <= server * 1024;
     } });
   const who = app.state.platform === 'win32' ? 'Windows' : 'Your computer';
-  return h('div.field.memory', h('span.label', 'Memory for the server'),
-    h('span.help', `This computer has ${total} GB. ${who} and Minecraft need about ${system} GB, and a little should stay free, so up to ${server} GB can go to the server.`),
-    h('div.row', slider, output),
-    h('span.help', estimate, ' ', `Recommended: ${gigabytes(row.mb)} for ${many}.`),
+  return h('div.field.memory', h('span.label', 'Memory for the server',
+    tip(`This computer has ${total} GB. ${who} and Minecraft need about ${system} GB, so up to ${server} GB can go to the server. More than recommended does not make it faster.`)),
+    h('div.row', slider, output, h('span.help', estimate)),
     tooMuch,
     h('details.fold', { open: Boolean(app.values.memoryDetails), ontoggle: (event) => { app.values.memoryDetails = event.currentTarget.open; } }, h('summary', 'Details'),
       h('div.facts',
         h('span.help', 'Server software'), h('code', version ? `Paper, Minecraft ${version}` : 'Paper'),
         h('span.help', 'Java'), h('code', java ? `Java ${java} or newer` : 'Chosen to fit this version'),
-        h('span.help', 'Recommended memory'), h('code', memory.table.map((one) => `${one.players === null ? 'more' : `up to ${one.players}`}: ${gigabytes(one.mb)}`).join(', '))),
-      h('p.help', 'More memory than that does not make a small server faster.')));
+        h('span.help', 'Recommended memory'), h('code', memory.table.map((one) => `${one.players === null ? 'more' : `up to ${one.players}`}: ${gigabytes(one.mb)}`).join(', ')))));
 }

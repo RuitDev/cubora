@@ -61,7 +61,7 @@ function trollPanel() {
   const module = features?.find((one) => one.id === 'troll');
   if (!module) return null;
   if (module.status !== 'on') {
-    return h('div.panel', h('div.line', h('div', h('h2', 'Troll your friends'), h('p.help', 'Harmless pranks: lightning, cave noises, chicken rain and more.')),
+    return h('div.panel', h('div.line', h('h2', 'Troll your friends', tip('Harmless pranks: lightning, cave noises, chicken rain and more.')),
       h('button', { id: 'troll-on', onclick: () => changeFeature('troll.enabled', true) }, 'Switch on')));
   }
   const names = server.players.map((player) => player.name);
@@ -111,7 +111,7 @@ function playersPage() {
           onchange: (event) => run(null, event.target.checked ? 'allow' : 'disallow', name),
         })),
         operator ? button('deop', name, 'Remove operator') : !out && button('op', name, 'Make operator', `Make ${name} an operator?`),
-        passwords && !out && h('button.small', { title: 'For a first password of an operator, or a forgotten one', disabled: server.state !== 'running', onclick: (event) => giveCode(event, name) }, 'Password code'),
+        passwords && !out && h('button.small', { disabled: server.state !== 'running', onclick: (event) => giveCode(event, name) }, 'Password code'),
         on && button('kick', name, 'Kick'),
         out ? button('pardon', name, 'Unban') : button('ban', name, 'Ban', `Ban ${name}?`)));
   };
@@ -126,12 +126,12 @@ function playersPage() {
     });
   };
   const ordered = [...everyone].sort((a, b) => online.has(b.toLowerCase()) - online.has(a.toLowerCase()));
-  return h('section', head('Players', !app.phone && server.state === 'running' && server.players.length > 0 && h('button', { id: 'open-shout', onclick: () => go('sounds') }, 'Say something to them')),
-    h('div.panel', h('div.line', h('div', h('h2', 'Only people I allow can join'), h('p.help', closed ? 'Operators can always join.' : 'Off: anyone who knows the address can join, whatever the switches below say.')),
+  return h('section', head('Players', !app.phone && server.state === 'running' && server.players.length > 0 && h('button', { id: 'open-shout', onclick: () => { go('sounds'); $('live')?.scrollIntoView({ block: 'center' }); } }, 'Say something to them')),
+    h('div.panel', h('div.line', h('div', h('h2', 'Only people I allow can join', tip('Operators can always join.')), !closed && h('p.help.bad', 'Anyone who knows the address can join now.')),
       toggle({ id: 'whitelist-on', checked: closed, label: 'Only allowed people can join',
         onchange: (event) => act(null, () => call('saveSettings', { 'white-list': event.target.checked })) })),
     h('form.row', { onsubmit: add }, typedHead(), h('input', { id: 'friend', placeholder: "A friend's Minecraft name", maxLength: 17, value: app.values.friend || '', oninput: (e) => friendTyped(e.target.value) }), h('button', 'Add'))),
-    passwords && h('p.hint', 'Everyone logs in with their own password. Operators need a code for their first one, and so does who forgot theirs: ', h('b', 'Password code'), server.state === 'running' ? '.' : ', once the server is on.'),
-    h('div.panel', ordered.length ? h('ul.people', ordered.map(row)) : h('p.help', 'Nobody yet. Add your friends by their Minecraft name.')),
+    passwords && h('p.hint', 'Operators need a password code for their first login, and so does who forgot their password.', server.state !== 'running' && ' Start the server to make one.'),
+    h('div.panel', ordered.length ? h('ul.people', ordered.map(row)) : h('p.help', 'Nobody yet.')),
     trollPanel());
 }

@@ -2,7 +2,7 @@
 
 /* Building the Discord server from the launcher: the questions, the preview and the old channels of /setup. */
 
-const PART_NAMES = { welcome: 'Welcome', rules: 'Rules', 'how-to-join': 'Server address', tutorial: 'Tutorial', help: 'Support', tickets: 'Ticket buttons', 'staff-chat': 'Staff chat' };
+const PART_NAMES = { welcome: 'Welcome', rules: 'Rules', tutorial: 'Tutorial', help: 'Support', tickets: 'Ticket buttons', 'staff-chat': 'Staff chat' };
 
 const plan = () => (app.values.plan ||= {});
 
@@ -44,7 +44,7 @@ function buildTab() {
   if (!guilds) return h('div.panel', h('p', 'Looking at your Discord server…'));
   if (!guilds.length) return h('div.panel', h('p', 'The bot is in no Discord server yet.'), inviteBox(openInvite), h('div.row', again()));
   return [
-    !setup?.built && !setup?.working && h('div.panel', h('h2', 'Build your Discord server'), h('p', 'Answer a few questions, look at the preview at the bottom, then press Build it. Nothing is made before that.')),
+    !setup?.built && !setup?.working && h('div.panel', h('h2', 'Build your Discord server'), h('p', 'Nothing is made before you press Build it at the bottom.')),
     guilds.length > 1 && field('Discord server', select({ id: 'plan-guild', value: guild || '', options: [...(guild ? [] : [['', 'Choose one…']]), ...guilds.map((one) => [one.id, one.name])], onchange: (e) => { Object.assign(plan(), { guild: e.target.value, setup: null, away: new Set() }); render(); readPlan(); } })),
     !guild ? h('div.panel', h('p', 'The bot is in several Discord servers. Choose the one to build.'))
       : !setup ? h('div.panel', h('p', 'The bot did not answer yet. After the start it needs a moment.'), h('div.row', again()))
