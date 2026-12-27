@@ -10,6 +10,7 @@ import com.mcserver.discordbot.game.teleport.TeleportService;
 import com.mcserver.discordbot.game.teleport.TpaRegistry;
 import com.mcserver.discordbot.game.teleport.TpaService;
 import com.mcserver.discordbot.game.util.Lookup;
+import com.mcserver.discordbot.game.util.JoinNotes;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.util.PlayerDirectory;
 import com.mcserver.discordbot.game.util.Tasks;
@@ -304,7 +305,7 @@ public final class FriendsModule implements CommandExecutor, TabCompleter, Liste
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!loaded || !p.isOnline()) return;
             int open = book.requestsTo(p.getUniqueId()).size();
-            if (open > 0) Msg.info(p, "You have " + open + " friend request" + (open == 1 ? "" : "s") + ": /friend requests");
+            if (open > 0) JoinNotes.add(p, open + " friend request" + (open == 1 ? "" : "s") + ": /friend requests");
             notice(p, " is online.");
         }, 20);
     }

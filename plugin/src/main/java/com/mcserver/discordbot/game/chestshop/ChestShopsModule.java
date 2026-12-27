@@ -13,6 +13,7 @@ import com.mcserver.discordbot.game.util.Durations;
 import com.mcserver.discordbot.game.util.Inventories;
 import com.mcserver.discordbot.game.util.Lookup;
 import com.mcserver.discordbot.game.util.Money;
+import com.mcserver.discordbot.game.util.JoinNotes;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.util.Tasks;
 import com.mcserver.discordbot.settings.SettingsService;
@@ -489,7 +490,7 @@ public final class ChestShopsModule implements CommandExecutor, TabCompleter {
             List<String> parts = new ArrayList<>();
             if (a.sold() > 0) parts.add(a.sold() + (a.sold() == 1 ? " sale" : " sales") + " brought you " + fmt(a.earned()));
             if (a.bought() > 0) parts.add("you bought " + a.bought() + (a.bought() == 1 ? " time" : " times") + " for " + fmt(a.spent()));
-            Msg.info(p, "Your chest shops while you were away: " + String.join(", ", parts) + ". /chestshop log");
+            JoinNotes.add(p, "Your chest shops: " + String.join(", ", parts) + ". /chestshop log");
         });
     }
 
