@@ -97,10 +97,6 @@ public class ChatBridge {
         return switches.silent(event);
     }
 
-    public boolean worldTag() {
-        return switches.worldTag();
-    }
-
     public boolean moduleOn() {
         return switches.moduleOn();
     }
@@ -178,18 +174,12 @@ public class ChatBridge {
 
     /** One line of Minecraft chat, under the player's own name and head when that is switched on and allowed. */
     public void sendChat(String playerName, UUID playerId, String message) {
-        sendChat(playerName, playerId, message, "");
-    }
-
-    /** @param world the world it was said in, shown small under the line; blank for none */
-    public void sendChat(String playerName, UUID playerId, String message, String world) {
-        String tag = world.isBlank() ? "" : "\n-# " + BridgeFormat.escapeMarkdown(world);
         long started = System.nanoTime();
         Runnable sent = () -> lastDelayMillis = (System.nanoTime() - started) / 1_000_000;
         for (TextChannel c : admit()) {
-            Runnable plain = () -> post(c, BridgeFormat.chat(playerName, message) + tag, sent);
+            Runnable plain = () -> post(c, BridgeFormat.chat(playerName, message), sent);
             if (playerHeads) {
-                webhook(c).send(c, playerName, SkinRender.avatar(playerId, playerName, 128), BridgeFormat.message(message) + tag, sent, plain, this::warnOnce);
+                webhook(c).send(c, playerName, SkinRender.avatar(playerId, playerName, 128), BridgeFormat.message(message), sent, plain, this::warnOnce);
             } else {
                 plain.run();
             }
