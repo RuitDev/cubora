@@ -1,48 +1,32 @@
 console settings set shop.enabled on
 console settings set friends.enabled on
-console settings set parties.enabled on
+console settings set troll.enabled on
 wait 3
 until 60 Cubora is ready: players can join
-wait 5
 join
 console op Viewer
-console settings set login.enabled off
-wait 1
-key Escape
 chat /settings
 shot 01-settings
 click 540 215
-wait 1
-shot 02-after-click
-click 640 215
-wait 1
-shot 03-after-second-click
-key Escape
-key Escape
-chat /friend
-shot 04-friends
-key Escape
-chat /party
-shot 05-party
+shot 02-settings-inside
 key Escape
 chat /help
-shot 06-help
+shot 03-help
 key Escape
 chat /kit
-shot 07-kits
+shot 04-kits
 key Escape
 chat /troll
-shot 08-troll
+shot 05-troll
 key Escape
 chat /setup
-shot 09-setup
+shot 06-setup
 key Escape
 chat /profiles
-shot 10-profiles
+shot 07-profiles
+key Escape
+chat /friend
+shot 08-friends
 key Escape
 chat /shop
-shot 11-shop
-key Escape
-console give Viewer diamond 40
-chat /order new
-shot 12-order
+shot 09-shop

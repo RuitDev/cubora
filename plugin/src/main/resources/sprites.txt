@@ -227,7 +227,7 @@ cherry_slab block/cherry_planks
 cherry_stairs block/cherry_planks
 cherry_trapdoor block/cherry_trapdoor
 cherry_wood block/cherry_planks
-chest block/barrel_top
+chest item/chest_minecart
 chest_minecart
 chicken
 chicken_spawn_egg
@@ -1279,7 +1279,7 @@ torchflower block/torchflower
 torchflower_seeds
 totem_of_undying
 trader_llama_spawn_egg
-trapped_chest block/barrel_top
+trapped_chest item/chest_minecart
 trial_key
 trial_spawner block/trial_spawner_bottom
 trident

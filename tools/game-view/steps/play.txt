@@ -1,5 +1,5 @@
-console settings set hub.enabled on
-wait 2
+console settings set worlds.enabled on
+wait 5
 console worlds create lobby
 until 120 The hub is ready
 console worlds create crystal
@@ -15,7 +15,6 @@ until 120 Parkour is ready
 wait 5
 join
 console op Viewer
-console settings set login.enabled off
 wait 6
 shot 01-lobby
 chat /hub menu
@@ -33,7 +32,7 @@ chat /worlds go crystal
 wait 6
 shot 06-crystal
 key Escape
-console money give Viewer 100000
+console eco give Viewer 100000
 wait 1
 chat /shop
 shot 07-shop

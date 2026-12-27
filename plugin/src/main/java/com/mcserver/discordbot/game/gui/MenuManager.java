@@ -224,7 +224,7 @@ public final class MenuManager implements Listener {
             List<Entry> list = new ArrayList<>(entries.subList(start, Math.min(entries.size(), start + BUTTONS_PER_PAGE)));
             if (page > 0) list.add(new Entry(Items.make(Material.ARROW, "§ePrevious page"), e -> { page--; refresh(player); }));
             if (page < pages - 1) list.add(new Entry(Items.make(Material.ARROW, "§eNext page"), e -> { page++; refresh(player); }));
-            if (list.isEmpty()) list.add(new Entry(Items.make(Material.PAPER, "§7Nothing here yet."), null));
+            if (list.isEmpty()) list.add(new Entry(Items.make(Material.PAPER, "§7Empty"), null));
             menu.list = list;
             if (footer != null) footer.accept(menu);
             return menu;

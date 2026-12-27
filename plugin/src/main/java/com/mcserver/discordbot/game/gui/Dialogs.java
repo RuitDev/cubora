@@ -245,7 +245,7 @@ public final class Dialogs implements CommandExecutor, Listener {
 
     private static Map<String, Object> label(Player player, Button b) {
         List<Object> parts = new ArrayList<>();
-        Map<String, Object> picture = b.face != null ? Sprites.face(b.face) : Sprites.of(b.icon);
+        Map<String, Object> picture = b.face != null || b.icon == Material.PLAYER_HEAD ? Sprites.face(b.face != null ? b.face : player.getName()) : Sprites.of(b.icon);
         if (picture != null && b.state == null) {
             picture.put("color", "white");
             parts.add(picture);

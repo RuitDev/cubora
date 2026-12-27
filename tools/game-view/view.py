@@ -93,7 +93,7 @@ class Server:
         shutil.copy(JAR, home / "plugins" / "cubora.jar")
         (home / "eula.txt").write_text("eula=true\n")
         (home / "server.properties").write_text("online-mode=false\nserver-port=25599\nserver-ip=127.0.0.1\nview-distance=6\nsimulation-distance=5\n"
-                                                "level-seed=cubora\nspawn-protection=0\nenforce-secure-profile=false\nallow-nether=true\nmax-tick-time=-1\n")
+                                                "level-seed=cubora\nspawn-protection=0\nenforce-secure-profile=false\nallow-nether=true\nwhite-list=false\ndifficulty=peaceful\nmax-tick-time=-1\n")
         java = pathlib.Path(os.environ.get("JAVA_HOME", "/usr")) / "bin" / "java"
         self.log, self.lines = open(OUT / "server.log", "w"), []
         self.process = subprocess.Popen([str(java), "-Xmx3G", "-Dstdout.encoding=UTF-8", "-Dfile.encoding=UTF-8", "-jar", str(paper), "--nogui"], cwd=home,
@@ -145,7 +145,8 @@ def play(server):
             time.sleep(0.3)
         elif word == "until":
             seconds, _, pattern = rest.partition(" ")
-            server.until(pattern, float(seconds), mark)
+            if not server.until(pattern, float(seconds), mark):
+                raise SystemExit("That did not happen, so the rest makes no sense.")
         elif word == "wait":
             time.sleep(float(rest))
         elif word == "chat":

@@ -57,7 +57,7 @@ public final class HelpTopics {
                     of("social", "msg", "reply", "ignore", "nick", "msgtoggle", "socialspy"),
                     of("mail", "mail"),
                     of("chat", "channel"))),
-            new Topic("groups", "Friends, parties, teams and your data", "TOTEM_OF_UNDYING", join(
+            new Topic("groups", "Friends and teams", "TOTEM_OF_UNDYING", join(
                     of("friends", "friend"),
                     of("parties", "party"),
                     of("clans", "team"),
