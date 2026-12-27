@@ -85,16 +85,16 @@ public final class ModeModules {
         integer(r, "mines.prestige-max", 10, 1, 1000, "Highest prestige.");
         integer(r, "mines.prestige-cost-percent", 50, 0, 1000, "Each prestige makes rank-ups this much more expensive.");
 
-        module(r, "factions", "Factions", "Factions with land, power, allies, enemies and optional raids: /faction.");
-        integer(r, "factions.create-cost", 0, 0, 1_000_000_000L, "Money it costs to start a faction (needs the economy module).");
-        integer(r, "factions.max-members", 20, 1, 500, "Players in one faction.");
-        integer(r, "factions.max-power", 10, 1, 1000, "Power one player can have. A faction can hold one chunk per power.");
+        module(r, "factions", "Land claim", "Teams claim land and fight over it: power, allies, enemies, optional raids. /landclaim.");
+        integer(r, "factions.create-cost", 0, 0, 1_000_000_000L, "Money it costs to start a land claim team (needs the economy module).");
+        integer(r, "factions.max-members", 20, 1, 500, "Players in one land claim team.");
+        integer(r, "factions.max-power", 10, 1, 1000, "Power one player can have. A team can hold one chunk per power.");
         integer(r, "factions.death-power", 2, 0, 1000, "Power lost by dying.");
         integer(r, "factions.power-minutes", 60, 1, 10080, "Minutes to regain one power.");
-        r.define(SettingDefinition.string("factions.blocked-worlds", "factions", "", 200, null, "Worlds where factions cannot claim land, comma separated."));
+        r.define(SettingDefinition.string("factions.blocked-worlds", "factions", "", 200, null, "Worlds where land claim teams cannot claim land, comma separated."));
         bool(r, "factions.friendly-fire", false, "Members and allies can hurt each other.");
-        bool(r, "factions.block-explosions", true, "Explosions do not break faction land.");
-        bool(r, "factions.raids", false, "Enemies can take land from a faction that holds more land than its power.");
+        bool(r, "factions.block-explosions", true, "Explosions do not break a team's land.");
+        bool(r, "factions.raids", false, "Enemies can take land from a team that holds more land than its power.");
         r.apartByWorlds("claims", "factions");
 
         module(r, "roleplay", "Roleplay", "Characters, in-character local chat, emotes and dice: /character.");

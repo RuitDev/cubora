@@ -21,7 +21,7 @@ public enum WorldKind {
             Set.of("economy", "claims", "protection", "kits", "rewards"), Map.of("twist", "random")),
     MANHUNT("Manhunt", "Kill the dragon while the others hunt you", "pillager", "COMPASS", "manhunt", false, true,
             Set.of("homes", "warps", "tpa", "rtp", "economy", "trade", "kits", "claims", "protection", "rewards", "achievements"), Map.of("pvp", "on", "keep-inventory", "off")),
-    FACTIONS("Factions", "Groups claim land and fight over it", "iron_golem", "IRON_SWORD", "factions", false, true,
+    FACTIONS("Land claim", "Teams claim land and fight over it", "iron_golem", "IRON_SWORD", "factions", false, true,
             Set.of("claims"), Map.of("pvp", "on")),
     ONEBLOCK("One Block", "One block in the sky that comes back when you break it", "turtle", "GRASS_BLOCK", "oneblock", false, false,
             Set.of("claims", "protection", "rtp"), Map.of());

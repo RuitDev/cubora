@@ -108,7 +108,7 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
             return true;
         }, ok -> {
             if (ok != null || !loaded) return;
-            plugin.getLogger().warning("A faction change could not be saved; loading the stored factions again.");
+            plugin.getLogger().warning("A land claim change could not be saved; loading the stored teams again.");
             Tasks.db(plugin, db, store::load, fresh -> { if (fresh != null && loaded) book = fresh; });
         });
     }
@@ -148,7 +148,7 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
     @Override
     protected String refusal(Player player, Location at) {
         Faction owner = book.at(chunk(at));
-        return "This land belongs to " + (owner == null ? "a faction" : owner.name) + ".";
+        return "This land belongs to " + (owner == null ? "a team" : owner.name) + ".";
     }
 
     @Override
@@ -195,14 +195,14 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
             case "help" -> help(sender);
             default -> {
                 if (sender instanceof Player player) player(player, sub, args);
-                else Msg.err(sender, "From the console: /faction list, info <faction> or admin.");
+                else Msg.err(sender, "From the console: /landclaim list, info <team> or admin.");
             }
         }
         return true;
     }
 
     private static void help(CommandSender to) {
-        Msg.info(to, "/faction create <name> | invite <player> | join <faction> | leave | info [faction] | list | claim | unclaim | map | home | sethome | chat <message> | kick, promote, demote, leader <player> | ally, enemy, neutral <faction> | disband");
+        Msg.info(to, "/landclaim create <name> | invite <player> | join <team> | leave | info [team] | list | claim | unclaim | map | home | sethome | chat <message> | kick, promote, demote, leader <player> | ally, enemy, neutral <team> | disband");
     }
 
     private void player(Player p, String sub, String[] args) {
@@ -222,7 +222,7 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
         Faction f = book.of(p.getUniqueId());
         if (f == null) {
             if (List.of("invite", "leave", "claim", "unclaim", "home", "sethome", "chat", "kick", "promote", "demote", "leader", "ally", "enemy", "neutral", "disband").contains(sub)) {
-                Msg.err(p, "You are not in a faction. Start one with /faction create <name>.");
+                Msg.err(p, "You are not in a team. Start one with /landclaim create <name>.");
             } else help(p);
             return;
         }
@@ -245,54 +245,54 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
 
     private void create(Player p, String name) {
         if (book.of(p.getUniqueId()) != null) {
-            Msg.err(p, "You are already in a faction.");
+            Msg.err(p, "You are already in a team.");
             return;
         }
         if (!Names.isValid(name) || name.length() < 3 || name.length() > 16) {
-            Msg.err(p, "Usage: /faction create <name> - 3 to 16 letters, numbers, _ or -.");
+            Msg.err(p, "Usage: /landclaim create <name> - 3 to 16 letters, numbers, _ or -.");
             return;
         }
         long cents = settings.getInt("factions.create-cost") * 100;
         if (cents > 0 && !settings.isModuleEnabled("economy")) {
-            Msg.err(p, "Starting a faction costs money, and the economy is off on this server.");
+            Msg.err(p, "Starting a team costs money, and the economy is off on this server.");
             return;
         }
         if (cents > 0 && !confirm.check(p.getUniqueId(), "create " + name)) {
-            Msg.info(p, "Starting a faction costs " + Money.format(cents, config.currencySymbol()) + ". Type it again within 30 seconds to pay.");
+            Msg.info(p, "Starting a team costs " + Money.format(cents, config.currencySymbol()) + ". Type it again within 30 seconds to pay.");
             return;
         }
         UUID uuid = p.getUniqueId();
         Tasks.db(plugin, db, () -> store.create(name, uuid, p.getName(), cents, now()), id -> {
-            if (id == null) Msg.err(p, "Could not start the faction (database error). Nothing was taken.");
+            if (id == null) Msg.err(p, "Could not start the team (database error). Nothing was taken.");
             else if (id == 0) Msg.err(p, "That name is taken.");
             else if (id < 0) Msg.err(p, "You need " + Money.format(cents, config.currencySymbol()) + ".");
             else if (loaded) {
                 if (book.byId(id) == null) book.put(book.add(id, name, ""), new Member(uuid, p.getName(), Role.LEADER));
-                Msg.ok(p, "You lead " + name + ". Claim the chunk you stand in with /faction claim and invite players with /faction invite.");
+                Msg.ok(p, "You lead " + name + ". Claim the chunk you stand in with /landclaim claim and invite players with /landclaim invite.");
             }
         });
     }
 
     private void join(Player p, String name) {
         Faction f = book.byName(name);
-        if (book.of(p.getUniqueId()) != null) Msg.err(p, "You are already in a faction.");
-        else if (f == null) Msg.err(p, "Usage: /faction join <faction> - after they invited you.");
+        if (book.of(p.getUniqueId()) != null) Msg.err(p, "You are already in a team.");
+        else if (f == null) Msg.err(p, "Usage: /landclaim join <team> - after they invited you.");
         else if (f.members().size() >= settings.getInt("factions.max-members")) Msg.err(p, f.name + " is full.");
         else if (!invites.take(p.getUniqueId(), f.id)) Msg.err(p, "You have no open invitation from " + f.name + ".");
         else {
             Member m = new Member(p.getUniqueId(), p.getName(), Role.MEMBER);
             book.put(f, m);
             save(() -> store.member(f.id, m));
-            tell(f, p.getName() + " joined the faction.");
+            tell(f, p.getName() + " joined the team.");
         }
     }
 
     private void leave(Player p, Faction f, Role role) {
         if (role == Role.LEADER) {
-            Msg.err(p, "Hand the faction over first (/faction leader <player>), or end it with /faction disband.");
+            Msg.err(p, "Hand the team over first (/landclaim leader <player>), or end it with /landclaim disband.");
             return;
         }
-        tell(f, p.getName() + " left the faction.");
+        tell(f, p.getName() + " left the team.");
         remove(f, p.getUniqueId());
     }
 
@@ -304,13 +304,13 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
     private void home(Player p, Faction f) {
         SavedLocation saved = Places.read(f.home);
         Location at = saved == null ? null : saved.toLocation();
-        if (at == null) Msg.err(p, "Your faction has no home. An officer sets it with /faction sethome.");
-        else if (book.at(chunk(at)) != f) Msg.err(p, "Your faction no longer owns the land its home is on.");
+        if (at == null) Msg.err(p, "Your team has no home. An officer sets it with /landclaim sethome.");
+        else if (book.at(chunk(at)) != f) Msg.err(p, "Your team no longer owns the land its home is on.");
         else teleports.teleport(p, at, "home", f.name + "'s home", true, null);
     }
 
     private void chat(Player p, Faction f, String text) {
-        if (text.isEmpty()) Msg.info(p, "Usage: /faction chat <message>");
+        if (text.isEmpty()) Msg.info(p, "Usage: /landclaim chat <message>");
         else if (mod.activeMute(p.getUniqueId()).isPresent()) Msg.err(p, "You are muted.");
         else for (Member m : f.members()) {
             Player to = Bukkit.getPlayer(m.uuid());
@@ -322,13 +322,13 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
         switch (sub) {
             case "invite" -> {
                 Player to = Bukkit.getPlayerExact(arg);
-                if (to == null || !p.canSee(to)) Msg.err(p, "Usage: /faction invite <online player>");
-                else if (book.of(to.getUniqueId()) != null) Msg.err(p, to.getName() + " is already in a faction.");
-                else if (f.members().size() >= settings.getInt("factions.max-members")) Msg.err(p, "Your faction is full.");
+                if (to == null || !p.canSee(to)) Msg.err(p, "Usage: /landclaim invite <online player>");
+                else if (book.of(to.getUniqueId()) != null) Msg.err(p, to.getName() + " is already in a team.");
+                else if (f.members().size() >= settings.getInt("factions.max-members")) Msg.err(p, "Your team is full.");
                 else if (!invites.add(to.getUniqueId(), f.id)) Msg.err(p, to.getName() + " already has an open invitation.");
                 else {
                     Msg.ok(p, "Invited " + to.getName() + ".");
-                    Msg.info(to, p.getName() + " invites you to the faction " + f.name + ". Type /faction join " + f.name + " within 2 minutes.");
+                    Msg.info(to, p.getName() + " invites you to the team " + f.name + ". Type /landclaim join " + f.name + " within 2 minutes.");
                 }
             }
             case "claim" -> claim(p, f);
@@ -346,12 +346,12 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
                     f.home = Places.write(SavedLocation.of(p.getLocation()));
                     String home = f.home;
                     save(() -> store.home(f.id, home));
-                    Msg.ok(p, "Faction home set.");
+                    Msg.ok(p, "Team home set.");
                 }
             }
             case "kick" -> {
                 Member m = f.member(arg);
-                if (m == null || m.uuid().equals(p.getUniqueId())) Msg.err(p, "Usage: /faction kick <member>");
+                if (m == null || m.uuid().equals(p.getUniqueId())) Msg.err(p, "Usage: /landclaim kick <member>");
                 else if (m.role().compareTo(role) >= 0) Msg.err(p, "You can only kick members below your role.");
                 else {
                     remove(f, m.uuid());
@@ -371,7 +371,7 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
     private void claim(Player p, Faction f) {
         String world = p.getWorld().getName();
         if (ModeWorlds.reserved(world) || WorldList.contains(settings.get("factions.blocked-worlds"), world)) {
-            Msg.err(p, "Factions cannot claim land in this world.");
+            Msg.err(p, "Teams cannot claim land in this world.");
             return;
         }
         if (!outside.allows(p, p.getLocation(), com.mcserver.discordbot.api.LandGuard.Use.CLAIM) || !mayClaim.test(p, p.getLocation().getChunk())) {
@@ -382,13 +382,13 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
         Faction owner = book.at(c);
         FactionBook.Claim r = book.claim(f, c, settings.getBoolean("factions.raids"), now(), settings.getInt("factions.max-power"), settings.getInt("factions.power-minutes"));
         switch (r) {
-            case ALREADY_YOURS -> Msg.info(p, "Your faction already owns this chunk.");
-            case NO_POWER -> Msg.err(p, "Your faction holds " + book.landOf(f) + " chunks and has " + power(f) + " power. More members or time give more power.");
+            case ALREADY_YOURS -> Msg.info(p, "Your team already owns this chunk.");
+            case NO_POWER -> Msg.err(p, "Your team holds " + book.landOf(f) + " chunks and has " + power(f) + " power. More members or time give more power.");
             case TAKEN -> Msg.err(p, "This land belongs to " + owner.name + ".");
             default -> {
                 book.own(c, f.id);
                 save(() -> store.own(c, f.id));
-                Msg.ok(p, "Claimed. Your faction holds " + book.landOf(f) + " of " + power(f) + " chunks.");
+                Msg.ok(p, "Claimed. Your team holds " + book.landOf(f) + " of " + power(f) + " chunks.");
                 if (r == FactionBook.Claim.OVERCLAIM) {
                     tell(owner, "§c" + f.name + " took a chunk of your land at " + (c.x() << 4) + ", " + (c.z() << 4) + "!");
                     tell(f, p.getName() + " took land from " + owner.name + ".");
@@ -405,7 +405,7 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
     private void relate(Player p, Faction f, String sub, String arg) {
         Faction other = book.byName(arg);
         if (other == null || other == f) {
-            Msg.err(p, "Usage: /faction " + sub + " <other faction>");
+            Msg.err(p, "Usage: /landclaim " + sub + " <other team>");
             return;
         }
         Relation before = book.relation(f, other);
@@ -423,8 +423,8 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
             tell(f, f.name + " and " + other.name + text);
             tell(other, f.name + " and " + other.name + text);
         } else if (Boolean.TRUE.equals(ally) && after != Relation.ALLY) {
-            Msg.ok(p, after == Relation.ENEMY ? "Offered. " + other.name + " still counts you as an enemy." : "Offered. " + other.name + " accepts with /faction ally " + f.name + ".");
-            tell(other, f.name + " offers an alliance. An officer accepts with /faction ally " + f.name + ".");
+            Msg.ok(p, after == Relation.ENEMY ? "Offered. " + other.name + " still counts you as an enemy." : "Offered. " + other.name + " accepts with /landclaim ally " + f.name + ".");
+            tell(other, f.name + " offers an alliance. An officer accepts with /landclaim ally " + f.name + ".");
         } else if (ally == null && after == Relation.ENEMY) {
             Msg.info(p, other.name + " still counts you as an enemy.");
         } else Msg.info(p, "Nothing changed.");
@@ -446,7 +446,7 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
         }
         Member m = f.member(arg);
         if (m == null || m.uuid().equals(p.getUniqueId())) {
-            Msg.err(p, "Usage: /faction " + sub + " <member>");
+            Msg.err(p, "Usage: /landclaim " + sub + " <member>");
             return;
         }
         if (sub.equals("leader")) {
@@ -491,7 +491,7 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
     private void list(CommandSender to) {
         List<Faction> all = book.ranked();
         if (all.isEmpty()) {
-            Msg.info(to, "There are no factions yet.");
+            Msg.info(to, "There are no teams yet.");
             return;
         }
         int n = 0;
@@ -507,7 +507,7 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
         if (args.length > 1) f = book.byName(args[1]);
         else f = to instanceof Player p ? book.of(p.getUniqueId()) : null;
         if (f == null) {
-            if (args.length > 1) Msg.err(to, "No faction is called " + args[1] + ".");
+            if (args.length > 1) Msg.err(to, "No team is called " + args[1] + ".");
             else help(to);
             return;
         }
@@ -555,7 +555,7 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
         switch (sub) {
             case "disband" -> {
                 Faction f = book.byName(arg);
-                if (f == null) Msg.err(sender, "Usage: /faction admin disband <faction>");
+                if (f == null) Msg.err(sender, "Usage: /landclaim admin disband <team>");
                 else if (!confirm.check(sender.getName(), "disband " + f.id)) Msg.info(sender, "This ends " + f.name + " for its " + f.members().size() + " members. Type it again within 30 seconds to confirm.");
                 else {
                     disband(f);
@@ -566,7 +566,7 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
             case "unclaim" -> {
                 Chunk c = sender instanceof Player p ? chunk(p.getLocation()) : null;
                 Faction f = c == null ? null : book.at(c);
-                if (f == null) Msg.err(sender, "Stand on faction land first.");
+                if (f == null) Msg.err(sender, "Stand on claimed land first.");
                 else {
                     free(c);
                     audit.record(sender.getName(), "faction-unclaim", f.name, c.world() + " " + c.x() + "," + c.z());
@@ -582,7 +582,7 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
                     amount = -1;
                 }
                 if (amount < 0 || amount > max) {
-                    Msg.err(sender, "Usage: /faction admin power <player> <0-" + max + ">");
+                    Msg.err(sender, "Usage: /landclaim admin power <player> <0-" + max + ">");
                     return;
                 }
                 Power set = new Power(amount, now());
@@ -593,7 +593,7 @@ public final class FactionsModule extends LandGuard implements CommandExecutor, 
                     Msg.ok(sender, who.name() + " now has " + set.amount() + " power.");
                 });
             }
-            default -> Msg.info(sender, "/faction admin disband <faction> | unclaim | power <player> <amount>");
+            default -> Msg.info(sender, "/landclaim admin disband <team> | unclaim | power <player> <amount>");
         }
     }
 
