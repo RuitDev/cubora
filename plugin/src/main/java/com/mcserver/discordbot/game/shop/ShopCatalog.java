@@ -17,7 +17,11 @@ import java.util.function.Predicate;
 public final class ShopCatalog {
 
     /** Prices are cents per single item; 0 = not offered that way. */
-    public record Item(String material, long buyCents, long sellCents) {
+    public record Item(String material, long buyCents, long sellCents, String category) {
+        public Item(String material, long buyCents, long sellCents) {
+            this(material, buyCents, sellCents, "");
+        }
+
         public boolean buyable() { return buyCents > 0; }
         public boolean sellable() { return sellCents > 0; }
     }
@@ -33,9 +37,14 @@ public final class ShopCatalog {
         Map<String, Item> items = new LinkedHashMap<>();
         List<String> errors = new ArrayList<>();
         if (lines == null) return new Parsed(List.of(), errors);
+        String category = "";
         for (Object raw : lines) {
             String line = raw == null ? "" : raw.toString().trim();
             if (line.isEmpty()) continue;
+            if (line.startsWith("[") && line.endsWith("]")) {
+                category = line.substring(1, line.length() - 1).trim();
+                continue;
+            }
             String[] parts = line.split("\\s+");
             if (parts.length != 3) {
                 errors.add("\"" + line + "\": expected MATERIAL <buy> <sell>");
@@ -65,7 +74,7 @@ public final class ShopCatalog {
                 errors.add("\"" + line + "\": " + material + " is listed twice; the first line is used");
                 continue;
             }
-            items.put(material, new Item(material, buy, sell));
+            items.put(material, new Item(material, buy, sell, category));
         }
         return new Parsed(List.copyOf(items.values()), errors);
     }

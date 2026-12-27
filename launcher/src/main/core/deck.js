@@ -54,7 +54,7 @@ const TO_PLAYER = {
   spectator: (name) => [`minecraft:gamemode spectator ${name}`],
   heal: (name) => [`minecraft:effect give ${name} minecraft:instant_health 1 10`, `minecraft:effect give ${name} minecraft:saturation 5 10`],
   food: (name) => [`minecraft:give ${name} minecraft:cooked_beef 16`],
-  ...Object.fromEntries(['sound', 'song', 'lag', 'boom', 'ban', 'spin', 'chickens', 'vanish', 'stop'].map((prank) => [`troll-${prank}`, (name) => [`troll ${name} ${prank}`]])),
+  ...Object.fromEntries(['sound', 'song', 'lag', 'boom', 'ban', 'spin', 'chickens', 'vanish', 'lightning', 'cave', 'stop'].map((prank) => [`troll-${prank}`, (name) => [`troll ${name} ${prank}`]])),
 };
 
 const newId = () => crypto.randomBytes(4).toString('hex');

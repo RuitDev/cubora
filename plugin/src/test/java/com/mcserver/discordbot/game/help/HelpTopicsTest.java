@@ -30,6 +30,7 @@ class HelpTopicsTest {
         Matcher m = Pattern.compile("(?m)^  ([a-z]+):$").matcher(section);
         while (m.find()) declared.add(m.group(1));
         declared.remove("help");
+        declared.remove("menuclick"); // what menu buttons run; nobody types it
 
         List<String> listed = HelpTopics.all().stream()
                 .flatMap(t -> t.entries().stream()).map(HelpTopics.Entry::command).toList();

@@ -8,6 +8,26 @@ website: https://github.com/botikaolife/cubora
 softdepend: [Vault, PlaceholderAPI, LuckPerms, floodgate, Geyser-Spigot, WorldEdit, FastAsyncWorldEdit, WorldGuard]
 description: Cubora - features and a Discord bot for your Minecraft server
 commands:
+  order:
+    description: "Buy orders: say what you want to buy, or deliver to others"
+    usage: "/order [search <name>|new [item amount price]|mine]"
+    aliases: [orders]
+    permission: cubora.orders
+  youtube:
+    description: "Where to find Cubora"
+    usage: "/youtube"
+  tiktok:
+    description: "Where to find Cubora"
+    usage: "/tiktok"
+  instagram:
+    description: "Where to find Cubora"
+    usage: "/instagram"
+  discord:
+    description: "Where to find Cubora"
+    usage: "/discord"
+  github:
+    description: "Where to find Cubora"
+    usage: "/github"
   menuclick:
     description: "What the buttons of a Cubora menu run; no use typed by hand"
     usage: "/menuclick"
@@ -171,7 +191,6 @@ commands:
   settings:
     description: "Turn Cubora features on or off and change their numbers"
     usage: "/settings [list [module]|set <key> <value>|reset <key>|discord]"
-    permission: cubora.settings
   setup:
     description: "Guided setup: choose which Minecraft features this server uses"
     usage: "/setup [status|presets|apply <preset>|module <module>|reset]"
@@ -1295,6 +1314,15 @@ permissions:
     default: true
   cubora.banknote.redeem:
     description: "Cash banknotes by right-clicking them"
+    default: true
+  cubora.orders:
+    description: "Use buy orders with /order"
+    default: true
+  cubora.orders.admin:
+    description: "Cancel anybody's buy order"
+    default: op
+  cubora.veinminer:
+    description: "Mine whole veins and trees by sneaking"
     default: true
   cubora.shop:
     description: "Open and buy from the server shop"

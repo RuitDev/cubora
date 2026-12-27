@@ -133,6 +133,10 @@ public final class EconomyCommands implements CommandExecutor, TabCompleter {
                 Msg.err(sender, "You can't pay yourself.");
                 return;
             }
+            if (!com.mcserver.discordbot.game.prefs.Prefs.on(targetId, com.mcserver.discordbot.game.prefs.Prefs.PAYMENTS)) {
+                Msg.err(sender, targetName + " takes no payments.");
+                return;
+            }
             Long cached = economy.balanceIfAvailable(payer.getUniqueId());
             if (cached != null && cached < cents) {
                 Msg.err(sender, "You only have " + fmt(cached) + ".");
@@ -147,7 +151,10 @@ public final class EconomyCommands implements CommandExecutor, TabCompleter {
                     case OK -> {
                         Msg.ok(sender, "Paid " + fmt(cents) + " to " + targetName + ". You now have " + fmt(result.fromAfter()) + ".");
                         Player target = Bukkit.getPlayer(targetId);
-                        if (target != null) Msg.ok(target, payer.getName() + " paid you " + fmt(cents) + ".");
+                        if (target != null && com.mcserver.discordbot.game.prefs.Prefs.on(targetId, com.mcserver.discordbot.game.prefs.Prefs.PAY_ALERTS)) {
+                            Msg.ok(target, payer.getName() + " paid you " + fmt(cents) + ".");
+                            com.mcserver.discordbot.game.prefs.Prefs.ding(target);
+                        }
                     }
                     case INSUFFICIENT_FUNDS -> Msg.err(sender, "You only have " + fmt(result.fromAfter()) + ".");
                     case RECEIVER_FULL -> Msg.err(sender, targetName + " can't hold that much money.");

@@ -252,6 +252,11 @@ gameplay:
     enabled: false             # block history and rollbacks: /blocklog
 
   # Economy and progression (each needs the economy module). Amounts and switches are in /settings.
+  orders:
+    enabled: false             # /order: buy orders between players. Needs economy
+  veinminer:
+    enabled: false             # sneak and break one ore or log, the whole vein or trunk comes with it
+
   rewards:
     enabled: false             # /daily reward with a streak bonus; days change at midnight UTC
 
@@ -262,10 +267,24 @@ gameplay:
     enabled: false             # /shop and /sell. Only plain items sell (no names, enchantments or damage)
     # One line per item: MATERIAL <buy price> <sell price>. 0 or - means "not offered". A sell price above the
     # buy price is refused, so nobody can make money by buying and selling the same item.
+    # A line in [brackets] starts a category; its button shows the first item under it.
     items:
+      - "[Crystal gear]"
+      - "END_CRYSTAL 100 0"
+      - "OBSIDIAN 25 2"
+      - "RESPAWN_ANCHOR 150 0"
+      - "GLOWSTONE 20 2"
+      - "TOTEM_OF_UNDYING 1500 0"
+      - "GOLDEN_APPLE 120 0"
+      - "ENDER_PEARL 40 4"
+      - "EXPERIENCE_BOTTLE 30 0"
+      - "[Blocks]"
       - "COBBLESTONE 1 0.10"
       - "OAK_LOG 4 1"
+      - "[Food]"
       - "BREAD 5 0"
+      - "COOKED_BEEF 10 2"
+      - "[Ores]"
       - "COAL 0 2"
       - "IRON_INGOT 20 8"
       - "GOLD_INGOT 0 15"

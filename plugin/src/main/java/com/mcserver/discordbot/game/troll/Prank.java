@@ -11,7 +11,9 @@ public enum Prank {
     BAN("A fake ban, then \"just kidding\"", "BARRIER"),
     SPIN("Their view spins round", "COMPASS"),
     CHICKENS("It rains chickens", "EGG"),
-    VANISH("Their things are gone for a few seconds", "CHEST");
+    VANISH("Their things are gone for a few seconds", "CHEST"),
+    LIGHTNING("Lightning strikes beside them and hurts nothing", "LIGHTNING_ROD"),
+    CAVE("Cave noises, again and again", "SOUL_LANTERN");
 
     private final String description;
     private final String icon;

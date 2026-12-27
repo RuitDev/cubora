@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Menus, shop and orders
+- Menus are drawn as Minecraft's own button screens (1.21.6 and newer; older servers get a framed chest menu).
+- `/settings` is now for every player: switch public chat, alerts, sounds, teleport requests, payments, vein miner and the panel on or off. Operators reach the server's settings from there.
+- New: buy orders (`/order`), off until switched on.
+- New: vein miner (sneak and break an ore or log), off until switched on.
+- New "Crystal SMP" server profile. The shop of a new server has categories, with a Crystal gear one.
+- `/troll` has lightning and cave noises, and the launcher's Players page can troll too.
+- `/youtube`, `/tiktok`, `/instagram`, `/discord` and `/github` link to Cubora; the player list says "Made with Cubora".
+- The "link your Discord" question is a screen you can skip with one click.
+- The owner sees one rank in front of their name, not two.
+- The world's name is no longer shown on arrival unless you switch `worlds.show-mode` on.
+
 ### Fighting, duels, parkour and Manhunt
 - Old combat now fights like 1.8: knockback with sprint hits, sword blocking, critical hits while sprinting, slow healing, the old enchanted golden apple, pushing rods, snowballs and eggs, Sharpness damage, and no off-hand or shields. Each part has its own switch.
 - New `/duels` menu: 1v1 duels with a choice of four kits and 1.8 or modern combat, bridge duels, bridge practice, and fireball duels with three kits.

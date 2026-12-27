@@ -46,12 +46,13 @@ public final class HelpTopics {
                     of("backpacks", "enderchest"),
                     of("workstations", "workbench", "anvil", "smithing", "stonecutter", "loom", "cartography", "grindstone"),
                     of("unlocks", "unlocks"),
+                    of("orders", "order"),
                     of("panel", "panel"))),
             new Topic("kits", "Kits and ranks", "CHEST", join(of("kits", "kit", "kits", "kitreset"), of(null, "ranks"), of("groups", "group"))),
             new Topic("players", "Profiles and stats", "PLAYER_HEAD",
                     of("stats", "profile", "stats", "playtime", "seen")),
             new Topic("account", "Discord and PvP", "IRON_SWORD",
-                    join(of(null, "link", "unlink", "incall", "pvp"), of("eventsync", "events"))),
+                    join(of(null, "link", "unlink", "incall", "pvp", "youtube", "tiktok", "instagram", "discord", "github"), of("eventsync", "events"))),
             new Topic("social", "Messages and chat", "WRITABLE_BOOK", join(
                     of("social", "msg", "reply", "ignore", "nick", "msgtoggle", "socialspy"),
                     of("mail", "mail"),
@@ -70,7 +71,7 @@ public final class HelpTopics {
                     of("troll", "troll"),
                     of("sounds", "sounds"),
                     of("gameevents", "gameevent"),
-                    of("menus", "menu", "menuclick"))),
+                    of("menus", "menu"))),
             new Topic("land", "Land claims", "GRASS_BLOCK",
                     of("claims", "claim", "unclaim", "trust", "untrust", "claims", "claimflag")),
             new Topic("modes", "Game modes", "NETHER_STAR", join(

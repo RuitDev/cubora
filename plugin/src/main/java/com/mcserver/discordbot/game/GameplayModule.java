@@ -199,6 +199,15 @@ public final class GameplayModule {
         PluginCommand menuClick = plugin.getCommand(com.mcserver.discordbot.game.gui.Dialogs.COMMAND);
         if (menuClick != null) menuClick.setExecutor(dialogs);
         plugin.getServer().getPluginManager().registerEvents(new ChatPrompt(plugin), plugin);
+        com.mcserver.discordbot.game.prefs.Prefs prefs = new com.mcserver.discordbot.game.prefs.Prefs(db);
+        plugin.getServer().getPluginManager().registerEvents(prefs, plugin);
+        for (Player online : Bukkit.getOnlinePlayers()) prefs.load(online.getUniqueId());
+        com.mcserver.discordbot.game.promo.Promo promo = new com.mcserver.discordbot.game.promo.Promo();
+        plugin.getServer().getPluginManager().registerEvents(promo, plugin);
+        for (String name : com.mcserver.discordbot.game.promo.Promo.COMMANDS) {
+            PluginCommand link = plugin.getCommand(name);
+            if (link != null) link.setExecutor(promo);
+        }
         CommandOwners commandOwners = new CommandOwners(settings.registry(), plugin.getName());
         commandGate = new CommandGate(plugin, commandOwners, modules);
         commandGate.shortList(() -> plugin.getConfig().getBoolean("gameplay.short-command-list", true));
@@ -390,6 +399,14 @@ public final class GameplayModule {
         modules.bind("shop", lifecycle(shop::start, shop::clear));
         bind("shop", "shop", shop);
         bind("sell", "shop", shop);
+
+        com.mcserver.discordbot.game.orders.OrdersModule orders = new com.mcserver.discordbot.game.orders.OrdersModule(plugin, db, config, settings, economy,
+                new com.mcserver.discordbot.game.orders.OrderStore(db, economyStore, deliveryStore));
+        modules.bind("orders", lifecycle(() -> { }, orders::clear));
+        bind("order", "orders", orders);
+
+        com.mcserver.discordbot.game.veinminer.VeinMiner veinMiner = new com.mcserver.discordbot.game.veinminer.VeinMiner(settings);
+        modules.bind("veinminer", listenerModule("veinminer", veinMiner, () -> { }, () -> { }));
 
         com.mcserver.discordbot.game.bounty.BountyModule bounties = new com.mcserver.discordbot.game.bounty.BountyModule(
                 plugin, db, config, settings, new com.mcserver.discordbot.game.bounty.BountyStore(db, economyStore), directory, progression);
@@ -798,7 +815,13 @@ public final class GameplayModule {
                 com.mcserver.discordbot.game.util.Tasks.db(plugin, db, work, then);
             }
         };
-        bind("settings", null, new SettingsCommand(settingsAdmin, new SettingsMenus(settingsAdmin, worlds::views, worlds::change, () -> discordSettings, background), () -> discordSettings, background));
+        SettingsMenus settingsMenus = new SettingsMenus(settingsAdmin, worlds::views, worlds::change, () -> discordSettings, background);
+        SettingsCommand settingsCommand = new SettingsCommand(settingsAdmin, settingsMenus, () -> discordSettings, background);
+        com.mcserver.discordbot.game.prefs.PlayerSettings playerSettings = new com.mcserver.discordbot.game.prefs.PlayerSettings(settings,
+                p -> p.hasPermission(SettingsMenus.PERMISSION), settingsMenus::openRoot);
+        plugin.getServer().getPluginManager().registerEvents(playerSettings, plugin);
+        settingsCommand.playerMenu(playerSettings::open);
+        bind("settings", null, settingsCommand);
         MinecraftSetup minecraftSetup = new MinecraftSetup(settingsAdmin, new SetupStateStore(db), System::currentTimeMillis,
                 msg -> plugin.getLogger().warning(msg));
         bind("setup", null, new SetupCommand(minecraftSetup, new SetupMenus(minecraftSetup, config::describe, panelQuestion), config::describe));
