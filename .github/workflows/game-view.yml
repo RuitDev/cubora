@@ -53,7 +53,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NAME: ${{ inputs.steps }}-${{ inputs.version }}
         run: sh tools/game-view/publish.sh /tmp/pictures "$NAME"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: pictures-${{ inputs.steps }}-${{ inputs.version }}
