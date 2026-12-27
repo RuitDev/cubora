@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## [1.0.0-beta.10] - 2026-12-27
+
+A small update. Still a **beta**: keep backups.
+
+- Cubora is now by **Ruit**: the credit line in the launcher, in `/cubora about`, on the website and in the licence notice.
+
 ## [1.0.0-beta.9] - 2026-12-27
 
 New menus, duels, parkour races, a shorter setup and a cleaner Home page. Still a **beta**: keep backups.

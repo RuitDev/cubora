@@ -5,8 +5,6 @@
 | [FEATURE_CATALOG.md](FEATURE_CATALOG.md) | Every feature and what it does |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Runtime, module lifecycle and shared services |
 | [CODE_MAP.md](CODE_MAP.md) | Where things live in the source |
-| [DESIGN_MINECRAFT.md](DESIGN_MINECRAFT.md) | In-game commands, menus and messages |
-| [DESIGN_DISCORD.md](DESIGN_DISCORD.md) | Discord commands, embeds and permissions |
 | [COMPATIBILITY.md](COMPATIBILITY.md) | Which versions and plugins were tried |
 | [INTEGRATIONS.md](INTEGRATIONS.md) | Vault, PlaceholderAPI, LuckPerms, Geyser, WorldEdit, WorldGuard |
 | [ADDONS.md](ADDONS.md) | Make your own addon, with an example to copy |
@@ -23,8 +21,7 @@
 | [FIRST_CONTRIBUTION.md](FIRST_CONTRIBUTION.md) | How to send your first change, step by step |
 | [FIRST_TASKS.md](FIRST_TASKS.md) | Small tasks for new contributors |
 | [IDEAS.md](IDEAS.md) | Share an idea, and which ideas you can build yourself |
-| [decisions/](decisions/) | Architecture decisions |
 
 To build, see [`../CONTRIBUTING.md`](../CONTRIBUTING.md). To install, see [`../INSTALL.md`](../INSTALL.md).
 
-Cubora by Botikaó (botikaolife) and contributors. [Licence and credit](../NOTICE.md).
+Cubora by Ruit and contributors. [Licence and credit](../NOTICE.md).
