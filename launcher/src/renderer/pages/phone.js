@@ -26,7 +26,7 @@ async function showPhoneCode(event) {
 function phoneCard() {
   return h('div.panel.line', { id: 'phone-card' },
     h('span.phone-icon', { 'aria-hidden': 'true' }),
-    h('div.grow', h('strong', 'Control from your phone'), h('p.help', 'Scan a QR code. Works on Android and iPhone.')),
+    h('div.grow', h('strong', 'Control from your phone')),
     h('div.row', h('button.link', { id: 'phone-settings', onclick: () => go('phone') }, 'Phone control'),
       h('button.primary', { id: 'phone-code', onclick: async (event) => {
         if (!(await showPhoneCode(event))) return;
@@ -52,18 +52,18 @@ async function phoneChange(event, ...request) {
   render();
 }
 
+const WHAT_IS_PHONE_CONTROL = 'It works on Android and iPhone. The server still runs on this computer, and the launcher has to be open.';
+
 function phonePage() {
   const info = app.values.phone;
   if (!info) return h('section', head('Phone control'), h('p.help', 'One moment…'));
   const change = phoneChange;
   return h('section', head('Phone control'),
-    !info.on && h('div.panel', h('h2', 'Pair your phone'), h('p', 'Show the QR code and scan it with your phone. That is all.'),
-      h('div.row', h('button.primary.big', { id: 'pair-first', onclick: async (event) => { await showPhoneCode(event); render(); } }, 'Show the QR code'))),
-    h('div.panel', h('label.line', h('span', h('strong', 'Control your servers from your phone'),
-      h('span.help.block', 'Start and stop, players, worlds, performance and all the settings. The server still runs on this computer; the launcher has to be open. It works on Android and iPhone.')),
-    toggle({ id: 'phone-on', checked: info.on, label: 'Phone control', onchange: async (e) => {
-      if (e.target.checked && !info.phones.length) { await showPhoneCode(); render(); } else change(null, 'setPhone', e.target.checked);
-    } })),
+    !info.on && !info.phones.length ? h('div.panel', h('h2', 'Control your servers from your phone', tip(WHAT_IS_PHONE_CONTROL)),
+      h('div.row', h('button.primary.big', { id: 'pair-first', onclick: async (event) => { await showPhoneCode(event); render(); } }, 'Show the QR code')),
+      info.problem && h('p.problem', { role: 'alert' }, info.problem)) : h('div.panel', h('label.line', h('span', h('strong', 'Control your servers from your phone'),
+      tip(WHAT_IS_PHONE_CONTROL)),
+    toggle({ id: 'phone-on', checked: info.on, label: 'Phone control', onchange: (e) => change(null, 'setPhone', e.target.checked) })),
     info.problem && h('p.problem', { role: 'alert' }, info.problem)),
     info.on && !info.problem && [farPanel(info, change),
       info.address || info.far.state === 'on' ? pairPanel(info, change) : h('p.hint.warn', 'This computer is not on a network. Connect it to your Wi-Fi or router first.'),
@@ -89,9 +89,9 @@ const FAR_STEPS = { download: ['Downloading a small program of Cloudflare. Only 
 function farPanel({ far }, change) {
   const { name = 'download', done = 0, total = 0 } = far.step || {};
   const [text, from, share] = FAR_STEPS[name];
-  return h('div.panel', { id: 'far' }, h('label.line', h('span', h('strong', 'From anywhere'),
-    h('span.help.block', 'Your phone then also works away from home, for example on mobile data, and friends can help you from theirs. The way goes through Cloudflare, free and without an account. Only your phones can read what is sent.')),
-  toggle({ id: 'phone-far', checked: far.on, label: 'From anywhere', onchange: (e) => change(null, 'setPhoneFar', e.target.checked) })),
+  return h('div.panel', { id: 'far' }, h('label.line', h('span', h('strong', 'Also away from home'),
+    tip('For example on mobile data, and friends can help you from their phones. It goes through Cloudflare, free and without an account. Only your phones can read what is sent.')),
+  toggle({ id: 'phone-far', checked: far.on, label: 'Also away from home', onchange: (e) => change(null, 'setPhoneFar', e.target.checked) })),
   far.on && far.state === 'starting' && [h('p', { id: 'far-state', role: 'status' }, text), h('progress', { max: 100, value: from + share * (total ? done / total : 0) }),
     h('p.help', total && name === 'download' ? `${size(done)} of ${size(total)}` : 'This usually takes less than a minute.')],
   far.on && far.state === 'on' && h('p.good', { id: 'far-state', role: 'status' }, 'Ready. Paired phones find this computer from everywhere.'),
@@ -104,11 +104,11 @@ function helpPanel(info, change) {
   if (!servers.some((one) => one.id === chosen.server)) chosen.server = servers.some((one) => one.id === app.state.open) ? app.state.open : servers[0]?.id;
   if (!servers.length) return null;
   return h('div.panel', { id: 'invite' }, h('h2', 'Invite a friend to help'),
-    h('p.help', 'They get this one server on their phone. The link works for one phone and for a day; send it only to that person.'),
+    h('p.help', 'Send the link only to that person. It works for one phone and for a day.'),
     servers.length > 1 && field('Server', select({ id: 'invite-server', value: chosen.server, options: servers.map((one) => [one.id, one.name]), onchange: (e) => { chosen.server = e.target.value; } })),
-    field('What they may do', select({ id: 'invite-role', value: chosen.role, options: [['helper', 'Help: start, stop, players, world, backup'], ['all', 'Everything with this server']], onchange: (e) => { chosen.role = e.target.value; render(); } }),
-      chosen.role === 'all' ? 'They can also type commands, add plugins, delete backups and change every setting. A plugin can do anything on this computer, so choose this only for someone you trust fully.'
-        : 'They can not type commands, make operators, ban, add plugins or change settings.'),
+    h('div.line', h('span', 'What they may do'), segment('invite-role', 'What they may do', chosen.role, [['helper', 'Help'], ['all', 'Everything']], (role) => { chosen.role = role; render(); })),
+    chosen.role === 'all' ? h('p.hint.warn', 'They can also type commands, delete backups and add plugins, and a plugin can do anything on this computer. Only for someone you trust fully.')
+      : h('p.help', 'Start, stop, players, world and backup. No commands, operators, bans, plugins or settings.'),
     h('div.row', h('button.primary', { id: 'invite-make', onclick: (event) => change(event, 'invitePhone', chosen.server, chosen.role) }, 'Make an invitation link')),
     invites.map((one) => h('div.line', { className: 'line invitation' },
       h('div', h('strong', raw(one.only)), h('p.help', h('span', one.role === 'helper' ? 'Help' : 'Everything'), h('span', `, until ${when(one.until)}`))),
@@ -128,8 +128,8 @@ function pairPanel(info, change) {
   const far = info.far.state === 'on';
   if (!info.pairing) {
     return h('div.panel', h('h2', 'Pair your phone'),
-      h('p', far ? 'Show the code and scan it with the camera of your phone. It then works at home and everywhere else.' : 'Connect the phone to the same Wi-Fi or router as this computer. Then show the code and scan it with the camera of the phone.'),
-      !far && info.addresses.length > 1 && field('Network', select({ id: 'phone-address', value: info.address, options: info.addresses.map((one) => [one, one]), onchange: (e) => change(null, 'usePhoneAddress', e.target.value) }), 'This computer is in several networks. If the phone can not open the page, try another one.'),
+      h('p', far ? 'Show the code and scan it with the camera of your phone.' : 'Connect the phone to the same Wi-Fi as this computer. Then show the code and scan it with the camera.'),
+      !far && info.addresses.length > 1 && field('Network', select({ id: 'phone-address', value: info.address, options: info.addresses.map((one) => [one, one]), onchange: (e) => change(null, 'usePhoneAddress', e.target.value) }), 'If the phone can not open the page, try another one.'),
       h('div.row', h('button.primary.big', { id: 'pair-phone', onclick: (event) => change(event, 'pairPhone') }, 'Show the QR code')));
   }
   clearTimeout(app.values.pairTimer);

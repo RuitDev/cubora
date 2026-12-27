@@ -22,10 +22,14 @@ CALLS = {r"\bMsg\.(?:ok|err|info|raw|tr)\(": 1, r"\bItems\.make\(": 1, r"\bLoreW
          r"\bGroupMenus\.ask\(": 1, r"\bGroupMenus\.head\(": 1, r"\bGroupMenus\.confirm\(": 0,
          r"\bAnswer\.(?:done|failed)\(": 0,
          # Twists: their name and sentence, and what they and Manhunt tell everyone.
-         r"\bInfo\.of\(": 1, r"\bstage\.tell\(": 0, r"\bstage\.hint\(": 1, r"(?<![\w.])(?:tell|callOff|over)\(": 0, r"(?<![\w.])(?:hint|title|text)\(p, ": 1}
+         r"\bInfo\.of\(": 1, r"\bstage\.tell\(": 0, r"\bstage\.hint\(": 1, r"\bMsg\.hint\(": 1, r"(?<![\w.])(?:tell|callOff|over)\(": 0, r"(?<![\w.])(?:hint|title|text)\(p, ": 1}
+
+# The button screens and item lists, in files that use them; elsewhere these names mean something else.
+SCREEN_CALLS = {r"\bDialogs\.screen\(": 0, r"\bDialogs\.confirm\(": 1, r"(?<!Component)\.(?:text|button|toggle|submit|closeLabel)\(": 0, r"\.(?:field|player)\(": 1,
+                r"\bTabs\.one\(": 0, r"\bnew ItemGroup\(": 0, r"\bItemPicker\.open\(": 1, r"\bnew Group\(": 0}
 
 # Texts that are put together where the tool can't see it.
-MORE = ["{1} is turned off on this server.", "{1} could not start, so this command is unavailable. Please tell a staff member.",
+MORE = ["{1}: turned off on this server.", "{1}: turned off on this server. /settings switches it on.", "{1} is turned off on this server.", "{1} could not start, so this command is unavailable. Please tell a staff member.",
         # Lines of the group and shop menus that are collected in a list first.
         "Click for more", "Officer", "In stock: {1}", "Room for: {1}", "You have {1}", "Click to teleport", "Shift-click to remove it", "Anyone can join",
         "Level {1}, {2} kills", "Members: {1} of {2}", "This server has its own sounds. Do you want to hear them?",
@@ -83,6 +87,11 @@ def strip(e):
     while e.startswith('(') and args(e,0)==e[1:-1]: e=e[1:-1].strip()
     return e
 
+def tern_texts(e):
+    e=strip(e); t=tern(e)
+    if t: return tern_texts(t[1])+tern_texts(t[2])
+    m=LIT.match(e); return [m.group(1) if m else '?']
+
 def templates(e):
     e=strip(e); res=[]
     t=tern(e)
@@ -91,6 +100,7 @@ def templates(e):
     for p in parts:
         m=LIT.match(p)
         if m: s+=m.group(1).encode('latin1','backslashreplace').decode('unicode_escape') if '\\' in m.group(1) else m.group(1);lit=True
+        elif tern(strip(p)) and all(re.fullmatch(r'(?:§.|\\u00a7.)*',x) for x in tern_texts(p)): pass # only a colour
         else:
             n+=1;s+='{%d}'%n
             for x in re.findall(r'"((?:[^"\\]|\\.)*)"',p) : 
@@ -114,6 +124,9 @@ def minecraft():
         source = open(path, encoding="utf-8").read()
         for call, first in CALLS.items():
             found.update(dict.fromkeys(texts_of(source, call, first)))
+        if re.search(r"\bDialogs\.|\bTabs\.|\bItemGroup\(|\bGroup\(", source):
+            for call, first in SCREEN_CALLS.items():
+                found.update(dict.fromkeys(texts_of(source, call, first)))
         if "/settings/" in path.replace("\\", "/"):
             found.update(dict.fromkeys(t for t in texts_of(source, SETTING_CALLS, 1) if not NOT_SHOWN.search(t)))
     plugin = open(ROOT + "resources/plugin.yml", encoding="utf-8").read().split("\npermissions:")[0]

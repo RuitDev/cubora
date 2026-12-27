@@ -8,6 +8,7 @@ import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.VoiceChannel;
 import net.dv8tion.jda.api.entities.channel.attribute.ICategorizableChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
+import net.dv8tion.jda.api.managers.GuildManager;
 import net.dv8tion.jda.api.managers.channel.concrete.TextChannelManager;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.requests.restaction.ChannelAction;
@@ -261,6 +262,19 @@ public final class ServerBuilder {
                 run.call(item.type(), () -> channel.getManager().setParent(home).complete());
             }
         }
+        boolean rules = guild.getRulesChannel() != null && going.contains(guild.getRulesChannel().getId());
+        boolean updates = guild.getCommunityUpdatesChannel() != null && going.contains(guild.getCommunityUpdatesChannel().getId());
+        if (rules || updates) {
+            // A community server must always have these two, so Discord gets the new ones before the old ones go.
+            TextChannel newRules = first(guild, built, "rules", Blueprint.WELCOME, Blueprint.CHAT);
+            TextChannel newUpdates = first(guild, built, "staff-chat", "logs", Blueprint.CHAT);
+            run.call(SetupPlanner.Type.TEXT, () -> {
+                GuildManager manager = guild.getManager();
+                if (rules && newRules != null) manager = manager.setRulesChannel(newRules);
+                if (updates && newUpdates != null) manager = manager.setCommunityUpdatesChannel(newUpdates);
+                return manager.complete();
+            });
+        }
         List<OldThings.Old> order = new ArrayList<>(old);
         order.sort(Comparator.comparingInt(one -> one.role() ? 2 : one.kind().equals("category") ? 1 : 0));
         List<String> deleted = new ArrayList<>();
@@ -283,6 +297,14 @@ public final class ServerBuilder {
         List<String> failed = new ArrayList<>(report.failed());
         failed.addAll(report.skipped());
         return new Cleaned(List.copyOf(deleted), List.copyOf(failed), Set.copyOf(gone));
+    }
+
+    private static TextChannel first(Guild guild, Result built, String... keys) {
+        for (String key : keys) {
+            TextChannel channel = built.ids().get(key) == null ? null : guild.getTextChannelById(built.ids().get(key));
+            if (channel != null) return channel;
+        }
+        return null;
     }
 
     private static int place(List<String> order, String id) {

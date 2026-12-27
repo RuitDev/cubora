@@ -169,7 +169,20 @@ public final class PlotsModule extends LandGuard implements CommandExecutor, Tab
 
     @Override
     protected Object region(World world, int x, int z) {
-        return Grid.plotAt(x, z, layout.size(), layout.gap());
+        Grid.Cell cell = Grid.plotAt(x, z, layout.size(), layout.gap());
+        UUID owner = cell == null ? joinedBy(x, z) : plots.containsKey(cell) ? plots.get(cell).owner() : null;
+        return owner != null ? owner : cell; // joined plots and the road between them are one
+    }
+
+    /** Who owns every plot beside this piece of road, which makes it theirs too; otherwise null. */
+    private UUID joinedBy(int x, int z) {
+        UUID owner = null;
+        for (Grid.Cell beside : Grid.besideRoad(x, z, layout.size(), layout.gap())) {
+            PlotStore.Plot p = plots.get(beside);
+            if (p == null || busy.contains(beside) || owner != null && !owner.equals(p.owner())) return null;
+            owner = p.owner();
+        }
+        return owner;
     }
 
     private Grid.Cell cell(Location at) {
@@ -182,7 +195,13 @@ public final class PlotsModule extends LandGuard implements CommandExecutor, Tab
         Grid.Cell cell = cell(at);
         if (cell != null && busy.contains(cell)) return false;
         if (player.hasPermission(BYPASS)) return true;
-        PlotStore.Plot p = cell == null ? null : plots.get(cell);
+        if (cell != null) return builder(player, plots.get(cell));
+        if (joinedBy(at.getBlockX(), at.getBlockZ()) == null) return false;
+        for (Grid.Cell beside : Grid.besideRoad(at.getBlockX(), at.getBlockZ(), layout.size(), layout.gap())) if (!builder(player, plots.get(beside))) return false;
+        return true;
+    }
+
+    private static boolean builder(Player player, PlotStore.Plot p) {
         return p != null && (p.owner().equals(player.getUniqueId()) || p.trusted().containsKey(player.getUniqueId()));
     }
 
@@ -210,6 +229,13 @@ public final class PlotsModule extends LandGuard implements CommandExecutor, Tab
     @Override
     protected boolean mayFight(Player attacker, Player victim) {
         return false;
+    }
+
+    /** Says what to do here to whoever has no plot yet. */
+    @EventHandler
+    public void onArrive(org.bukkit.event.player.PlayerChangedWorldEvent e) {
+        Player p = e.getPlayer();
+        if (covers(p.getWorld()) && owned(p.getUniqueId()).isEmpty()) Msg.hint(p, "Creative Plots", "Type /plot auto to get a plot of your own");
     }
 
     @EventHandler(priority = EventPriority.LOW)
@@ -272,10 +298,11 @@ public final class PlotsModule extends LandGuard implements CommandExecutor, Tab
             }
             case "list" -> list(player);
             case "info" -> info(player);
+            case "merge" -> Msg.info(player, "Plots of yours next to each other are joined by themselves, with the road between them. /plot claim takes the next one.");
             case "trust", "untrust" -> trust(player, args, sub.equals("trust"));
             case "reset", "delete" -> wipe(player, sub.equals("delete"));
             default -> {
-                Msg.info(player, "/plot auto | claim | home [number] | visit <player> [number] | list | info | trust <player> | untrust <player> | reset | delete");
+                Msg.info(player, "/plot auto | claim | home [number] | visit <player> [number] | list | info | merge | trust <player> | untrust <player> | reset | delete");
                 if (player.hasPermission(ADMIN)) Msg.info(player, "/plot admin createworld | setowner <player>");
             }
         }
@@ -287,6 +314,11 @@ public final class PlotsModule extends LandGuard implements CommandExecutor, Tab
         int have = owned(player.getUniqueId()).size();
         if (have >= max && !player.hasPermission(ADMIN)) {
             Msg.err(player, "You already have " + have + (have == 1 ? " plot" : " plots") + ", the most you may own.");
+            return;
+        }
+        int limit = (int) settings.getInt("plots.limit");
+        if (limit > 0 && plots.size() >= limit && !player.hasPermission(ADMIN)) {
+            Msg.err(player, limit == 1 ? "The only plot is taken." : "All " + limit + " plots are taken.");
             return;
         }
         PlotStore.Plot taken = plots.get(cell);
@@ -303,8 +335,44 @@ public final class PlotsModule extends LandGuard implements CommandExecutor, Tab
                 return;
             }
             Msg.ok(player, "Plot " + cell.x() + "," + cell.z() + " is yours. /plot trust <player> lets friends build.");
+            if (roads(plot, true)) Msg.info(player, "It is joined with your plot next to it: the road between them is yours too.");
             if (go) go(player, plot);
         });
+    }
+
+    /**
+     * Turns the roads between a plot and the neighbours of the same owner into lawn, or back into roads.
+     *
+     * @return whether there are any
+     */
+    private boolean roads(PlotStore.Plot plot, boolean joined) {
+        World world = world();
+        if (world == null) return false;
+        int size = layout.size();
+        int road = layout.gap();
+        int style = layout.style();
+        int minX = plot.cell().x() * (size + road);
+        int minZ = plot.cell().z() * (size + road);
+        boolean any = false;
+        // The four roads around the plot, then the four crossings at its corners.
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dz == 0) continue;
+                int x = dx < 0 ? minX - road : dx > 0 ? minX + size : minX;
+                int z = dz < 0 ? minZ - road : dz > 0 ? minZ + size : minZ;
+                boolean theirs = true;
+                for (Grid.Cell beside : Grid.besideRoad(x, z, size, road)) {
+                    PlotStore.Plot p = beside.equals(plot.cell()) ? plot : plots.get(beside);
+                    theirs &= p != null && p.owner().equals(plot.owner());
+                }
+                if (!theirs) continue;
+                any = true;
+                // Any place inside a plot shows what lawn looks like.
+                jobs.columns(world, x, z, x + (dx == 0 ? size : road) - 1, z + (dz == 0 ? size : road) - 1,
+                        joined ? (bx, y, bz) -> ModeWorlds.original(size / 2, y, size / 2, size, road, style) : (bx, y, bz) -> ModeWorlds.original(bx, y, bz, size, road, style), () -> { });
+            }
+        }
+        return any;
     }
 
     private void go(Player player, PlotStore.Plot plot) {
@@ -400,7 +468,7 @@ public final class PlotsModule extends LandGuard implements CommandExecutor, Tab
         }
         if (!confirm.check(player.getUniqueId(), (giveUp ? "delete " : "reset ") + cell)) {
             Msg.info(player, "This removes everything built on plot " + cell.x() + "," + cell.z() + (p.owner().equals(player.getUniqueId()) ? "" : " of " + p.ownerName())
-                    + (giveUp ? " and gives the plot up" : "") + ". It cannot be undone. Type it again within 30 seconds to confirm.");
+                    + (giveUp ? ", also on the roads joined to it, and gives the plot up" : "") + ". It cannot be undone. Type it again within 30 seconds to confirm.");
             return;
         }
         World world = world();
@@ -408,6 +476,7 @@ public final class PlotsModule extends LandGuard implements CommandExecutor, Tab
         if (!p.owner().equals(player.getUniqueId())) audit.record(player.getName(), giveUp ? "plot-delete" : "plot-reset", p.ownerName(), "plot " + cell.x() + "," + cell.z());
         busy.add(cell);
         if (giveUp) {
+            roads(p, false);
             plots.remove(cell);
             db.async(() -> store.remove(cell));
         }
@@ -448,6 +517,7 @@ public final class PlotsModule extends LandGuard implements CommandExecutor, Tab
             if (p == null) return;
             Lookup.player(plugin, db, directory, sender, args[2], who -> {
                 if (plots.get(p.cell()) != p) return;
+                if (!who.uuid().equals(p.owner())) roads(p, false);
                 plots.put(p.cell(), new PlotStore.Plot(p.cell(), who.uuid(), who.name(), p.createdAt(), new HashMap<>()));
                 db.async(() -> store.setOwner(p.cell(), who.uuid(), who.name()));
                 audit.record(sender.getName(), "plot-owner", who.name(), "plot " + p.cell().x() + "," + p.cell().z() + ", was " + p.ownerName());
@@ -462,7 +532,7 @@ public final class PlotsModule extends LandGuard implements CommandExecutor, Tab
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            out.addAll(List.of("auto", "claim", "home", "visit", "list", "info", "trust", "untrust", "reset", "delete"));
+            out.addAll(List.of("auto", "claim", "home", "visit", "list", "info", "merge", "trust", "untrust", "reset", "delete"));
             if (sender.hasPermission(ADMIN)) out.add("admin");
         } else if (args[0].equalsIgnoreCase("admin") && sender.hasPermission(ADMIN)) {
             if (args.length == 2) out.addAll(List.of("createworld", "setowner"));

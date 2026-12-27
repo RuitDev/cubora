@@ -23,7 +23,7 @@ function frame(op, data) {
 const activity = (since) => ({
   details: 'Playing Minecraft with Cubora',
   timestamps: { start: since },
-  buttons: [{ label: 'Get Cubora', url: 'https://github.com/botikaolife/cubora' }],
+  buttons: [{ label: 'Get Cubora', url: 'https://github.com/RuitDev/cubora' }],
 });
 
 /** Keeps the status up while the launcher runs; Discord may be opened later or closed. Returns how to stop. */

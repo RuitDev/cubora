@@ -16,6 +16,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,7 +35,11 @@ import java.util.function.Supplier;
  *   <li>{@link #paged} builds a page of up to 45 entries with previous/next arrows.</li>
  *   <li>The chain is forgotten when the menu is closed, the player quits, or {@link #closeAll} runs.</li>
  * </ul>
- * All methods must be called on the main server thread. Trading has its own, stricter inventory handling.
+ * Where Minecraft can draw screens of buttons ({@link Dialogs}), a page opened with {@link #open} is shown as one: every
+ * item with a click becomes a button, every other item a line of text. {@link #openItems} always shows a chest; it is
+ * for menus in which people choose an item, such as a shop.
+ *
+ * <p>All methods must be called on the main server thread. Trading has its own, stricter inventory handling.
  */
 public final class MenuManager implements Listener {
 
@@ -45,6 +50,11 @@ public final class MenuManager implements Listener {
     private static final int COL_NEXT = 8;
 
     private static final Map<UUID, NavStack<Page>> STACKS = new HashMap<>();
+    /** Whose chain is about items, so it stays a chest. */
+    private static final java.util.Set<UUID> CHESTS = new java.util.HashSet<>();
+    /** The page being built will be shown as a screen of buttons. */
+    private static boolean asButtons;
+    private static final int BUTTONS_PER_PAGE = 100;
     /** Who the menu being built is for, so its texts can be in their language. Main thread. */
     private static Player viewer;
 
@@ -64,9 +74,14 @@ public final class MenuManager implements Listener {
         private final Inventory inventory;
         private final int rows;
         private final Map<Integer, Consumer<InventoryClickEvent>> handlers = new HashMap<>();
+        private final Map<Integer, List<Choice>> choices = new HashMap<>();
+        private final String title;
+        /** The entries of a paged menu when it is shown as buttons; there is no limit of slots then. */
+        private List<Entry> list = List.of();
 
         public Menu(String title, int rows) {
             this.rows = Math.max(1, Math.min(6, rows));
+            this.title = title;
             this.inventory = Bukkit.createInventory(this, this.rows * 9, Component.text(tr(title)));
         }
 
@@ -75,6 +90,17 @@ public final class MenuManager implements Listener {
             inventory.setItem(slot, item);
             if (onClick != null) handlers.put(slot, onClick);
             else handlers.remove(slot);
+        }
+
+        /** For an item where the kind of click matters. As a button it asks which of the choices is meant. */
+        public void set(int slot, ItemStack item, Consumer<InventoryClickEvent> onClick, Choice... which) {
+            set(slot, item, onClick);
+            if (which.length > 0) choices.put(slot, List.of(which));
+        }
+
+        /** Coloured glass wherever nothing is yet, so that the items stand out. */
+        public void fill(Material pane) {
+            for (int slot = 0; slot < inventory.getSize(); slot++) if (isFree(slot)) inventory.setItem(slot, Items.pane(pane));
         }
 
         public int rows() {
@@ -102,8 +128,15 @@ public final class MenuManager implements Listener {
         }
     }
 
-    /** One entry of a paged menu. */
-    public record Entry(ItemStack item, Consumer<InventoryClickEvent> onClick) { }
+    /** What one kind of click on an item does, in words. */
+    public record Choice(String label, org.bukkit.event.inventory.ClickType click) { }
+
+    /** One entry of a paged menu; {@code choices} as in {@link Menu#set(int, ItemStack, Consumer, Choice...)}. */
+    public record Entry(ItemStack item, Consumer<InventoryClickEvent> onClick, List<Choice> choices) {
+        public Entry(ItemStack item, Consumer<InventoryClickEvent> onClick) {
+            this(item, onClick, List.of());
+        }
+    }
 
     /** A 6-row page showing {@value Paging#PER_PAGE} entries with previous/next arrows. */
     public static Page paged(String title, List<Entry> entries) {
@@ -133,14 +166,14 @@ public final class MenuManager implements Listener {
             Menu menu = new Menu(title, Layout.rows(entries.size()));
             int[] slots = Layout.slots(entries.size());
             for (int i = 0; i < slots.length; i++) menu.set(slots[i], entries.get(i).item(), entries.get(i).onClick());
-            frame(menu, Material.GREEN_STAINED_GLASS_PANE);
+            frame(menu, Material.BLACK_STAINED_GLASS_PANE);
             return menu;
         };
     }
 
     /** Glass around the edge, above the bottom row, wherever nothing else is. */
     public static void frame(Menu menu, Material pane) {
-        ItemStack glass = Items.make(pane, " ");
+        ItemStack glass = Items.pane(pane);
         for (int slot = 0; slot < menu.bottomRow(); slot++) {
             boolean edge = slot < 9 || slot % 9 == 0 || slot % 9 == 8;
             if (edge && menu.isFree(slot)) menu.set(slot, glass, null);
@@ -163,6 +196,7 @@ public final class MenuManager implements Listener {
         @Override
         public Menu render(Player player) {
             List<Entry> entries = source.get();
+            if (asButtons) return buttons(player, entries);
             int pages = Paging.pageCount(entries.size(), Paging.PER_PAGE);
             page = Paging.clamp(page, pages);
             Menu menu = new Menu(title + (pages > 1 ? " (" + (page + 1) + "/" + pages + ")" : ""), 6);
@@ -181,12 +215,37 @@ public final class MenuManager implements Listener {
             if (footer != null) footer.accept(menu);
             return menu;
         }
+
+        private Menu buttons(Player player, List<Entry> entries) {
+            int pages = Paging.pageCount(entries.size(), BUTTONS_PER_PAGE);
+            page = Paging.clamp(page, pages);
+            Menu menu = new Menu(title + (pages > 1 ? " (" + (page + 1) + "/" + pages + ")" : ""), 6);
+            int start = Paging.start(page, BUTTONS_PER_PAGE);
+            List<Entry> list = new ArrayList<>(entries.subList(start, Math.min(entries.size(), start + BUTTONS_PER_PAGE)));
+            if (page > 0) list.add(new Entry(Items.make(Material.ARROW, "§ePrevious page"), e -> { page--; refresh(player); }));
+            if (page < pages - 1) list.add(new Entry(Items.make(Material.ARROW, "§eNext page"), e -> { page++; refresh(player); }));
+            if (list.isEmpty()) list.add(new Entry(Items.make(Material.PAPER, "§7Empty"), null));
+            menu.list = list;
+            if (footer != null) footer.accept(menu);
+            return menu;
+        }
     }
 
     // ---- navigation ----------------------------------------------------------------------------------
 
     /** Starts a new chain with {@code page} as its root, replacing any chain the player had. */
     public static void open(Player player, Page page) {
+        CHESTS.remove(player.getUniqueId());
+        start(player, page);
+    }
+
+    /** Like {@link #open}, but always as a chest: for menus in which somebody chooses an item. */
+    public static void openItems(Player player, Page page) {
+        CHESTS.add(player.getUniqueId());
+        start(player, page);
+    }
+
+    private static void start(Player player, Page page) {
         NavStack<Page> stack = new NavStack<>();
         stack.reset(page);
         STACKS.put(player.getUniqueId(), stack);
@@ -199,12 +258,25 @@ public final class MenuManager implements Listener {
      */
     public static void push(Player player, Page page) {
         NavStack<Page> stack = STACKS.get(player.getUniqueId());
-        if (stack == null || stack.isEmpty() || !(player.getOpenInventory().getTopInventory().getHolder() instanceof Menu)) {
-            open(player, page);
+        if (stack == null || stack.isEmpty() || !isOpen(player)) {
+            if (stack == null) CHESTS.remove(player.getUniqueId());
+            start(player, page);
             return;
         }
         stack.push(page);
         show(player, page, stack);
+    }
+
+    /** Like {@link #push}, but a chain that begins here is one of chests. */
+    public static void pushItems(Player player, Page page) {
+        if (isOpen(player)) push(player, page);
+        else openItems(player, page);
+    }
+
+    /** The page the player looks at, to open it again later. Null when there is none. */
+    public static Page current(Player player) {
+        NavStack<Page> stack = STACKS.get(player.getUniqueId());
+        return stack == null ? null : stack.current();
     }
 
     /** Re-renders the page being shown (after its data changed). Does nothing when no chain exists. */
@@ -228,17 +300,24 @@ public final class MenuManager implements Listener {
     /** Closes the player's menu and forgets the chain. */
     public static void close(Player player) {
         STACKS.remove(player.getUniqueId());
-        if (player.getOpenInventory().getTopInventory().getHolder() instanceof Menu) player.closeInventory();
+        Dialogs.close(player);
+        if (inChest(player)) player.closeInventory();
     }
 
     /** Closes every open menu (module switched off, plugin disabled). */
     public static void closeAll() {
         for (Player online : Bukkit.getOnlinePlayers()) close(online);
+        Dialogs.forget();
         STACKS.clear();
+        CHESTS.clear();
     }
 
     /** True when the player is looking at one of our menus. */
     public static boolean isOpen(Player player) {
+        return inChest(player) || STACKS.containsKey(player.getUniqueId()) && Dialogs.isOpen(player);
+    }
+
+    private static boolean inChest(Player player) {
         return player.getOpenInventory().getTopInventory().getHolder() instanceof Menu;
     }
 
@@ -249,10 +328,12 @@ public final class MenuManager implements Listener {
 
     private static void show(Player player, Page page, NavStack<Page> stack) {
         Menu menu;
+        boolean buttons = !CHESTS.contains(player.getUniqueId()) && Dialogs.supported();
         try {
             viewer = player;
+            asButtons = buttons;
             menu = page.render(player);
-            if (menu != null) decorate(menu, player, stack);
+            if (menu != null && !buttons) decorate(menu, player, stack);
         } catch (RuntimeException e) {
             STACKS.remove(player.getUniqueId());
             player.closeInventory();
@@ -261,12 +342,75 @@ public final class MenuManager implements Listener {
             return;
         } finally {
             viewer = null;
+            asButtons = false;
         }
         if (menu == null) {
             close(player);
             return;
         }
-        menu.open(player);
+        if (buttons) asScreen(player, menu, stack);
+        else menu.open(player);
+    }
+
+    // ---- the same as buttons
+
+    private static final java.util.regex.Pattern CLICK_HINT = java.util.regex.Pattern.compile("(?i)(left.|right.|shift.|double.)?(left.|right.)?click\\b.*");
+
+    private static String plain(Component text) {
+        return text == null ? "" : net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(text).strip();
+    }
+
+    private static List<String> about(ItemStack item) {
+        List<String> out = new ArrayList<>();
+        List<Component> lore = item.getItemMeta() == null ? null : item.getItemMeta().lore();
+        if (lore == null) return out;
+        for (Component line : lore) {
+            String text = plain(line);
+            if (!text.isEmpty() && !CLICK_HINT.matcher(text).matches()) out.add(text); // a button says that by itself
+        }
+        return out;
+    }
+
+    private static void asScreen(Player player, Menu menu, NavStack<Page> stack) {
+        Dialogs.Screen screen = Dialogs.screen(menu.title);
+        List<Entry> all = new ArrayList<>();
+        for (int slot = 0; slot < menu.inventory.getSize(); slot++) {
+            if (!menu.isFree(slot)) all.add(new Entry(menu.inventory.getItem(slot), menu.handlers.get(slot), menu.choices.getOrDefault(slot, List.of())));
+        }
+        all.addAll(menu.list);
+        for (Entry entry : all) {
+            ItemStack item = entry.item();
+            String name = item.getItemMeta() != null && item.getItemMeta().hasDisplayName() ? plain(item.getItemMeta().displayName()) : "";
+            if (name.isEmpty()) continue; // glass
+            List<String> about = about(item);
+            if (entry.onClick() == null) {
+                screen.text("§f" + name);
+                about.forEach(screen::text);
+                continue;
+            }
+            Consumer<Player> click = p -> {
+                if (entry.choices().isEmpty()) entry.onClick().accept(click(p, org.bukkit.event.inventory.ClickType.LEFT));
+                else which(p, name, about, entry);
+            };
+            String more = String.join("\n", about);
+            org.bukkit.OfflinePlayer owner = item.getItemMeta() instanceof org.bukkit.inventory.meta.SkullMeta skull ? skull.getOwningPlayer() : null;
+            if (owner != null && owner.getName() != null) screen.player(name, owner.getName(), more, click);
+            else screen.button(name, more, item.getType(), click);
+        }
+        if (stack.canGoBack()) screen.back(MenuManager::back);
+        screen.open(player);
+    }
+
+    private static void which(Player player, String name, List<String> about, Entry entry) {
+        Dialogs.Screen screen = Dialogs.screen(name);
+        about.forEach(screen::text);
+        for (Choice c : entry.choices()) screen.button(c.label(), entry.item().getType(), p -> entry.onClick().accept(click(p, c.click())));
+        screen.back(MenuManager::refresh).open(player);
+    }
+
+    /** A click as the menu's code knows it. */
+    private static InventoryClickEvent click(Player player, org.bukkit.event.inventory.ClickType type) {
+        return new InventoryClickEvent(player.getOpenInventory(), org.bukkit.event.inventory.InventoryType.SlotType.OUTSIDE, -999, type, org.bukkit.event.inventory.InventoryAction.NOTHING);
     }
 
     /** Fills the bottom row with filler, then Back and Close where the page left those slots free. */
@@ -285,7 +429,7 @@ public final class MenuManager implements Listener {
 
     private static boolean isFiller(Menu menu, int slot) {
         ItemStack item = menu.getInventory().getItem(slot);
-        return item != null && item.getType() == Material.GRAY_STAINED_GLASS_PANE && !menu.handlers.containsKey(slot);
+        return item != null && item.getType().name().endsWith("_STAINED_GLASS_PANE") && !menu.handlers.containsKey(slot);
     }
 
     // ---- events --------------------------------------------------------------------------------------
@@ -297,7 +441,9 @@ public final class MenuManager implements Listener {
         event.setCancelled(true); // nothing moves in or out of a menu, whichever inventory was clicked
         if (event.getClickedInventory() != top) return;
         Consumer<InventoryClickEvent> handler = menu.handlers.get(event.getSlot());
-        if (handler != null) handler.accept(event);
+        if (handler == null) return;
+        if (event.getWhoClicked() instanceof Player p) p.playSound(p.getLocation(), "ui.button.click", 0.3f, 1f);
+        handler.accept(event);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -310,11 +456,13 @@ public final class MenuManager implements Listener {
         if (!(event.getInventory().getHolder() instanceof Menu)) return;
         // OPEN_NEW fires when we swap one page for another; every other reason means the player is done.
         if (event.getReason() == InventoryCloseEvent.Reason.OPEN_NEW) return;
+        if (event.getReason() == InventoryCloseEvent.Reason.PLAYER && Dialogs.isOpen((Player) event.getPlayer())) return; // a screen took its place
         STACKS.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
+        CHESTS.remove(event.getPlayer().getUniqueId());
         STACKS.remove(event.getPlayer().getUniqueId());
     }
 }

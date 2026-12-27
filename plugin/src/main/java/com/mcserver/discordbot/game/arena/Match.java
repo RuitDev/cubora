@@ -73,6 +73,9 @@ public final class Match {
     private final World world;
     /** What players fight with when it is not the arena's own kit, or null. */
     java.util.function.Consumer<Player> outfit;
+    /** A duel from /duels: its kit, and the ground when players may build and dig there. */
+    DuelKit duel;
+    DuelGround ground;
 
     /** Everyone who was let in, with their name; stays complete until the end. */
     private final Map<UUID, String> names = new LinkedHashMap<>();
@@ -557,6 +560,42 @@ public final class Match {
 
     // ---- what players do, called by the listener
 
+    /** True where this player may put a block, or take one away, right now. */
+    boolean builds(Player p, Block b) {
+        return building(b) && standing.isIn(p.getUniqueId());
+    }
+
+    /** Whether they play a duel with blocks right now. */
+    boolean places(Player p) {
+        return phase == Phase.RUNNING && duel != null && duel.builds() && ground != null && standing.isIn(p.getUniqueId());
+    }
+
+    /** True for a block that a blast may take away right now. */
+    boolean building(Block b) {
+        return phase == Phase.RUNNING && ground != null && b.getWorld() == world && ground.open(b.getX(), b.getY(), b.getZ());
+    }
+
+    boolean contains(Location at) {
+        return at.getWorld() == world && region != null && region.near(at.getX(), at.getY(), at.getZ(), 0);
+    }
+
+    /** Where someone may land with an ender pearl. */
+    boolean mayLand(Player p, Location at) {
+        return phase == Phase.RUNNING && plays(p.getUniqueId()) && contains(at);
+    }
+
+    /** False in a kit where only golden apples give health back. */
+    boolean heals() {
+        return duel == null || duel.heals;
+    }
+
+    /** Whose doing it was when a duel ends by a blast, fire or a fall. */
+    private Player foe(Player p) {
+        if (duel == null) return null;
+        for (UUID u : standing.alive()) if (!u.equals(p.getUniqueId())) return Bukkit.getPlayer(u);
+        return null;
+    }
+
     /** Left click on a block. */
     void hitBlock(Player p, Block b) {
         if (phase == Phase.RUNNING && arena.game == GameKind.SPLEEF && standing.isIn(p.getUniqueId()) && isFloor(b)) {
@@ -595,6 +634,7 @@ public final class Match {
 
     /** The player would have died. */
     void lethal(Player p, Player by) {
+        if (by == null && phase == Phase.RUNNING) by = foe(p);
         if (phase == Phase.RUNNING && standing.isIn(p.getUniqueId()) && arena.game == GameKind.PARKOUR) backToCheckpoint(p);
         else if (phase == Phase.RUNNING && standing.isIn(p.getUniqueId()) && arena.game != GameKind.HIDESEEK) beaten(p, by == null ? "is out" : "was beaten by " + by.getName());
         else keeper.move(p, starts.getOrDefault(p.getUniqueId(), watchSpot()));
@@ -607,7 +647,7 @@ public final class Match {
 
     private void out(Player p, String how) {
         if (!standing.out(p.getUniqueId())) return;
-        say(p.getName() + " " + how + ". " + (arena.game.teams() ? score() : standing.alive().size() + " left."));
+        if (duel == null) say(p.getName() + " " + how + ". " + (arena.game.teams() ? score() : standing.alive().size() + " left."));
         sound(p, "minecraft:entity.villager.no", 1);
         retire(p);
         check();
@@ -676,7 +716,9 @@ public final class Match {
         for (Player p : here()) {
             title(p, winners.contains(p.getUniqueId()) ? "§6Victory!" : "§e" + text, winners.contains(p.getUniqueId()) ? "" : "§7" + arena.game.label, 60);
         }
-        say(text + (arena.game.teams() ? "§7. " + score() : "."));
+        Player best = duel == null || !arena.game.fights() || winners.size() != 1 ? null : Bukkit.getPlayer(winners.get(0));
+        if (best != null) say(best.getName() + " wins with " + String.format(java.util.Locale.ROOT, "%.1f", best.getHealth() / 2) + " hearts left.");
+        else say(text + (arena.game.teams() ? "§7. " + score() : "."));
         result = new Result(arena, true, standing, Map.copyOf(names), Map.copyOf(times), (System.currentTimeMillis() - startedAt) / 1000, eventId);
     }
 
@@ -700,7 +742,8 @@ public final class Match {
         for (Player p : here()) send(p);
         for (Block b : broken) b.setType(Material.valueOf(arena.floor.material), false);
         for (Entity e : world.getNearbyEntities(new BoundingBox(region.x1(), region.y1(), region.z1(), region.x2() + 1, region.y2() + 1, region.z2() + 1),
-                x -> x instanceof Item || x instanceof Projectile)) e.remove();
+                x -> x instanceof Item || x instanceof Projectile || x instanceof org.bukkit.entity.EnderCrystal || x instanceof org.bukkit.entity.AreaEffectCloud
+                        || x instanceof org.bukkit.entity.ExperienceOrb)) e.remove();
         done.accept(result);
     }
 

@@ -21,7 +21,7 @@ public final class HelpTopics {
             new Topic("teleport", "Teleport", "ENDER_PEARL", join(
                     of("warps", "warp", "warps", "setwarp", "delwarp"),
                     of("spawn", "spawn", "setspawn"),
-                    of("hub", "hub", "parkour"),
+                    of("hub", "hub"),
                     of("worlds", "worlds"),
                     of("tpa", "tpa", "tpahere", "tpaccept", "tpdeny", "tpcancel"),
                     of(null, "back"),
@@ -57,13 +57,14 @@ public final class HelpTopics {
                     of("social", "msg", "reply", "ignore", "nick", "msgtoggle", "socialspy"),
                     of("mail", "mail"),
                     of("chat", "channel"))),
-            new Topic("groups", "Friends, parties, teams and your data", "TOTEM_OF_UNDYING", join(
+            new Topic("groups", "Friends and teams", "TOTEM_OF_UNDYING", join(
                     of("friends", "friend"),
                     of("parties", "party"),
                     of("clans", "team"),
                     of("privacy", "mydata"),
                     of("login", "password", "login"))),
             new Topic("play", "Games and events", "FIREWORK_ROCKET", join(
+                    of(null, "games", "parkour"),
                     of("arenas", "arena", "duel", "duels"),
                     of("manhunt", "manhunt"),
                     of("twists", "twist"),
@@ -72,7 +73,7 @@ public final class HelpTopics {
                     of("sounds", "sounds"),
                     of("gameevents", "gameevent"),
                     of("menus", "menu"))),
-            new Topic("land", "Land claims", "GRASS_BLOCK",
+            new Topic("land", "Land Claims", "GRASS_BLOCK",
                     of("claims", "claim", "unclaim", "trust", "untrust", "claims", "claimflag")),
             new Topic("modes", "Game modes", "NETHER_STAR", join(
                     of("hearts", "hearts"),

@@ -126,9 +126,18 @@ final class Adoption {
         return ServerAddress.problem(address) == null ? address : "";
     }
 
-    /** Finds the bot's own how-to-join and status messages again, so that they are edited and not posted twice. */
-    static void findMessages(Guild guild, SetupService service, String howToJoin, Runnable then) {
-        GuildChannel channel = howToJoin == null ? null : guild.getGuildChannelById(howToJoin);
+    /**
+     * Finds the bot's own welcome and status messages again, so that they are edited and not posted twice.
+     *
+     * @param places channel ids; what is found in a later one counts
+     */
+    static void findMessages(Guild guild, SetupService service, List<String> places, Runnable last) {
+        if (places.isEmpty()) {
+            last.run();
+            return;
+        }
+        Runnable then = () -> findMessages(guild, service, places.subList(1, places.size()), last);
+        GuildChannel channel = guild.getGuildChannelById(places.get(0));
         if (!(channel instanceof TextChannel text) || !text.canTalk()) {
             then.run();
             return;
@@ -140,7 +149,7 @@ final class Adoption {
                 if (!message.getAuthor().getId().equals(self) || message.getEmbeds().isEmpty()) continue;
                 MessageEmbed embed = message.getEmbeds().get(0);
                 boolean status = embed.getFooter() != null && ServerCounter.MARK.equals(embed.getFooter().getText());
-                boolean join = SetupContent.JOIN_TITLE.equals(embed.getTitle()) || "How to join".equals(embed.getTitle());
+                boolean join = SetupContent.isJoinTitle(embed.getTitle());
                 if (status || join) service.setSetting(guild.getId(), status ? ServerCounter.STATUS_PLACE : SetupContent.JOIN_MESSAGE, channel.getId() + "/" + message.getId());
             }
             then.run();

@@ -1,0 +1,13 @@
+# Only the lobby with its figures: quick to take.
+console settings set worlds.enabled on
+wait 5
+console worlds create lobby
+until 120 The hub is ready
+console worlds create crystal
+until 120 Crystal SMP is ready
+console worlds create hardcore
+until 120 Hardcore is ready
+wait 5
+join
+wait 4
+shot 01-lobby

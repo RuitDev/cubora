@@ -60,8 +60,8 @@ import java.util.function.Supplier;
  * The {@code login} module: on a server that does not check Minecraft accounts, a name belongs to who knows its password.
  * The first time they type {@code /register <password>}, then {@code /login <password>} at every join. Until then
  * {@link Waiting} holds everything back. An operator can register like everyone, but what the name was allowed to do
- * comes back only once the owner says so, or anybody could be first and become an operator. Where accounts are checked nobody has to log in, but a password can be
- * chosen for later.
+ * comes back only once the owner says so, or anybody could be first and become an operator. Who has an account that was
+ * checked is asked at every join too, unless {@code login.everyone} is off, but keeps their rights and needs no code.
  *
  * <p>Addresses count for nothing here: behind a tunnel such as playit.gg everyone, also the owner, seems to have the same.
  */
@@ -77,7 +77,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
 
     private enum Step { CODE, NEW, AGAIN, ENTER }
 
-    /** What was found out about a name before the player is in the world. {@code guest} is false when someone else checked the account. */
+    /** What was found out about a name before the player is in the world. {@code guest} is false for who may come in without a password. */
     private record Arrival(boolean guest, LoginStore.Entry entry, boolean needsCode, boolean special, int rights, long at) { }
 
     /** Someone who types a password: a guest who may do nothing else, or a player who changes theirs. */
@@ -198,7 +198,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
         UUID given = e.getUniqueId();
         // A real account, or one that a proxy or Floodgate vouches for.
         if (Bukkit.getOnlineMode() || !given.equals(LoginRules.offlineId(name))) {
-            arriving.put(given, new Arrival(false, null, false, false, LoginStore.ALL, now));
+            checked(e, now);
             return;
         }
         try {
@@ -210,7 +210,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
             }
             long wait = tries.wait(key, now);
             if (wait > 0 && !codes.waits(key, now)) {
-                refuse(e, "Too many wrong passwords for this name. Try again in " + Durations.format(wait) + ", or ask the owner of the server for a code.");
+                refuse(e, tooMany(wait));
                 return;
             }
             LoginStore.Entry entry = store.find(name);
@@ -236,6 +236,33 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
         }
     }
 
+    /** Somebody whose account was checked. It is them for sure, so a password that someone else chose for the name does not count. */
+    private void checked(AsyncPlayerPreLoginEvent e, long now) {
+        UUID uuid = e.getUniqueId();
+        if (!settings.getBoolean("login.everyone")) {
+            arriving.put(uuid, new Arrival(false, null, false, false, LoginStore.ALL, now));
+            return;
+        }
+        try {
+            String key = LoginRules.key(e.getName());
+            long wait = tries.wait(key, now);
+            if (wait > 0 && !codes.waits(key, now)) {
+                refuse(e, tooMany(wait));
+                return;
+            }
+            LoginStore.Entry entry = store.find(e.getName());
+            if (entry != null && !entry.uuid().equals(uuid)) entry = null;
+            arriving.put(uuid, new Arrival(true, entry, wait > 0, false, LoginStore.ALL, now));
+        } catch (RuntimeException ex) {
+            plugin.getLogger().warning("Could not look up the password of " + e.getName() + ": " + ex);
+            refuse(e, "Please try again.");
+        }
+    }
+
+    private static String tooMany(long wait) {
+        return "Too many wrong passwords for this name. Try again in " + Durations.format(wait) + ", or ask the owner of the server for a code.";
+    }
+
     /** Main thread. */
     private static Look look(String name) {
         List<Known> trusted = new ArrayList<>();
@@ -258,7 +285,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
         Player p = e.getPlayer();
         Arrival a = arriving.remove(p.getUniqueId());
         if (a == null) {
-            if (Bukkit.getOnlineMode()) return;
+            if (Bukkit.getOnlineMode() && !settings.getBoolean("login.everyone")) return;
             // Came through the door before this was switched on.
             GUESTS.put(p.getUniqueId(), new Typist(p, true, null, Step.CODE, 0));
         } else if (a.guest()) {
@@ -267,10 +294,6 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
             g.special = a.special();
             g.rights = a.rights();
             GUESTS.put(p.getUniqueId(), g);
-        } else if (Bukkit.getOnlineMode()) {
-            Tasks.db(plugin, db, () -> store.find(p.getName()) == null, none -> {
-                if (Boolean.TRUE.equals(none) && p.isOnline()) Msg.info(p, "You can choose a password for this server with /password. It counts when Minecraft accounts are not checked any more.");
-            });
         }
     }
 
@@ -339,7 +362,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
         if (settings.getBoolean("login.blindness")) p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, BLIND_TICKS, 0, false, false, false));
     }
 
-    private void enter(Player p, Typist g) {
+    private void enter(Player p, Typist g, boolean registered) {
         GUESTS.remove(g.uuid);
         if (g.rights != LoginStore.ALL && !p.isOp()) {
             UNPROVEN.put(g.uuid, g.held); // stays until the owner says that it is them
@@ -347,10 +370,9 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
         } else if (g.rights != LoginStore.ALL) prove(p, g.rights); // made an operator meanwhile
         release(p, g);
         p.clearTitle();
-        p.sendActionBar(Component.empty());
         p.updateCommands();
         int wrong = tries.clear(g.key);
-        Msg.ok(p, "You are logged in. Have fun!");
+        if (!registered) Msg.ok(p, "You are logged in. Have fun!");
         if (wrong > 0) Msg.info(p, "Wrong passwords typed for your name since last time: " + wrong + ". If that was not you, choose a longer one with /password.");
         if (unproven(g.uuid)) sayUnproven(p);
         if (g.joinMessage != null) Bukkit.getServer().sendMessage(g.joinMessage);
@@ -358,8 +380,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
     }
 
     private static void sayUnproven(Player p) {
-        Msg.info(p, "This name had special rights before it had a password. They wait until the owner makes you an operator again: in the launcher under Players, or with op " + p.getName()
-                + " in the console. A code from there works too: /login <code>.");
+        Msg.info(p, "You are not an operator yet, because anyone could have taken this name. In the launcher: Players, make " + p.getName() + " an operator. In the console: op " + p.getName() + ".");
     }
 
     /** The owner has said that this really is the player the name belongs to. */
@@ -391,7 +412,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
                 continue;
             }
             blind(p);
-            p.sendActionBar(text("§e" + Msg.tr(p, hint(g.step)) + " §7(" + (g.until - now) + ")"));
+            title(p, g);
         }
     }
 
@@ -407,19 +428,23 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
         return LegacyComponentSerializer.legacySection().deserialize(legacy);
     }
 
-    /** Says what to type now. */
+    /** Stays on the screen, renewed every second, until they are logged in. */
+    private void title(Player p, Typist t) {
+        p.showTitle(Title.title(text("§b" + Msg.tr(p, t.step == Step.ENTER ? "Welcome back!" : "Welcome!")), text("§e" + Msg.tr(p, hint(t.step))),
+                Title.Times.times(Duration.ZERO, Duration.ofSeconds(3), Duration.ZERO)));
+    }
+
+    /** Says what to type now. A guest reads the short form on the screen, so the chat only has what does not fit there. */
     private void ask(Player p, Typist t) {
-        if (t.guest) {
-            p.showTitle(Title.title(text("§b" + Msg.tr(p, "Welcome!")), text("§7" + Msg.tr(p, hint(t.step))),
-                    Title.Times.times(Duration.ZERO, Duration.ofSeconds(6), Duration.ofSeconds(1))));
-        }
+        if (t.guest) title(p, t);
         switch (t.step) {
             case CODE -> Msg.info(p, "This name needs a code first. The owner gets one in the launcher under Players, or with /password code " + t.name + " in the console. Then type /login <code>.");
-            case NEW -> Msg.info(p, t.guest ? "Choose a password: /register <password>. Nobody else sees it. Take one that you use nowhere else."
+            case NEW -> Msg.info(p, t.guest ? "Nobody else sees your password. Take one that you use nowhere else."
                     : "Type your new password in chat. Nobody else sees it. Take one that you use nowhere else.");
             case AGAIN -> Msg.info(p, "Type the same password again.");
-            case ENTER -> Msg.info(p, t.guest ? "Welcome back! Type /login <password>. Forgotten? Ask the owner of the server for a code and type /login <code>."
-                    : "Type your old password in chat, or cancel.");
+            case ENTER -> {
+                if (!t.guest) Msg.info(p, "Type your old password in chat, or cancel.");
+            }
         }
     }
 
@@ -544,8 +569,8 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
                     return;
                 }
                 hash(p, t, () -> PasswordHash.matches(text, t.entry.hash()), right -> {
-                    if (!right) wrong(p, t, "Wrong password.");
-                    else if (t.guest) enter(p, t);
+                    if (!right) wrong(p, t, t.guest ? "Wrong password. Forgotten? Ask the owner of the server for a code and type /login <code>." : "Wrong password.");
+                    else if (t.guest) enter(p, t, false);
                     else next(p, t, Step.NEW);
                 });
             }
@@ -605,7 +630,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
             codes.used(t.key);
             changing.remove(t.uuid);
             Msg.ok(p, t.guest ? "Your password is saved. Next time: /login <password>." : "Your password is saved.");
-            if (t.guest) enter(p, t);
+            if (t.guest) enter(p, t, true);
         });
     }
 

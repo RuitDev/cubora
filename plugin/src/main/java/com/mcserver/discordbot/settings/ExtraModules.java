@@ -34,6 +34,7 @@ public final class ExtraModules {
 
         module(r, "hub", "Hub", "A lobby world with figures for the game modes and an endless parkour: /hub.");
         bool(r, "hub.on-join", true, "Players arrive at the hub when they join. The hub remembers where they were.");
+        bool(r, "hub.figures", true, "Figures in the hub that lead to the game modes. The compass leads there too.");
         bool(r, "hub.auto-npcs", true, "Game modes that are switched on get a figure in the ready-made hub by themselves.");
         bool(r, "hub.always-day", true, "The sun stays up in the hub.");
         bool(r, "hub.protect", true, "Nobody can change the ready-made hub, except staff in creative mode or with /hub edit.");
@@ -106,7 +107,8 @@ public final class ExtraModules {
         bool(r, "sounds.required", false, "Players who do not want the sounds can not play here.");
         r.define(SettingDefinition.string("sounds.address", "sounds", "", 300, null, "Web address of the sound pack. Only needed behind a proxy such as Velocity."));
 
-        module(r, "login", "Password login", "With online mode off: /register <password> the first time, then /login <password>.");
+        module(r, "login", "Password login", "/register <password> the first time, then /login <password> at every join.");
+        bool(r, "login.everyone", true, "Also asks players whose Minecraft or Xbox account was checked already.");
         integer(r, "login.seconds", 120, 20, 900, "Seconds to log in after joining.");
         integer(r, "login.min-length", 6, 4, 32, "Shortest password.");
         integer(r, "login.tries", 5, 2, 20, "Wrong passwords before the name has to wait, each time longer.");

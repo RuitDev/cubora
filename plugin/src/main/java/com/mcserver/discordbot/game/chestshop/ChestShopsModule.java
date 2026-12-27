@@ -5,6 +5,7 @@ import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.audit.AuditLog;
 import com.mcserver.discordbot.game.economy.EconomyService;
+import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.gui.Items;
 import com.mcserver.discordbot.game.gui.MenuManager;
 import com.mcserver.discordbot.game.progress.RewardSpec;
@@ -13,6 +14,7 @@ import com.mcserver.discordbot.game.util.Durations;
 import com.mcserver.discordbot.game.util.Inventories;
 import com.mcserver.discordbot.game.util.Lookup;
 import com.mcserver.discordbot.game.util.Money;
+import com.mcserver.discordbot.game.util.JoinNotes;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.util.Tasks;
 import com.mcserver.discordbot.settings.SettingsService;
@@ -282,7 +284,7 @@ public final class ChestShopsModule implements CommandExecutor, TabCompleter {
         }
         if (s.owner().equals(p.getUniqueId())) {
             if (!sign) return false; // their own chest: it opens
-            MenuManager.open(p, managePage(s.id()));
+            manage(p, s.id());
             return true;
         }
         if (!sign && p.isSneaking() && p.hasPermission(ADMIN)) {
@@ -291,7 +293,7 @@ public final class ChestShopsModule implements CommandExecutor, TabCompleter {
         }
         String no = refusal(p);
         if (no != null) Msg.err(p, no);
-        else MenuManager.open(p, tradePage(s.id()));
+        else MenuManager.openItems(p, tradePage(s.id()));
         return true;
     }
 
@@ -348,32 +350,52 @@ public final class ChestShopsModule implements CommandExecutor, TabCompleter {
         return ShopCatalog.tax(cents, settings.getInt("chestshops.tax-percent"));
     }
 
-    private MenuManager.Page managePage(long id) {
-        return p -> {
-            ShopBook.Shop s = book.byId(id);
-            Inventory in = s == null ? null : chest(s);
-            ItemStack like = goods.get(id);
-            if (in == null) return null;
-            MenuManager.Menu m = new MenuManager.Menu("Your shop", 3);
-            m.set(4, icon(s, like == null ? List.of("§cThis item can't be read any more") : List.of("§7In stock: " + count(in, like), "§7Room for: " + room(in, like))), null);
-            m.set(10, Items.make(Material.LIME_DYE, 1, s.sell() > 0 ? "§aPlayers buy " + s.lot() + " for " + fmt(s.sell()) : "§7Players can't buy here",
-                    List.of("§7Change it with", "§f/chestshop set sell <price or off>")), null);
-            m.set(12, Items.make(Material.ORANGE_DYE, 1, s.buy() > 0 ? "§6Players sell " + s.lot() + " for " + fmt(s.buy()) : "§7Players can't sell here",
-                    List.of("§7Change it with", "§f/chestshop set buy <price or off>")), null);
-            m.set(14, Items.make(Material.WRITABLE_BOOK, "§eLast sales", "§7Click to see them in chat"), e -> {
-                MenuManager.close(p);
-                sales(p);
-            });
-            m.set(16, Items.make(Material.TNT, "§cClose this shop", "§7Shift-click. The chest and what is in it stay"), e -> {
-                if (!e.isShiftClick()) return;
-                ShopBook.Shop now = book.byId(id);
-                MenuManager.close(p);
-                if (now == null || !mayManage(p, now)) return;
-                close(now, null);
-                Msg.ok(p, "The shop is closed. The chest and what is in it are still yours.");
-            });
-            return m;
-        };
+    private void manage(Player viewer, long id) {
+        ShopBook.Shop s = book.byId(id);
+        Inventory in = s == null ? null : chest(s);
+        if (in == null) {
+            MenuManager.close(viewer);
+            return;
+        }
+        ItemStack like = goods.get(id);
+        Dialogs.Screen screen = Dialogs.screen("Your shop");
+        if (like != null) screen.item(like.asQuantity(Math.min(s.lot(), like.getMaxStackSize()))).text(s.lot() + "x " + s.label() + ". In stock: " + count(in, like) + ", room for " + room(in, like) + ".");
+        else screen.text("§cThis item can't be read any more.");
+        screen.button("Players buy: " + (s.sell() > 0 ? fmt(s.sell()) : "off"), Material.LIME_DYE, p -> askPrice(p, id, "sell", s.sell()));
+        screen.button("Players sell: " + (s.buy() > 0 ? fmt(s.buy()) : "off"), Material.ORANGE_DYE, p -> askPrice(p, id, "buy", s.buy()));
+        screen.button("Last sales", "Shown in chat.", Material.WRITABLE_BOOK, p -> {
+            MenuManager.close(p);
+            sales(p);
+        });
+        screen.button("§cClose this shop", Material.TNT, p -> Dialogs.confirm(p, "Close this shop?", "The chest and what is in it stay yours.", "§cClose it", q -> {
+            ShopBook.Shop now = book.byId(id);
+            MenuManager.close(q);
+            if (now == null || !mayManage(q, now)) return;
+            close(now, null);
+            Msg.ok(q, "The shop is closed. The chest and what is in it are still yours.");
+        }, q -> manage(q, id)));
+        screen.open(viewer);
+    }
+
+    private void askPrice(Player viewer, long id, String way, long now) {
+        ShopBook.Shop s = book.byId(id);
+        if (s == null) return;
+        Dialogs.Screen screen = Dialogs.screen(way.equals("sell") ? "Players buy here" : "Players sell here").field("price", "Price for " + s.lot(), now > 0 ? java.math.BigDecimal.valueOf(now, 2).stripTrailingZeros().toPlainString() : "").submit("Save", Material.LIME_DYE, (p, values) -> {
+            OptionalLong price = Money.parse(values.getOrDefault("price", ""));
+            if (price.isEmpty() || price.getAsLong() <= 0) Msg.err(p, "That is not a price.");
+            else setPrice(p, id, way, price.getAsLong());
+            manage(p, id);
+        });
+        if (now > 0) screen.button("Turn off", Material.BARRIER, p -> {
+            setPrice(p, id, way, 0);
+            manage(p, id);
+        });
+        screen.back(p -> manage(p, id)).open(viewer);
+    }
+
+    private void setPrice(Player p, long id, String way, long cents) {
+        ShopBook.Shop s = book.byId(id);
+        if (s != null && mayManage(p, s)) price(p, s, way, cents);
     }
 
     // ---- trading
@@ -489,7 +511,7 @@ public final class ChestShopsModule implements CommandExecutor, TabCompleter {
             List<String> parts = new ArrayList<>();
             if (a.sold() > 0) parts.add(a.sold() + (a.sold() == 1 ? " sale" : " sales") + " brought you " + fmt(a.earned()));
             if (a.bought() > 0) parts.add("you bought " + a.bought() + (a.bought() == 1 ? " time" : " times") + " for " + fmt(a.spent()));
-            Msg.info(p, "Your chest shops while you were away: " + String.join(", ", parts) + ". /chestshop log");
+            JoinNotes.add(p, "Your chest shops: " + String.join(", ", parts) + ". /chestshop log");
         });
     }
 
@@ -667,8 +689,12 @@ public final class ChestShopsModule implements CommandExecutor, TabCompleter {
             return;
         }
         ShopBook.Shop s = looking(p);
-        if (s == null) return;
-        ShopBook.Shop next = way.equals("sell") ? s.priced(price.getAsLong(), s.buy()) : s.priced(s.sell(), price.getAsLong());
+        if (s != null) price(p, s, way, price.getAsLong());
+    }
+
+    /** @param cents 0 stops selling or buying */
+    private void price(Player p, ShopBook.Shop s, String way, long cents) {
+        ShopBook.Shop next = way.equals("sell") ? s.priced(cents, s.buy()) : s.priced(s.sell(), cents);
         String problem = ShopBook.problem(next.sell(), next.buy());
         if (problem != null) {
             Msg.err(p, problem);
@@ -677,7 +703,7 @@ public final class ChestShopsModule implements CommandExecutor, TabCompleter {
         book.put(next);
         write(next);
         db.async(() -> store.prices(next.id(), next.sell(), next.buy()));
-        if (!s.owner().equals(p.getUniqueId())) audit.record(p.getName(), "chestshop.price", s.ownerName(), way + " " + text + ", " + where(s));
+        if (!s.owner().equals(p.getUniqueId())) audit.record(p.getName(), "chestshop.price", s.ownerName(), way + " " + (cents == 0 ? "off" : fmt(cents)) + ", " + where(s));
         Msg.ok(p, "Saved: " + next.lot() + "x " + next.label() + (next.sell() > 0 ? ", players buy for " + fmt(next.sell()) : "") + (next.buy() > 0 ? ", players sell for " + fmt(next.buy()) : "") + ".");
     }
 

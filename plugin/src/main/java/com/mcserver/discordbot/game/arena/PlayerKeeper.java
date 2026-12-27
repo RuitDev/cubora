@@ -221,10 +221,21 @@ public final class PlayerKeeper implements Listener {
         if (h != null && holds(p)) giveBack(p, h, false);
     }
 
+    private java.util.function.BiPredicate<Player, Location> lands = (p, to) -> false;
+
+    /** @param rule where a player in a match may land with an ender pearl */
+    void lands(java.util.function.BiPredicate<Player, Location> rule) {
+        lands = rule;
+    }
+
+    private boolean pearl(PlayerTeleportEvent e) {
+        return e.getCause() == PlayerTeleportEvent.TeleportCause.ENDER_PEARL && e.getTo() != null && lands.test(e.getPlayer(), e.getTo());
+    }
+
     /** Runs last, so a rule that refuses teleports (a fight, a world list) cannot trap someone in an arena. */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onTeleport(PlayerTeleportEvent e) {
-        if (moving) e.setCancelled(false);
+        if (moving || pearl(e)) e.setCancelled(false);
         else if (busy(e.getPlayer())) e.setCancelled(true);
     }
 

@@ -12,23 +12,18 @@ import com.mcserver.discordbot.settings.SettingsService;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
 import org.bukkit.Location;
-import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -42,7 +37,6 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
 
     public static final String ID = "mainrules";
     private static final String CHANGE = "cubora.mainrules.change";
-    private static final long ASK_AFTER_TICKS = 25 * 20;
 
     public enum Rule {
         KEEP_INVENTORY("Keep inventory", "Keep inventory is on: you keep your items and XP when you die.", "Keep inventory is off: you drop your items when you die."),
@@ -88,7 +82,6 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
     private final WorldsModule worlds;
     private final AuditLog audit;
     private final SideGuard guard;
-    private final NamespacedKey asked;
     private BukkitTask clock;
     /** What the keep inventory setting said when it was last carried out. */
     private boolean kept;
@@ -99,7 +92,6 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
         this.modules = modules;
         this.worlds = worlds;
         this.audit = audit;
-        this.asked = new NamespacedKey(plugin, "keep_inventory_asked");
         this.guard = new SideGuard(plugin, (w, side) -> {
             Rule rule = side == World.Environment.NETHER ? Rule.NETHER : Rule.END;
             return worlds.sideOpen(w, side) ? null : rule.text(false);
@@ -171,7 +163,6 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
             ModuleManager.Result needed = modules.setEnabled(ID, true, actor);
             if (!needed.ok()) return needed;
         }
-        first().getPersistentDataContainer().set(asked, PersistentDataType.BYTE, (byte) 1);
         String value = on ? "on" : "off";
         if (world != null && !worlds.views().isEmpty()) {
             ModuleManager.Result done = worlds.change(world, rule.id(), value, actor);
@@ -198,27 +189,6 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
         for (Player p : Bukkit.getOnlinePlayers()) if (world == null || worlds.at(p).equals(world)) Msg.info(p, rule.text(on));
     }
 
-    // ---- asking the owner once
-
-    @EventHandler
-    public void onJoin(PlayerJoinEvent e) {
-        UUID who = e.getPlayer().getUniqueId();
-        if (!open()) return;
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            Player p = Bukkit.getPlayer(who);
-            if (p == null || !p.hasPermission(CHANGE) || !open() || com.mcserver.discordbot.game.login.LoginModule.waiting(p)) return;
-            first().getPersistentDataContainer().set(asked, PersistentDataType.BYTE, (byte) 1);
-            Msg.info(p, "What happens to your things when you die? You can change this at any time with /keepinventory.");
-            Clickable.button(p, "Everyone keeps items and XP.", "[Keep inventory]", "/keepinventory on all");
-            Clickable.button(p, "Items drop on the ground, as usual.", "[Drop items]", "/keepinventory off all");
-        }, ASK_AFTER_TICKS);
-    }
-
-    /** Whether nobody chose yet, here or in the launcher. */
-    private boolean open() {
-        return clock != null && settings.stored(Rule.KEEP_INVENTORY.key()) == null && !keeps(first()) && !first().getPersistentDataContainer().has(asked, PersistentDataType.BYTE);
-    }
-
     // ---- /keepinventory, /nether, /end
 
     @Override
@@ -230,6 +200,9 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
         String word = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         if (!word.equals("on") && !word.equals("off")) {
             Msg.info(sender, rule.text(is(here, rule)));
+            if (rule != Rule.KEEP_INVENTORY && is(here, rule) && settings.isModuleEnabled("unlocks") && settings.getInt("unlocks." + command.getName().toLowerCase(Locale.ROOT) + "-day") > 1) {
+                Msg.info(sender, "It has a day of its own: /unlocks");
+            }
             if (!sender.hasPermission(CHANGE)) return true;
             boolean next = !is(here, rule);
             String button = next ? "[Turn on]" : "[Turn off]";

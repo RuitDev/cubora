@@ -10,9 +10,9 @@
 
 Your own Minecraft server on your own computer: one address for your friends, and your phone as the remote. Friends on phones and Windows (Bedrock edition) can join, and so can players without a Microsoft account. Play plain survival, or a world where everyone is ten times smaller.
 
-<a href="https://github.com/botikaolife/cubora/releases/latest/download/Cubora-Launcher-Windows.exe"><img src="docs/images/download-windows.svg" width="420" alt="Download Cubora for Windows"></a>
+<a href="https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Launcher-Windows.exe"><img src="docs/images/download-windows.svg" width="420" alt="Download Cubora for Windows"></a>
 
-<a href="https://github.com/botikaolife/cubora/releases/latest/download/Cubora-Phone.apk"><img src="docs/images/download-android.svg" width="420" alt="Download the Cubora server manager for Android"></a>
+<a href="https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Phone.apk"><img src="docs/images/download-android.svg" width="420" alt="Download the Cubora server manager for Android"></a>
 
 **Windows:** one click downloads the `.exe`. Windows warns about it: press **More info**, then **Run anyway**.
 
@@ -26,11 +26,11 @@ There is no signed version yet.
 
 [Mac, Linux and other downloads](#download)
 
-[![Release](https://img.shields.io/github/v/release/botikaolife/cubora?include_prereleases&label=release&color=6cc24a)](https://github.com/botikaolife/cubora/releases/latest)
+[![Release](https://img.shields.io/github/v/release/RuitDev/cubora?include_prereleases&label=release&color=6cc24a)](https://github.com/RuitDev/cubora/releases/latest)
 [![Paper 1.20.1+](https://img.shields.io/badge/Paper-1.20.1%20and%20newer-6cc24a)](docs/COMPATIBILITY.md)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-6cc24a)](NOTICE.md)
 
-[Features](#what-is-in-it) · [Guide](docs/LAUNCHER.md) · [Translate](#help-translate-it-takes-one-file) · [Report a problem](https://github.com/botikaolife/cubora/issues) · [Help build it](#help-build-it)
+[Features](#what-is-in-it) · [Guide](docs/LAUNCHER.md) · [Translate](#help-translate-it-takes-one-file) · [Report a problem](https://github.com/RuitDev/cubora/issues) · [Help build it](#help-build-it)
 
 <sub>Social</sub><br>
 <a href="https://discord.gg/YEbB3juR5r"><img src="docs/images/discord.svg" width="190" alt="Cubora on Discord"></a>
@@ -52,7 +52,7 @@ Your server stays on your computer. The phone only controls it, like a remote.
 
 1. **On the computer,** open **Phone control** in the launcher and switch it on. To use it away from home, switch on **From anywhere** too.
 2. **Press Pair a phone** and scan the code with the camera of your phone.
-3. **Tap Connect.** It works in the browser (add it to the home screen), and on Android also [as an app](https://github.com/botikaolife/cubora/releases/latest/download/Cubora-Phone.apk), which needs From anywhere.
+3. **Tap Connect.** It works in the browser (add it to the home screen), and on Android also [as an app](https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Phone.apk), which needs From anywhere.
 
 What you can do from there:
 
@@ -84,13 +84,13 @@ The computer has to be on, with the launcher open.
 
 | Windows | Mac | Linux |
 |---|---|---|
-| [**Download for Windows**](https://github.com/botikaolife/cubora/releases/latest/download/Cubora-Launcher-Windows.exe) | [**Apple chip (M1 or newer)**](https://github.com/botikaolife/cubora/releases/download/v1.0.0-beta.7/Cubora-Launcher-macOS-arm64.dmg) · [**Intel**](https://github.com/botikaolife/cubora/releases/download/v1.0.0-beta.7/Cubora-Launcher-macOS-x64.dmg) | [**Ubuntu, Debian, Mint**](https://github.com/botikaolife/cubora/releases/latest/download/Cubora-Launcher-Linux.deb) · [**Other**](https://github.com/botikaolife/cubora/releases/latest/download/Cubora-Launcher-Linux.AppImage) |
+| [**Download for Windows**](https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Launcher-Windows.exe) | [**Apple chip (M1 or newer)**](https://github.com/RuitDev/cubora/releases/download/v1.0.0-beta.7/Cubora-Launcher-macOS-arm64.dmg) · [**Intel**](https://github.com/RuitDev/cubora/releases/download/v1.0.0-beta.7/Cubora-Launcher-macOS-x64.dmg) | [**Ubuntu, Debian, Mint**](https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Launcher-Linux.deb) · [**Other**](https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Launcher-Linux.AppImage) |
 
-**At a hosting provider, or on a Paper server you already have:** you only need the plugin, [**download it here**](https://github.com/botikaolife/cubora/releases/latest/download/cubora.jar).
+**At a hosting provider, or on a Paper server you already have:** you only need the plugin, [**download it here**](https://github.com/RuitDev/cubora/releases/latest/download/cubora.jar).
 
-**On your phone:** scanning the code in the launcher needs no download. Android users can also [**download the app**](https://github.com/botikaolife/cubora/releases/latest/download/Cubora-Phone.apk).
+**On your phone:** scanning the code in the launcher needs no download. Android users can also [**download the app**](https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Phone.apk).
 
-> **This is a beta.** Try it on a new server first, keep backups, and [tell us](https://github.com/botikaolife/cubora/issues) what breaks.
+> **This is a beta.** Try it on a new server first, keep backups, and [tell us](https://github.com/RuitDev/cubora/issues) what breaks.
 
 ## Start in five minutes
 
@@ -143,7 +143,7 @@ Mix several in one world, or let chance draw a new one every 20 minutes ([guide]
 ### Game modes and worlds
 
 - **Several worlds on one server,** each with its own rules, features and items ([guide](docs/WORLDS.md))
-- **Game modes:** Survival, Lifesteal, Hardcore, Skyblock, One Block, Creative, building plots, Prison mines, Land claim, Roleplay
+- **Game modes:** Survival, Lifesteal, Hardcore, Crystal SMP, Manhunt, Challenges, Skyblock, One Block, Creative, Creative Plots, Parkour, Prison mines, Team Land Claims, Roleplay, or one of your own
 - **A lobby:** a ready-built village with figures that take you to each game mode, and an endless parkour. Or bring your own build
 - **Ready-made server types** that switch on what fits together, or your own mix
 
@@ -177,7 +177,7 @@ Mix several in one world, or let chance draw a new one every 20 minutes ([guide]
 
 ### Safe and in your hands
 
-- **Protection:** land claims, block history with undo, spawn protection, chat filter, whitelist, password login for servers with online mode off
+- **Protection:** Land Claims, block history with undo, spawn protection, chat filter, whitelist, password login for servers with online mode off
 - **For your helpers:** reports, warnings, mutes, appeals, maintenance mode, an activity log
 - **Backups, health and security checks**
 - **Your own commands, menus and automations** without programming, and [addons](docs/ADDONS.md) with it
@@ -205,7 +205,7 @@ You don't have to know Java. Translating, testing a Minecraft version and improv
 To build the plugin yourself you need JDK 17 or newer and Maven:
 
 ```bash
-git clone https://github.com/botikaolife/cubora.git
+git clone https://github.com/RuitDev/cubora.git
 cd cubora/plugin
 mvn -B -q verify     # makes target/cubora.jar
 ```

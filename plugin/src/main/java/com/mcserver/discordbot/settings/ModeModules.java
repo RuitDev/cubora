@@ -55,7 +55,8 @@ public final class ModeModules {
         module(r, "plots", "Creative plots", "A plot world where players claim, share and reset building plots: /plot.");
         integer(r, "plots.size", 64, 16, 200, "How long a side of a plot is, in blocks. For a plot world that is there already it counts after starting that world over, which works while nobody has a plot.");
         integer(r, "plots.road", 5, 3, 15, "How wide the roads between plots are, in blocks. Like the size, it counts for a new plot world.");
-        integer(r, "plots.max", 2, 1, 100, "Plots one player may own.");
+        integer(r, "plots.max", 2, 1, 100, "Plots one player may own. Two next to each other are joined: the road between them belongs to the owner too.");
+        integer(r, "plots.limit", 0, 0, 10000, "How many plots there are for everyone together. 0 means no limit.");
         bool(r, "plots.creative", true, "Creative mode in the plot world; survival items are kept aside and returned.");
         bool(r, "plots.always-day", true, "The sun stays up in the plot world. With the worlds feature it is a rule of that world instead.");
         bool(r, "plots.explosions", false, "TNT and other explosions work in the plot world in creative mode. With the worlds feature it is a rule of that world instead.");
@@ -85,13 +86,13 @@ public final class ModeModules {
         integer(r, "mines.prestige-max", 10, 1, 1000, "Highest prestige.");
         integer(r, "mines.prestige-cost-percent", 50, 0, 1000, "Each prestige makes rank-ups this much more expensive.");
 
-        module(r, "factions", "Land claim", "Teams claim land and fight over it: power, allies, enemies, optional raids. /landclaim.");
-        integer(r, "factions.create-cost", 0, 0, 1_000_000_000L, "Money it costs to start a land claim team (needs the economy module).");
-        integer(r, "factions.max-members", 20, 1, 500, "Players in one land claim team.");
+        module(r, "factions", "Team Land Claims", "Teams claim land and fight over it: power, allies, enemies, optional raids. /landclaim.");
+        integer(r, "factions.create-cost", 0, 0, 1_000_000_000L, "Money it costs to start a team (needs the economy module).");
+        integer(r, "factions.max-members", 20, 1, 500, "Players in one team.");
         integer(r, "factions.max-power", 10, 1, 1000, "Power one player can have. A team can hold one chunk per power.");
         integer(r, "factions.death-power", 2, 0, 1000, "Power lost by dying.");
         integer(r, "factions.power-minutes", 60, 1, 10080, "Minutes to regain one power.");
-        r.define(SettingDefinition.string("factions.blocked-worlds", "factions", "", 200, null, "Worlds where land claim teams cannot claim land, comma separated."));
+        r.define(SettingDefinition.string("factions.blocked-worlds", "factions", "", 200, null, "Worlds where teams cannot claim land, comma separated."));
         bool(r, "factions.friendly-fire", false, "Members and allies can hurt each other.");
         bool(r, "factions.block-explosions", true, "Explosions do not break a team's land.");
         bool(r, "factions.raids", false, "Enemies can take land from a team that holds more land than its power.");

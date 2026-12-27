@@ -7,8 +7,6 @@ import com.mcserver.discordbot.game.audit.AuditLog;
 import com.mcserver.discordbot.game.combat.OldCombatModule;
 import com.mcserver.discordbot.game.group.AskLimits;
 import com.mcserver.discordbot.game.group.Clickable;
-import com.mcserver.discordbot.game.gui.Items;
-import com.mcserver.discordbot.game.gui.MenuManager;
 import com.mcserver.discordbot.game.mode.BlockJobs;
 import com.mcserver.discordbot.game.mode.KeptState;
 import com.mcserver.discordbot.game.mode.ModeWorlds;
@@ -62,6 +60,8 @@ import java.util.function.Function;
  */
 public final class ArenasModule implements CommandExecutor, TabCompleter {
 
+    /** The world of the duels from /duels. */
+    public static final String DUELS = Duels.WORLD;
     public static final String PLAY = "cubora.arenas";
     public static final String ADMIN = "cubora.arenas.admin";
     private static final long INVITE_MILLIS = 60_000;
@@ -115,6 +115,10 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         this.busyElsewhere = busyElsewhere;
         this.menuDuels = new Duels(plugin, this, settings);
         this.oldFighting = OldCombatModule.forMatches(plugin, settings);
+        keeper.lands((p, to) -> {
+            Match m = matchOf(p.getUniqueId());
+            return m != null && m.mayLand(p, to);
+        });
     }
 
     public List<Listener> listeners() {
@@ -191,6 +195,12 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
 
     Match matchOf(UUID player) {
         for (Match m : matches.values()) if (m.has(player)) return m;
+        return null;
+    }
+
+    /** The duel with blocks that is fought at this place, or null. */
+    Match duelAt(Location at) {
+        for (Match m : matches.values()) if (m.ground != null && m.contains(at)) return m;
         return null;
     }
 
@@ -272,19 +282,19 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
      * called off.
      */
     public Match play(Arena a, List<Player> players, Long eventId, Consumer<Match.Result> done) {
-        return play(a, players, eventId, done, null);
+        return play(a, players, eventId, done, null, null, null);
     }
 
     /** A duel from /duels: with a kit of its own, and {@code over} runs when it has ended. */
-    void fight(Arena a, List<Player> players, Consumer<Player> outfit, Runnable over) {
-        play(a, players, null, result -> over.run(), outfit);
+    void fight(Arena a, List<Player> players, DuelKit kit, DuelGround ground, Consumer<Player> outfit, Consumer<Match.Result> over) {
+        play(a, players, null, over, outfit, kit, ground);
     }
 
     boolean reserved(Arena a) {
         return reserved.contains(a.id);
     }
 
-    private Match play(Arena a, List<Player> players, Long eventId, Consumer<Match.Result> done, Consumer<Player> outfit) {
+    private Match play(Arena a, List<Player> players, Long eventId, Consumer<Match.Result> done, Consumer<Player> outfit, DuelKit kit, DuelGround ground) {
         for (Player p : players) unqueue(p.getUniqueId());
         starting.remove(a.id);
         Match match = new Match(a, Bukkit.getWorld(a.world), eventId, keeper, new Match.Rules((int) settings.getInt("arenas.countdown-seconds"),
@@ -297,6 +307,8 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         });
         matches.put(a.id, match);
         match.outfit = outfit;
+        match.duel = kit;
+        match.ground = ground;
         if (a.game.breaksFloor()) db.async(() -> store.dirty(a.id, true));
         match.prepare(players);
         return match;
@@ -324,8 +336,10 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
             }
         });
         if (r.eventId() == null && !winners.isEmpty() && settings.getBoolean("arenas.announce")) {
-            Bukkit.broadcast(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(
-                    "§8[§b" + r.arena().game.label + "§8] §f" + String.join(", ", winners.stream().map(r.names()::get).toList()) + " §7won in " + r.arena().name + "."));
+            var news = net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(
+                    "§8[§b" + r.arena().game.label + "§8] §f" + String.join(", ", winners.stream().map(r.names()::get).toList()) + " §7won in " + r.arena().name + ".");
+            // Those who played know already.
+            for (Player p : Bukkit.getOnlinePlayers()) if (!r.names().containsKey(p.getUniqueId())) p.sendMessage(news);
         }
         onResult.accept(r);
     }
@@ -473,7 +487,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 switch (sub) {
-                    case "menu" -> menu(p);
+                    case "menu" -> menu.accept(p);
                     case "join" -> {
                         Arena a = pick(arg);
                         if (a == null) Msg.err(p, arg.isEmpty() ? "Usage: /arena join <arena or game>" : "There is no open arena for that. See /arena list.");
@@ -545,25 +559,28 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         for (Arena a : sorted()) if (a.open || to.hasPermission(ADMIN)) Msg.info(to, "§f" + a.name + " §7" + a.game.label + ", " + a.min + " to " + a.max + " players: " + state(a));
     }
 
-    private void menu(Player p) {
-        if (arenas.values().stream().noneMatch(this::usable)) {
-            list(p);
-            return;
-        }
-        MenuManager.open(p, MenuManager.paged("Arenas", () -> {
-            List<MenuManager.Entry> entries = new ArrayList<>();
-            for (Arena a : sorted()) {
-                if (!usable(a)) continue;
-                boolean running = matches.containsKey(a.id);
-                entries.add(new MenuManager.Entry(Items.make(Material.valueOf(a.game.icon), 1, "§b" + a.name, List.of("§7" + a.game.label + ", " + a.min + " to " + a.max + " players",
-                        "§7" + a.game.how, state(a), "§eLeft click to join" + (running ? ", right click to watch" : ""))), e -> {
-                    MenuManager.close(p);
-                    if (e.isRightClick() && running) watch(p, a.name);
-                    else join(p, a);
-                }));
-            }
-            return entries;
-        }));
+    private Consumer<Player> menu = this::list;
+
+    /** @param screen what {@code /arena} opens */
+    public void menu(Consumer<Player> screen) {
+        menu = screen;
+    }
+
+    Duels duels() {
+        return menuDuels;
+    }
+
+    /** What the player waits for, in an arena's line or for a duel, or null. */
+    String waitsFor(Player p) {
+        Long line = queue.of(p.getUniqueId());
+        Arena a = line == null ? null : arenas.get(line);
+        return a != null ? a.game.label : menuDuels.waitsFor(p.getUniqueId());
+    }
+
+    /** Takes the player out of every line. */
+    void stopWaiting(Player p) {
+        unqueue(p.getUniqueId());
+        menuDuels.stopWaiting(p.getUniqueId());
     }
 
     private void stats(Player p) {
@@ -600,7 +617,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
 
     /** The name to answer when it was left out: with one open challenge it is clear who is meant. */
     private String onlyChallenger(Player p) {
-        List<String> asked = Bukkit.getOnlinePlayers().stream().filter(o -> duels.isOpen(p.getUniqueId(), o.getUniqueId())).map(o -> o.getName()).toList();
+        List<String> asked = Bukkit.getOnlinePlayers().stream().filter(o -> duels.isOpen(p.getUniqueId(), o.getUniqueId()) || menuDuels.asks(p, o)).map(o -> o.getName()).toList();
         return asked.size() == 1 ? asked.get(0) : "";
     }
 
@@ -610,6 +627,12 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         Player other = Bukkit.getPlayerExact(answer ? args.length == 2 ? args[1] : onlyChallenger(p) : args.length == 1 ? args[0] : "");
         if (other == null || other == p || !p.canSee(other)) {
             Msg.err(p, "Usage: /duel <online player>, or /duel accept|deny [player] to answer a challenge");
+            return;
+        }
+        // With the menu on a duel has a kit, so the kits come first.
+        if (menuDuels.kits() && (answer ? menuDuels.asks(p, other) : true)) {
+            if (answer) menuDuels.command(p, new String[] {sub, other.getName()});
+            else menuDuels.open(p, other.getName(), null);
             return;
         }
         if (sub.equals("deny") && answer) {

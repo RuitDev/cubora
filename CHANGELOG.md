@@ -1,6 +1,61 @@
 # Changelog
 
-## Unreleased
+## [1.0.0-beta.11] - 2026-12-27
+
+A new setup, new menus, Crystal SMP and Parkour, and a Discord server that builds itself. Still a **beta**: keep backups.
+
+### Updating from beta 10
+- Let the launcher update itself on the Launcher page. Then update the server's plugin on the Updates page, with the server off.
+- The project moved to **github.com/RuitDev/cubora**. The page for phones moved too, so a phone that uses it has to be connected again after updating.
+- Password login now asks at every join. If you had it on, tell your friends.
+
+### Launcher
+- The setup is five short steps. Modes are in four categories (Survival, Skyblock, Creative, Minigames), and you can make a mode of your own.
+- The Nether, the End, iron, diamond, netherite and the elytra can each be open, open on a later day, or stay locked.
+- Home shows how to join first, then how the server is doing, phone control and the console.
+- **Start over** on the Worlds page gives any world a new map, also from a seed you paste. A server with one plain world has it too.
+- One button builds the whole Discord server once the bot is invited. It deletes the old channels, after asking.
+- Own sounds has its own place in the menu. Features of a world are short buttons by category.
+- Far fewer explanations on every page; what is left is behind a small question mark.
+- Fixed: the Worlds page on the phone did not open while the server was on. Switching moderation off in the setup no longer warns when there is no bot.
+- The folder of a new server is named after it. The setup says so when your own name is still missing and the whitelist would keep you out.
+- Without a second language there is no language question at the first start.
+
+### Joining
+- **Password login asks at every join**, also on servers that only let Microsoft accounts in (before, nobody was asked there). `login.everyone` off brings the old way back.
+- **A calm arrival:** no questions or windows pop up any more. Mail, daily reward, deliveries, friend requests and the like come in one line, 15 seconds after joining or logging in.
+
+### Game modes
+- New: **Crystal SMP**, with money, shop, orders, auction house, bounties, homes, `/tpa`, `/rtp` and teams.
+- New: **Parkour** as a game mode with a world of its own.
+- New: game modes of your own. `/worlds`, New game mode: choose what it is like, a name, a picture and what it has.
+- Duels: more kits, among them sword, axe and shield, crystal, potion and bow, beside Bridge and Fireball. `/games` shows every minigame that is switched on.
+- Nothing starts by itself any more: a new Challenges world is quiet until somebody picks one.
+- Walking into the Manhunt world puts you in the waiting area.
+- New worlds start on open, even ground instead of treetops, gorges and frozen seas.
+- Names: Land Claims, Team Land Claims (was Land claim) and Creative Plots. The "Crystal SMP" server profile is gone, since it is a game mode now.
+- One Block says what to do when you arrive, and is no longer called Skyblock in the lobby.
+
+### Lobby
+- Fewer figures: one for each game mode you have, and one for the minigames.
+- `/hub figures` switches each figure on or off.
+
+### Menus
+- Choosing an item is now a tidy chest with glass and category tabs: the shop, buy orders, the auction house and the game modes in the lobby. Everything else is a button screen with pictures and few words.
+- Shop: click an item to buy 1, 16, 64 or any amount, or to sell. Seven categories, with crystal gear first. Sell everything asks first.
+- Orders and the auction house: search, sort and choose any item from a list, and sell by clicking what you carry.
+- `/worlds`, `/challenge`, `/games`, `/duels` and the setup are new screens.
+
+### Creative Plots
+- Plots of one player that lie next to each other are joined by themselves; the road between them becomes part of the plot.
+- New setting `plots.limit`: how many plots the world has in all (0 is no limit).
+- `/worlds renew <world> new <seed>` starts a world over from a seed.
+- Whoever has no plot yet is told on the screen how to get one.
+
+### Discord
+- After you invite the bot, one button builds the whole Discord server. The old channels are deleted and made new instead of renamed. The bot shows the list and asks once before it deletes anything, and the new channels are made first.
+- The bot now writes one welcome message instead of two: how to join, and where to go.
+- "Start here" has a welcome channel, a live server status and the links to Cubora.
 
 ## [1.0.0-beta.10] - 2026-12-27
 
@@ -127,7 +182,7 @@ Take turns running the same server with friends, now with a Google sign-in. Stil
 
 ### Added
 - **Share with Google:** on the Share page, sign in once and invite a friend by email. The newest world then comes before a start and goes back after a stop by itself, on both computers. Cubora sees only the files it made or that you chose for it in your Google Drive.
-- A small website with the privacy policy and terms: https://botikaolife.github.io/cubora/
+- A small website with the privacy policy and terms: https://ruitdev.github.io/cubora/
 
 ## [1.0.0-beta.6] - 2026-12-25
 
@@ -177,7 +232,7 @@ Everything from the first long try of beta 5: an easier setup, joining that work
 
 ## [1.0.0-beta.5] - 2026-12-25
 
-Your phone becomes the remote for your server. Still a **beta**: keep backups. [Everything Cubora can do](https://github.com/botikaolife/cubora#what-is-in-it) is on the front page.
+Your phone becomes the remote for your server. Still a **beta**: keep backups. [Everything Cubora can do](https://github.com/RuitDev/cubora#what-is-in-it) is on the front page.
 
 ### Updating from beta 4
 - Download the launcher once more and run it over the old one, or let the launcher update itself on the Launcher page. Your servers stay as they are.
@@ -240,11 +295,11 @@ Everything from the first tries of beta 3. Still a **beta**.
 
 Still a **beta**: keep backups.
 
-This is what is new. [Everything Cubora can do](https://github.com/botikaolife/cubora#what-is-in-it) is on the front page.
+This is what is new. [Everything Cubora can do](https://github.com/RuitDev/cubora#what-is-in-it) is on the front page.
 
 ### Updating from beta 1 or 2
 - **With the launcher:** close it and run the new installer over the old one. At the next start your server gets the new plugin and everything moves along. A Discord bot token saved on Linux has to be entered once more.
-- **At a hosting provider or on your own Paper server:** delete the plugin's old `.jar` file, then put `cubora.jar` in. [What moves and what to look at](https://github.com/botikaolife/cubora/blob/main/docs/UPGRADING.md#from-100-beta1-or-beta2).
+- **At a hosting provider or on your own Paper server:** delete the plugin's old `.jar` file, then put `cubora.jar` in. [What moves and what to look at](https://github.com/RuitDev/cubora/blob/main/docs/UPGRADING.md#from-100-beta1-or-beta2).
 - **If friends take turns** running the server, everyone needs the new launcher.
 
 ### 😂 Fun with friends
@@ -275,7 +330,7 @@ This is what is new. [Everything Cubora can do](https://github.com/botikaolife/c
 ### 🚀 Launcher
 - **The home page is a dashboard:** players, speed, memory, processor, addresses, and what each world holds.
 - **A clearer setup and a grouped menu:** Game, Friends and Server.
-- **Password login** for servers with online mode off: everyone chooses a password at their first join. [How it works](https://github.com/botikaolife/cubora/blob/main/docs/LAUNCHER.md#online-mode-and-password-login).
+- **Password login** for servers with online mode off: everyone chooses a password at their first join. [How it works](https://github.com/RuitDev/cubora/blob/main/docs/LAUNCHER.md#online-mode-and-password-login).
 - **When a port is taken,** Start offers to stop the other server or to use a free port.
 - **Share and move is now Share,** simpler, and works while the server is on.
 - **Three more themes:** ocean, nether, end.
@@ -283,9 +338,9 @@ This is what is new. [Everything Cubora can do](https://github.com/botikaolife/c
 
 ### 🛠️ Good for everyone
 - **Everything has the new name:** the downloads, `cubora.jar`, `plugins/Cubora`, `/cubora`, `cubora.…` permissions, `%cubora_…%` placeholders and the plugin API.
-- **New licence: AGPL, version 3 or later** (it was MIT). Whoever shares Cubora or a changed version of it, or lets others use a changed version over a network, gives the source code and keeps the credit. Beta 1 and 2 stay under MIT. See [NOTICE.md](https://github.com/botikaolife/cubora/blob/main/NOTICE.md).
-- **Make your own addon:** [a short guide](https://github.com/botikaolife/cubora/blob/main/docs/ADDONS.md) and an example to copy.
-- [Privacy](https://github.com/botikaolife/cubora/blob/main/docs/PRIVACY.md): what the app keeps, and who it talks to.
+- **New licence: AGPL, version 3 or later** (it was MIT). Whoever shares Cubora or a changed version of it, or lets others use a changed version over a network, gives the source code and keeps the credit. Beta 1 and 2 stay under MIT. See [NOTICE.md](https://github.com/RuitDev/cubora/blob/main/NOTICE.md).
+- **Make your own addon:** [a short guide](https://github.com/RuitDev/cubora/blob/main/docs/ADDONS.md) and an example to copy.
+- [Privacy](https://github.com/RuitDev/cubora/blob/main/docs/PRIVACY.md): what the app keeps, and who it talks to.
 
 ### Fixed
 - A new server can be set up even when the Java download site (Adoptium) is down: the launcher then takes Java from Azul.
@@ -328,23 +383,23 @@ Close the launcher and run the new installer over the old one. Servers, worlds a
 - Launcher: a new server starts as **plain Minecraft** instead of a server style. In the setup you add groups of features, or single ones. The same groups are on the Features page.
 
 ### Added
-- Launcher: a **Sounds** page. Play the sounds of the game yourself: record your oink and every pig on the server sounds like you. 47 sounds, up to ten recordings each, from the microphone or a file. Players get them when they join, through the same address as the game (module `sounds`). See [docs/SOUNDS.md](https://github.com/botikaolife/cubora/blob/main/docs/SOUNDS.md).
+- Launcher: a **Sounds** page. Play the sounds of the game yourself: record your oink and every pig on the server sounds like you. 47 sounds, up to ten recordings each, from the microphone or a file. Players get them when they join, through the same address as the game (module `sounds`). See [docs/SOUNDS.md](https://github.com/RuitDev/cubora/blob/main/docs/SOUNDS.md).
 - Launcher: three themes (dark, fully black, light) and a **Developer mode** with a page of technical details, errors, folders and developer documents.
 - Launcher: more game rule switches (PvP, mob spawning, fall damage, healing, respawn, phantoms, advancements), quick buttons on the home page and **Make operator** next to who is playing.
-- Launcher: the memory slider suggests an amount for your number of players, based on [measurements](https://github.com/botikaolife/cubora/blob/main/docs/PERFORMANCE.md).
+- Launcher: the memory slider suggests an amount for your number of players, based on [measurements](https://github.com/RuitDev/cubora/blob/main/docs/PERFORMANCE.md).
 - Launcher: a **desktop widget** (off until you switch it on, on the Home page) with the server, players, memory and address, and widget wallpapers for Wallpaper Engine and Lively.
 - **The same settings in the launcher, in Minecraft and on Discord.** All three change the same values, so it does not matter where you do it:
   - Launcher: the Features page has a **Your Discord** tab with the channels, roles, welcome, log, AutoMod, tickets and the rest of each Discord server. The page also reads everything again when you open it.
   - Minecraft: `/settings` is sorted into the launcher's categories, and also has the settings of each world and of your Discord. Texts are typed in chat, and only you see them.
   - Discord: the new `/settings` (module `discordsettings`) switches features and changes their settings, for the whole server or one world. It needs the admin server tier. Features that give rights or run commands can only be looked at there.
-  - What each place can change is in [docs/SETTINGS.md](https://github.com/botikaolife/cubora/blob/main/docs/SETTINGS.md).
+  - What each place can change is in [docs/SETTINGS.md](https://github.com/RuitDev/cubora/blob/main/docs/SETTINGS.md).
 - Launcher: a **Starter kit** page. Add and remove items, choose whether new players get it, or copy exactly what an online player carries. It also has buttons to check the server for problems, write a support report and reload the settings files.
 - Rarely used staff commands (`/settings`, `/setup`, `/backup` and others) are no longer suggested while typing. They work as before; `gameplay.short-command-list: false` suggests everything.
 - **Troll commands** (module `troll`, off by default): `/troll <player> sound|song|lag|boom|ban|spin|chickens` for operators, with a menu. Nothing is damaged, given or taken, each prank has its own switch, and every use is in the audit log.
 - **Set the starter kit in the game:** carry what new players should get and type `/kit set starter`. `/kit add`, `remove`, `show` and `join` work from the console too.
 - `/sky` sets day, night or the weather, with a menu, for operators.
 - Command suggestions no longer list every command a second time as `cubora:...`.
-- A short guide to [shaders](https://github.com/botikaolife/cubora/blob/main/docs/SHADERS.md), which each player installs for themselves.
+- A short guide to [shaders](https://github.com/RuitDev/cubora/blob/main/docs/SHADERS.md), which each player installs for themselves.
 - Launcher: the Discord page now walks you through the bot step by step, sends a test message and asks whether it arrived, and changes the bot's name, profile picture and banner.
 - A linked player's Discord rank shows in Minecraft: its name and colour above the head, in the TAB list and in chat (`ranksync.name-tags`).
 - Linked OPs get a real Administrator role on Discord and lose it with their OP (`ranksync.op-admin`, only while `online-mode` is on).
@@ -354,10 +409,10 @@ Close the launcher and run the new installer over the old one. Servers, worlds a
 - The chat bridge connects several Discord servers, one channel in each, and repeats what is said in one in the others.
 - `/bridge` shows how long the last Minecraft message took to reach Discord. Discord messages are relayed before anything else is done with them.
 - A brand new, empty Discord server is built by the bot as soon as it joins. Switch it off with `setup.auto-build: false`.
-- Seven Discord themes: Cubora Classic, Cozy Cottage, Royal Kingdom, Nether Fortress, Starlight End, Neon Arcade and Clean. A theme is one file, so you can [make your own](https://github.com/botikaolife/cubora/blob/main/docs/DISCORD_THEMES.md).
+- Seven Discord themes: Cubora Classic, Cozy Cottage, Royal Kingdom, Nether Fortress, Starlight End, Neon Arcade and Clean. A theme is one file, so you can [make your own](https://github.com/RuitDev/cubora/blob/main/docs/DISCORD_THEMES.md).
 - `bridge.player-heads` in `config.yml` switches the player heads in Discord chat off.
 - **Several worlds on one server**, with the new module `worlds` (off by default): `/worlds create` makes survival, Lifesteal, hardcore, creative, plots and Skyblock worlds, and the lobby is built with the first one.
-- Features can be switched per world, so money can be off in Skyblock while profiles work everywhere. Each world has its own rules (PvP, difficulty, always day and more), items, ender chest, XP and bed. See [docs/WORLDS.md](https://github.com/botikaolife/cubora/blob/main/docs/WORLDS.md).
+- Features can be switched per world, so money can be off in Skyblock while profiles work everywhere. Each world has its own rules (PvP, difficulty, always day and more), items, ender chest, XP and bed. See [docs/WORLDS.md](https://github.com/RuitDev/cubora/blob/main/docs/WORLDS.md).
 - Launcher: a **Plugins page**. Drag a plugin file onto it or search Modrinth; it warns about a wrong version, a mod or a missing plugin, and switches plugins off or removes them.
 - Launcher: the home page shows speed (TPS), memory, processor, the last backup and the Discord bot.
 - Launcher: more server settings, in groups (hardcore, flying, spawn protection, idle kick and others).
@@ -373,7 +428,7 @@ Close the launcher and run the new installer over the old one. Servers, worlds a
 - Launcher: **move a whole server** as one file between computers and hosting providers. It also brings in a `.zip` or `.tar.gz` you downloaded from a provider.
 - The profile `vanilla` (`/profiles`) switches every extra off.
 - Launcher: the **Players** page shows faces, and a "may join" switch for everyone the server knows.
-- **Fun worlds**, with the new module `twists`: `/worlds create fun` makes a survival world with a funny twist, chosen by you or drawn by chance. There are 13, such as players ten times smaller or bigger, random drops, full stacks, a floor of lava, one shared health bar and exploding mobs. `/twist` changes it, and any world can have one, also on the launcher's Worlds page. See [docs/TWISTS.md](https://github.com/botikaolife/cubora/blob/main/docs/TWISTS.md).
+- **Fun worlds**, with the new module `twists`: `/worlds create fun` makes a survival world with a funny twist, chosen by you or drawn by chance. There are 13, such as players ten times smaller or bigger, random drops, full stacks, a floor of lava, one shared health bar and exploding mobs. `/twist` changes it, and any world can have one, also on the launcher's Worlds page. See [docs/TWISTS.md](https://github.com/RuitDev/cubora/blob/main/docs/TWISTS.md).
 - **Manhunt**, with the new module `manhunt`: `/worlds create manhunt`, then `/manhunt`. Runners are chosen or drawn, hunters get a compass that points at them, and every round has a new map.
 
 ### Fixed
@@ -395,5 +450,5 @@ The first release. It is a **beta**: try it on a new server or a copy, and keep 
 
 ### Good to know
 - The Minecraft side was played with scripted test players on Paper 1.20.1 and 1.21.11, not yet with a full server of people.
-- The launcher is not signed with a paid certificate, so Windows and macOS show a warning. The [launcher guide](https://github.com/botikaolife/cubora/blob/main/docs/LAUNCHER.md) says what to do.
+- The launcher is not signed with a paid certificate, so Windows and macOS show a warning. The [launcher guide](https://github.com/RuitDev/cubora/blob/main/docs/LAUNCHER.md) says what to do.
 - The German, Spanish and French texts were not checked by native speakers.

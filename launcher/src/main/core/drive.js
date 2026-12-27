@@ -23,7 +23,7 @@ const EMAIL = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 const ID = /^[\w-]{10,}$/;
 /** Its own kind of file, so that Google's page can show a friend nothing but Cubora servers. */
 const TYPE = 'application/vnd.cubora.server';
-const DOWNLOAD = 'https://github.com/botikaolife/cubora/releases';
+const DOWNLOAD = 'https://github.com/RuitDev/cubora/releases';
 
 class Drive {
   /** @param file the id of the file on Google Drive */

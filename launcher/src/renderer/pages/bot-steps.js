@@ -32,19 +32,17 @@ async function patiently(action, ...args) {
 function botSteps(value, oninput) {
   return h('ol.guide', { type: 'A' },
     guidePart('New Application',
-      guideText('Sign in with your own Discord account. At the top right press ', onTheirPage('New Application'), ', type a name, tick the box and press ', onTheirPage('Create'), '. It is free.'),
+      guideText('Sign in and press ', onTheirPage('New Application'), ', type a name, tick the box and press ', onTheirPage('Create'), '.'),
       h('div.row', h('button.primary', { type: 'button', id: 'open-portal', onclick: (event) => act(event, () => call('openLink', 'discordApps')) }, 'Open Discord’s page')),
-      guideText('If nothing opens, copy this address into your browser:'),
       h('div.row', copyable('https://discord.com/developers/applications'))),
     guidePart('The Bot page: name and pictures',
       guideText('On the left choose ', onTheirPage('Bot', 'menu'), '. Give the bot its ', h('b', 'Username'), ', an ', h('b', 'Icon'), ' and, if you like, a ', h('b', 'Banner'), '. Then press ', onTheirPage('Save Changes', 'green'), '.')),
     guidePart('The same page: the token',
       guideText('Press ', onTheirPage('Reset Token'), ' and ', onTheirPage('Yes, do it!'), '. Discord asks for your password or your two-step code. Then press ', onTheirPage('Copy'), '.'),
-      guideText('The token is shown only once. Keep it somewhere safe, such as a password manager: if it is lost, you have to reset it again.'),
       h('div.secret', { role: 'note' }, h('strong', 'Never share the token.'),
-        h('p', 'Whoever has it controls your bot, and with it your Discord server: they can delete channels and remove people. Do not send it to anyone, and do not show it in a screenshot, stream or video. If it got out, press Reset Token at once.'))),
+        h('p', 'Whoever has it controls your Discord server. If it got out, press Reset Token at once.'))),
     guidePart('The same page: two switches',
-      guideText('Further down, under ', h('b', 'Privileged Gateway Intents'), ', switch on ', onTheirPage('Server Members Intent', 'menu'), ' and ', onTheirPage('Message Content Intent', 'menu'), ', then ', onTheirPage('Save Changes', 'green'), '. The bot has to see who is on your Discord server and what is written there.')),
+      guideText('Further down, under ', h('b', 'Privileged Gateway Intents'), ', switch on ', onTheirPage('Server Members Intent', 'menu'), ' and ', onTheirPage('Message Content Intent', 'menu'), ', then ', onTheirPage('Save Changes', 'green'), '.')),
     guidePart('Paste the token here',
       h('div.row',
         h('input', { id: 'token', type: 'password', autocomplete: 'off', placeholder: 'Bot token', value, oninput: (e) => oninput(e.target.value) }),
@@ -57,21 +55,22 @@ function botSteps(value, oninput) {
             $('token').value = token;
             return notice('ok', 'Pasted. Go on.');
           }),
-        }, 'Paste')),
-      guideText('It stays on this computer and is only sent to Discord.')));
+        }, 'Paste'), tip('It stays on this computer and is only sent to Discord.'))));
 }
+
+/** What a build does to a Discord server that has channels already. */
+const confirmDiscordBuild = (name) => confirmFirst({
+  title: `Build ${name} from zero?`, danger: true, yes: 'Delete and build',
+  text: `Every channel in ${name} is deleted, with all its messages, and new ones are made. Invite links to the old channels stop working. This can not be undone.`,
+});
 
 /** The invite link is made by the launcher; `open(smaller)` opens it in the browser. */
 function inviteBox(open, { button = 'Invite the bot', main = true } = {}) {
   const smaller = Boolean(app.values.smallerRights);
-  const choice = (value, id, title, text) => h('label.pick',
-    h('input', { id, type: 'radio', name: 'bot-rights', checked: smaller === value, onchange: () => { app.values.smallerRights = value; render(); } }),
-    h('span', h('b', title), h('span.help', ` ${text}`)));
   return h('div.invite',
-    choice(false, 'rights-admin', 'Administrator (recommended)', 'Everything works, with nothing else to set.'),
-    choice(true, 'rights-smaller', 'A smaller set of rights', 'For a bigger Discord server. The Administrator role for operators does not work then.'),
-    h('div.row', h(main ? 'button.primary' : 'button', { type: 'button', id: 'invite-bot', onclick: (event) => act(event, () => open(smaller)) }, button)),
-    h('p.help', 'Your browser opens: choose your Discord server and press Authorize.'),
+    h('div.row', h(main ? 'button.primary.big' : 'button', { type: 'button', id: 'invite-bot', onclick: (event) => act(event, () => open(smaller)) }, button)),
+    h('label.pick', h('input', { id: 'rights-smaller', type: 'checkbox', checked: smaller, onchange: (e) => { app.values.smallerRights = e.target.checked; render(); } }),
+      h('span', 'Without the Administrator right'), tip('For a bigger Discord server. Operators in the game then don’t get the Administrator role on Discord.')),
     fold('invite-by-hand', 'Make the link yourself',
       h('ol.steps',
         h('li', 'On Discord’s page choose ', onTheirPage('OAuth2', 'menu'), ' on the left and find the URL Generator.'),

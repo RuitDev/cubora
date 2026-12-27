@@ -11,8 +11,8 @@ const inApp = /CuboraApp\//.test(navigator.userAgent);
 const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const installed = inApp || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const INVITATION = /#pair=([\w-]{43})\.([\w-]{43})/;
-const APK = 'https://github.com/botikaolife/cubora/releases/latest/download/Cubora-Phone.apk';
-const LATEST = 'https://api.github.com/repos/botikaolife/cubora/releases/latest';
+const APK = 'https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Phone.apk';
+const LATEST = 'https://api.github.com/repos/RuitDev/cubora/releases/latest';
 const android = /Android/.test(navigator.userAgent) && !inApp;
 const version = /CuboraApp\/([\w.-]+)/.exec(navigator.userAgent)?.[1] || '';
 

@@ -2,8 +2,9 @@ package com.mcserver.discordbot.game.home;
 
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.SavedLocation;
-import com.mcserver.discordbot.game.gui.Items;
+import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.gui.MenuManager;
+import com.mcserver.discordbot.game.gui.Screens;
 import com.mcserver.discordbot.game.rank.RankManager;
 import com.mcserver.discordbot.game.teleport.TeleportService;
 import com.mcserver.discordbot.game.util.Msg;
@@ -143,12 +144,12 @@ public final class HomeCommands implements CommandExecutor, TabCompleter {
     private void list(Player player) {
         UUID uuid = player.getUniqueId();
         List<String> names = homes.names(uuid);
-        if (names.isEmpty()) {
-            Msg.err(player, "You have no homes yet. Set one with /sethome [name].");
+        if (config.bool("homes.gui", true)) {
+            openMenu(player, 0);
             return;
         }
-        if (config.bool("homes.gui", true)) {
-            openGui(player);
+        if (names.isEmpty()) {
+            Msg.err(player, "You have no homes yet. Set one with /sethome [name].");
             return;
         }
         int limit = limitFor(player);
@@ -161,35 +162,59 @@ public final class HomeCommands implements CommandExecutor, TabCompleter {
         player.sendMessage(line);
     }
 
-    private void openGui(Player player) {
-        UUID uuid = player.getUniqueId();
-        List<MenuManager.Entry> entries = new ArrayList<>();
-        for (String name : homes.names(uuid)) {
-            SavedLocation where = homes.get(uuid, name);
-            if (where == null) continue;
-            Material icon = Material.RED_BED;
-            boolean missingWorld = where.toLocation() == null;
-            World w = org.bukkit.Bukkit.getWorld(where.world());
-            if (w != null && w.getEnvironment() == World.Environment.NETHER) icon = Material.NETHERRACK;
-            if (w != null && w.getEnvironment() == World.Environment.THE_END) icon = Material.END_STONE;
-            if (missingWorld) icon = Material.BARRIER;
-            entries.add(new MenuManager.Entry(Items.make(icon, 1, "§b" + name, List.of(
-                    "§7" + where.describe(),
-                    missingWorld ? "§cThis world no longer exists" : "§aLeft-click: teleport",
-                    "§cShift + right-click: delete")), click -> {
-                if (click.isShiftClick() && click.isRightClick()) {
-                    homes.delete(uuid, name);
-                    Msg.ok(player, "Deleted home '" + name + "'.");
-                    if (homes.count(uuid) == 0) player.closeInventory();
-                    else openGui(player);
-                } else if (click.isLeftClick() && !missingWorld) {
-                    player.closeInventory();
-                    goHome(player, name);
-                }
-            }));
+    private void openMenu(Player viewer, int page) {
+        List<String> names = homes.names(viewer.getUniqueId());
+        int limit = limitFor(viewer);
+        Dialogs.Screen screen = Dialogs.screen("Homes").text(limit == -1 ? "Homes: " + names.size() : "Homes: " + names.size() + " of " + limit);
+        Screens.list(screen, names, page, name -> screen.button(name, icon(homes.get(viewer.getUniqueId(), name)), p -> {
+            MenuManager.close(p);
+            goHome(p, name);
+        }), to -> openMenu(viewer, to));
+        if (limit == -1 || names.size() < limit) screen.button("New home here", Material.EMERALD, p -> Screens.type(p, "New home", null, "Name", names.isEmpty() ? DEFAULT_NAME : "", 24, "Set home here", (q, name) -> {
+            if (homes.findKey(q.getUniqueId(), name) != null) Msg.err(q, "You already have a home called '" + name + "'.");
+            else setHome(q, new String[] {name});
+            openMenu(q, 0);
+        }, q -> openMenu(q, 0)));
+        if (!names.isEmpty()) screen.button("Change homes", Material.WRITABLE_BOOK, p -> openChange(p, 0));
+        screen.open(viewer);
+    }
+
+    private static Material icon(SavedLocation where) {
+        World w = where == null ? null : org.bukkit.Bukkit.getWorld(where.world());
+        if (w == null) return Material.BARRIER;
+        return switch (w.getEnvironment()) {
+            case NETHER -> Material.NETHERRACK;
+            case THE_END -> Material.END_STONE;
+            default -> Material.RED_BED;
+        };
+    }
+
+    private void openChange(Player viewer, int page) {
+        Dialogs.Screen screen = Dialogs.screen("Change which home?");
+        Screens.list(screen, homes.names(viewer.getUniqueId()), page, name -> screen.button(name, icon(homes.get(viewer.getUniqueId(), name)), p -> openHome(p, name)), to -> openChange(viewer, to));
+        screen.back(p -> openMenu(p, 0)).open(viewer);
+    }
+
+    private void openHome(Player viewer, String name) {
+        SavedLocation where = homes.get(viewer.getUniqueId(), name);
+        if (where == null) {
+            openMenu(viewer, 0);
+            return;
         }
-        int limit = limitFor(player);
-        MenuManager.openPaged(player, "Homes " + (limit == -1 ? "" : "(" + entries.size() + "/" + limit + ")"), entries, 0);
+        Dialogs.screen(name).text(where.describe())
+                .button("Rename", Material.NAME_TAG, p -> Screens.type(p, "Rename " + name, null, "Name", name, 24, "Save", (q, to) -> {
+                    renameHome(q, new String[] {name, to});
+                    openChange(q, 0);
+                }, q -> openHome(q, name)))
+                .button("Move it here", Material.ENDER_PEARL, p -> Dialogs.confirm(p, "Move " + name + "?", "The home will be where you stand now.", "Move it here", q -> {
+                    setHome(q, new String[] {name});
+                    openMenu(q, 0);
+                }, q -> openHome(q, name)))
+                .button("§cDelete", Material.BARRIER, p -> Dialogs.confirm(p, "Delete " + name + "?", where.describe(), "§cDelete", q -> {
+                    delHome(q, new String[] {name});
+                    openMenu(q, 0);
+                }, q -> openHome(q, name)))
+                .back(p -> openChange(p, 0)).open(viewer);
     }
 
     private void delHome(Player player, String[] args) {

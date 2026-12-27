@@ -241,8 +241,7 @@ function studioPanel(sound) {
       select({ id: 'sound-mic', value: app.values.mic || '', options: [['', 'The usual one'], ...(studio.mics || [])], onchange: (e) => { app.values.mic = e.target.value; } }),
       app.state.server.state === 'running' && app.state.server.players.length > 0
         && h('button.small', { id: 'sound-original', title: 'Everyone in the game hears it once', onclick: (event) => act(event, () => call('playForAll', sound.id)) }, 'Hear it in the game first')),
-    h('p.help', phase === 'ready' ? 'The silence at both ends is cut off, and it is as loud as the other sounds of the game.'
-      : number ? `There ${number === 1 ? 'is one recording' : `are ${number} recordings`} already. The game picks one by chance each time.` : 'Up to 10 seconds. Short sounds work best.'));
+    phase !== 'ready' && h('p.help', number ? `There ${number === 1 ? 'is one recording' : `are ${number} recordings`} already. The game picks one by chance each time.` : 'Up to 10 seconds. Short sounds work best.'));
 }
 
 /** Say something to the players right now. */
@@ -256,14 +255,13 @@ function livePanel() {
     button = h('button.primary.big', { id: 'shout', disabled: !heard || live || !(phase === 'idle' || phase === 'ready'), onclick: () => shout() },
       !live ? 'Record and play' : phase === 'asking' ? 'Waiting for the microphone' : 'Sending');
   }
-  return h('div.panel', { id: 'live' }, h('h2', 'Say something to everyone, now'),
-    h('p.help', 'Record up to 10 seconds and every player hears it. Their game loads it first, which shows a loading screen for a few seconds. For a sound without waiting, record it below once, send it, and use Play in game.'),
+  return h('div.panel', { id: 'live' }, h('h2', 'Say something to everyone, now', tip('Up to 10 seconds. The players see a loading screen for a few seconds first. For a sound without waiting, record it above, send it, and use Play in game.')),
     h('div.row', button, live && phase === 'recording' && h('meter', { id: 'sound-level', min: 0, max: 1, value: 0, 'aria-label': 'Loudness' }),
       live && phase === 'recording' && h('span.help', { id: 'sound-time' }, `0 of ${RECORD_SECONDS} seconds`)),
-    !heard && h('p.help', 'This needs the server on, with someone playing.'),
+    !heard && h('p.help', 'Nobody is on the server right now.'),
     h('div.row', h('label.help', { for: 'live-key' }, 'Shortcut while you play'),
-      select({ id: 'live-key', value: app.state.app.liveKey, options: SHORTCUTS, onchange: (e) => act(null, () => call('setPreferences', { liveKey: e.target.value })).then(() => render()) })),
-    h('p.help', 'Press it once to record and again to send; a beep tells you. It works while Minecraft is in front, as long as this app is open.'));
+      select({ id: 'live-key', value: app.state.app.liveKey, options: SHORTCUTS, onchange: (e) => act(null, () => call('setPreferences', { liveKey: e.target.value })).then(() => render()) }),
+      tip('Press it once to record and again to send; a beep tells you. It works while Minecraft is in front, as long as this app is open.')));
 }
 
 function soundsPage() {
@@ -295,22 +293,21 @@ function soundsPage() {
   const friends = [...new Set([...app.state.sounds.takes.map((take) => take.voice), ...server.players.map((player) => player.name.toLowerCase())])].filter(Boolean).sort();
   if (voice() && !friends.includes(voice())) friends.push(voice());
   const whose = (name) => { app.values.voice = name; chooseSound(null); render(); };
-  return h('section', head('Own sounds', h('button', { id: 'sounds-back', onclick: () => go('worlds') }, 'Back to Worlds')),
-    h('p.lead', 'Be the pig. What you record here is heard in the game: in the worlds with the twist “Our own sounds”, or everywhere when no world has it.'),
-    livePanel(),
-    h('div.panel.lines', h('h2', 'Whose sounds?'),
+  return h('section', head('Own sounds', PAGES.sounds.under && h('button', { id: 'sounds-back', onclick: () => go('worlds') }, 'Back to Worlds')),
+    h('p.lead', 'Be the pig: what you record here is heard in the game.', tip('In the worlds with the twist “Our own sounds”, or everywhere when no world has it.')),
+    h('div.panel', h('h2', 'Whose sounds?', tip('Each friend can have their own ouch, death cry, munching and new-level cheer. These play in worlds with the twist “Our own sounds”.')),
       h('div.row',
         select({ id: 'sound-voice', value: voice(), options: [['', 'The game’s: pigs, doors, creepers…'], ...friends.map((name) => [name, `${name}’s own voice`])], onchange: (e) => whose(e.target.value) }),
         h('input', { id: 'sound-friend', maxLength: 16, placeholder: 'A friend’s Minecraft name', 'aria-label': 'Minecraft name of a friend', onkeydown: (e) => { if (e.key === 'Enter') $('sound-friend-add').click(); } }),
-        h('button', { id: 'sound-friend-add', onclick: () => { const name = $('sound-friend').value.trim().toLowerCase(); if (/^[a-z0-9_]{1,16}$/.test(name)) whose(name); else notice('error', 'That is not a Minecraft name.'); } }, 'Add')),
-      h('p.help', 'Each friend can have their own ouch, death cry, munching and new-level cheer. These play in worlds with the twist.')),
+        h('button', { id: 'sound-friend-add', onclick: () => { const name = $('sound-friend').value.trim().toLowerCase(); if (/^[a-z0-9_]{1,16}$/.test(name)) whose(name); else notice('error', 'That is not a Minecraft name.'); } }, 'Add'))),
     off && done > 0 && h('div.panel.warn', h('p', 'Own sounds are switched off, so players hear the usual ones.'),
       h('div.row', h('button.primary', { id: 'sounds-on', onclick: (event) => act(event, () => call('setFeature', 'sounds.enabled', true)) }, 'Switch them on'))),
-    !off && sounds.waiting && h('div.panel.line', h('div', h('strong', 'Players do not have your last changes yet'), h('p.help', 'Their game stands still for a few seconds while it loads them, so send them once you are done.')),
+    !off && sounds.waiting && h('div.panel.line', h('div', h('strong', 'Players do not have your last changes yet'), h('p.help', 'Their game stands still for a few seconds, so send them once you are done.')),
       h('div.row', h('button.primary', { id: 'sounds-give', onclick: async (event) => { const text = await act(event, () => call('giveSounds')); if (text) notice('ok', text); } }, 'Send now'))),
     studioPanel(chosen),
-    h('div.panel', h('h2', voice() ? `${done} of ${all.length} sounds in ${voice()}’s voice` : `${done} of ${all.length} sounds are yours`),
+    h('div.panel', h('h2', voice() ? `${done} of ${all.length} sounds in ${voice()}’s voice` : `${done} of ${all.length} sounds are yours`, tip('When a player joins, Minecraft asks whether to download the sounds of this server. They have to press Yes.')),
       h('progress', { value: done, max: all.length, 'aria-label': 'Sounds recorded' }),
-      h('p.help', 'When a player joins, Minecraft asks whether to download the sounds of this server. They have to press Yes. Your recordings go to everyone who joins, so ask your friends before you use their voice.')),
+      h('p.help', 'Your recordings go to everyone who joins, so ask your friends before you use their voice.')),
+    livePanel(),
     sounds.list.map((group) => ({ ...group, sounds: group.sounds.filter((sound) => all.some((one) => one.id === sound.id)) })).filter((group) => group.sounds.length).map((group) => h('div.panel.lines', h('h2', group.group), group.sounds.map(row))));
 }

@@ -191,7 +191,7 @@ meter, progress { width: 100%; max-width: 360px; accent-color: var(--grass); }
 .tabs [aria-selected=true] .count { color: inherit; }
 .tabs.parts { border-color: var(--edge); }
 .tabs.parts button { padding: 5px 12px; }
-.tabs.parts button[aria-selected=true] { background: var(--raised); border-color: var(--grass); color: var(--text); }
+.tabs.parts button[aria-selected=true], .tabs.parts button[aria-selected=true]:hover:not(:disabled) { background: var(--raised); border-color: var(--grass); color: var(--text); }
 .extras { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 14px; margin-top: 8px; }
 .extra { display: flex; align-items: center; gap: 9px; cursor: pointer; }
 
@@ -415,3 +415,78 @@ dialog p { max-height: 45vh; overflow-y: auto; overflow-wrap: anywhere; }
 .swatch i { width: 14px; height: 14px; border-radius: 3px; }
 .swatch[aria-checked=true] { border-color: var(--grass); box-shadow: inset 0 0 0 1px var(--grass); }
 .swatch input { width: 34px; height: 24px; padding: 0; border: 0; background: none; }
+
+/* The question mark behind a word, and what it says. */
+.tip { position: relative; display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 8px; border-radius: 50%; background: var(--raised); color: var(--muted); font-size: 11px; font-weight: 700; cursor: help; vertical-align: 1px; }
+.tip-text { display: none; position: absolute; z-index: 5; left: -90px; bottom: calc(100% + 7px); width: max-content; max-width: min(320px, 60vw); padding: 8px 12px; border: 1px solid var(--edge-strong); border-radius: 6px; background: var(--raised); color: var(--text); font-size: 13px; font-weight: 400; line-height: 1.4; box-shadow: 0 6px 20px #0008; }
+.tip:hover .tip-text, .tip:focus .tip-text { display: block; }
+
+/* A few choices side by side */
+.segment { display: inline-flex; flex: none; padding: 3px; gap: 2px; border-radius: 8px; background: var(--ground); border: 1px solid var(--edge); }
+.segment button { padding: 4px 13px; border: 0; border-radius: 5px; background: none; color: var(--muted); font-size: 14px; }
+.segment button:hover { color: var(--text); }
+.segment button[aria-checked=true] { background: var(--grass); color: var(--primary-text); font-weight: 650; }
+
+.chip-set { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { padding: 7px 14px; border-radius: 6px; background: var(--ground); font-size: 14.5px; }
+.chip[aria-pressed=true] { border-color: var(--grass); background: var(--selected); box-shadow: inset 0 0 0 1px var(--grass); font-weight: 600; }
+.pixel { width: 40px; height: 40px; image-rendering: pixelated; }
+
+/* the first page */
+.start { max-width: 720px; align-items: center; text-align: center; gap: 22px; }
+.choices.two { grid-template-columns: 1fr 1fr; width: 100%; margin: 6px 0; }
+.start .choice { align-items: center; text-align: center; padding: 26px 18px; }
+.foot .link { color: inherit; }
+
+/* what to play */
+.step-bar { display: flex; gap: 6px; }
+.step-bar i { flex: 1; height: 4px; border-radius: 2px; background: var(--raised); }
+.step-bar i.done { background: var(--grass); }
+.pick-all { min-height: 32px; }
+.mode-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.mode-group { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 10px 14px; background: var(--panel); border-radius: 10px; }
+.mode-group strong { font-size: 17px; }
+.mode-group.has { border-color: var(--grass); }
+.mode-group[aria-expanded=true] { background: var(--raised); }
+.mode-group[aria-expanded=true]::after { content: ""; position: absolute; bottom: -13px; border: 7px solid transparent; border-bottom-color: var(--panel); }
+.chosen-modes { min-height: 20px; color: var(--grass); font-size: 13.5px; font-weight: 600; }
+.mode-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; padding: 14px; background: var(--panel); border-radius: 10px; }
+.mode-kinds .card { min-height: 66px; justify-content: center; }
+.card.add { border-style: dashed; align-items: center; color: var(--muted); }
+.mode-option { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 6px 4px 0; }
+dialog.wide { max-width: 640px; width: calc(100vw - 60px); }
+dialog.wide .form { margin: 16px 0 20px; }
+
+/* basics and extras */
+.panel.lines > .sub { margin: 0 0 0 28px; padding: 0 0 9px; }
+.panel.lines > .sub + .line, .panel.lines > .opens + .opens { border-top: 1px solid var(--edge); }
+.panel.lines > .opens, .panel.lines > .opens + .opens { margin: 0; padding: 8px 0; }
+.day { display: flex; align-items: center; gap: 16px; padding: 10px 0 4px; }
+.day input { flex: 1; width: auto; }
+.day output { min-width: 58px; font-weight: 650; text-align: right; }
+.waiting { display: flex; align-items: center; gap: 14px; color: var(--muted); }
+.waiting progress { width: 120px; }
+button.wide { width: 100%; }
+.setup .panel.form .field:first-child { margin-top: 0; }
+
+/* Everything about Discord is blue. */
+.blue { --grass: #8b9dff; --grass-deep: #2c3670; --amber: #8b9dff; --red: #a9b6ff; --selected: #232a4a; --primary-text: #0d1230; --primary-hover: #a9b6ff; }
+:root[data-theme=light] .blue { --grass: #4350c4; --grass-deep: #d5dbff; --amber: #4350c4; --red: #4350c4; --selected: #e6e9ff; --primary-text: #fff; --primary-hover: #37429f; }
+.blue .theirs.green { background: #4a54c9; }
+.blue .secret { background: #2c367055; }
+
+dialog.wide > .row.end { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 14px 24px; background: var(--panel); border-top: 1px solid var(--edge); }
+
+/* home: how to join, in one strong line */
+.join-card { display: grid; grid-template-columns: 1fr auto; gap: 14px 24px; align-items: center; padding: 18px 20px; border-radius: 10px; background: var(--selected); border: 1px solid var(--grass); }
+.join-main { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; }
+.join-main h2 { font-size: 18px; }
+.join-main .copy { padding: 9px 14px; }
+.join-main .copy code { font-size: 19px; font-weight: 650; overflow-wrap: anywhere; }
+.join-side { display: grid; grid-template-columns: auto auto; gap: 7px 12px; align-items: center; font-size: 14px; }
+.join-side > :nth-child(odd) { color: var(--muted); }
+.join-side .copy { padding: 3px 9px; }
+.join-side .copy .copy-word { display: none; }
+.join-card > .join-status { grid-column: 1 / -1; margin: 0; }
+.join-card > .line { grid-column: 1 / -1; }
+.start-over .form { margin: 14px 0 20px; }

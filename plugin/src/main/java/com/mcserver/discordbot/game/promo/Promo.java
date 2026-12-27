@@ -21,14 +21,14 @@ import java.util.Map;
  */
 public final class Promo implements CommandExecutor, Listener {
 
-    public static final String MADE_WITH = "Made with Cubora: github.com/botikaolife/cubora";
+    public static final String MADE_WITH = "Made with Cubora: github.com/RuitDev/cubora";
 
     private static final Map<String, String> LINKS = Map.of(
             "youtube", "https://www.youtube.com/@getcubora",
             "tiktok", "https://www.tiktok.com/@getcubora",
             "instagram", "https://www.instagram.com/getcubora",
             "discord", "https://discord.gg/YEbB3juR5r",
-            "github", "https://github.com/botikaolife/cubora");
+            "github", "https://github.com/RuitDev/cubora");
 
     public static final Iterable<String> COMMANDS = LINKS.keySet();
 
@@ -47,7 +47,6 @@ public final class Promo implements CommandExecutor, Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         // Another plugin that writes under the player list keeps its own text.
-        if (player.playerListFooter() == null) player.sendPlayerListFooter(line("Made with Cubora ", "github.com/botikaolife/cubora"));
-        if (!player.hasPlayedBefore()) player.sendMessage(line("This server is made with Cubora: ", "https://github.com/botikaolife/cubora"));
+        if (player.playerListFooter() == null) player.sendPlayerListFooter(line("Made with Cubora ", "github.com/RuitDev/cubora"));
     }
 }

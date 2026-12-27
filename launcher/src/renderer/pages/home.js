@@ -19,17 +19,17 @@ function homePage() {
     waitingWorlds.length > 0 && server.state === 'stopped' && h('p.hint', `${waitingWorlds.length === 1 ? 'One world is' : `${waitingWorlds.length} worlds are`} made at the next start${app.state.waitingNoLobby ? '' : ', and a lobby where players choose between them'}. This can take some minutes.`),
     waiting > waitingWorlds.length && features && server.state === 'stopped' && h('p.hint', `${waiting - waitingWorlds.length} ${waiting - waitingWorlds.length === 1 ? 'change is' : 'changes are'} waiting for the next start.`),
     homeTodo().map(([text, label, run]) => h('div.hint.line', h('span', text), h('button.small', { onclick: run }, label))),
-    consolePanel(),
     howToJoinPanel(),
-    phoneCard(),
     statsPanel(),
-    homeCode());
+    phoneCard(),
+    homeCode(),
+    consolePanel());
 }
 
 /** Stands out at the top until the walk through the menu has been taken once. */
 function tourOffer() {
   if (['offered', 'on', 'over'].includes(tourState().status)) return null;
-  return h('button.primary.big.wide', { id: 'tour-offer', onclick: () => startTour() }, 'Show me all the options, one by one');
+  return h('button.primary.big.wide', { id: 'tour-offer', onclick: () => startTour() }, 'Show me around');
 }
 
 /** While it starts: what is happening, how long it takes, and that nobody can join yet. */
@@ -41,7 +41,7 @@ function startingPanel() {
     h('div.line', h('span.runner', { 'aria-hidden': 'true' }, h('i.head-of'), h('i.body-of'), h('i.leg'), h('i.leg')),
       h('p', h('strong', building ? 'Getting ready. Your worlds are being built.' : 'Getting ready.'))),
     h('progress', { max: 100, value: startedSoFar() }),
-    h('p.help', h('span', { id: 'coming-left' }, startLeft()), h('span', ' Nobody can join yet. You get a message when they can.')));
+    h('p.help', h('span', { id: 'coming-left' }, startLeft()), h('span', ' Nobody can join yet.')));
 }
 
 function startLeft() {
@@ -74,39 +74,42 @@ function drawLastLines() {
   $('last-log')?.replaceChildren(...app.lines.slice(-LAST_LINES).map(logLine));
 }
 
+// Building worlds and arenas keeps a server busy after it starts; that passes by itself.
+const SETTLING = 3 * 60_000;
+
 /** Only what should not wait: [what, button, what the button does]. */
 function homeTodo() {
   const { server, settings, updates, canUpdate } = app.state;
   const to = (page) => () => go(page);
   const { tps } = (server.state === 'running' && app.values.stats) || {};
   return [
-    typeof tps === 'number' && tps < 15 && ['The server is lagging. A shorter view distance helps most.', 'Server settings', to('settings')],
+    typeof tps === 'number' && tps < 15 && Date.now() - server.startedAt > SETTLING && ['The server is lagging. A shorter view distance helps most.', 'Server settings', to('settings')],
     settings['online-mode'] === 'false' && !passwordLoginOn() && ['Anyone can join under any name. Switch on password login.', 'Fix', to('settings')],
     updates?.launcher && [`A newer launcher is out: ${updates.launcher.version}.`, canUpdate ? 'Update' : 'Download', to('settings')],
   ].filter(Boolean);
 }
 
-/** Everything somebody needs to type to join, side by side. */
+/** Everything somebody needs to type to join: the address large, the rest beside it. */
 function howToJoinPanel() {
-  const { addresses, friends, bedrock, paper, settings, server } = app.state;
+  const { addresses, friends, bedrock, paper, settings } = app.state;
   const port = addresses.port === 25565 ? '' : `:${addresses.port}`;
   const lan = addresses.lan[0];
-  const way = (id, name, note, ...values) => h('div.way-box', { id }, h('strong', name), values, h('p.help', note));
   const settled = ['on', 'waiting'].includes(friends.phase) && friends.address;
   const phones = bedrock.on && bedrock.online && friends.phase !== 'off' && friends.bedrock.address;
-  return h('div.panel.lines', { id: 'how-to-join' },
-    h('header.line', h('h2', 'How to join'), h('button.link', { onclick: () => go('join') }, 'More about joining')),
-    h('div.ways',
-      way('home-ip', 'Java', settled ? 'For friends anywhere' : lan ? 'Only on your Wi-Fi so far' : 'Only on this computer so far', copyable(settled ? friends.address : `${lan || 'localhost'}${port}`)),
-      way('home-bedrock', 'Bedrock', !bedrock.on ? 'Phones and consoles: off so far' : phones ? 'Phones and consoles, anywhere' : 'Phones and consoles, on your Wi-Fi so far',
-        bedrock.on && (phones || lan) && [copyable(phones || lan), h('div.row', h('span', 'Port'), copyable(String(bedrock.port)))],
-        !phones && getBedrockButton()),
-      way('home-version', 'Version', 'Everyone needs this one', copyable(paper.version))),
+  const pocket = bedrock.on && (phones || lan);
+  const allowed = settings['white-list'] === 'true';
+  return h('div.join-card', { id: 'how-to-join' },
+    h('div.join-main', { id: 'home-ip' }, h('h2', 'How to join'),
+      copyable(settled ? friends.address : `${lan || 'localhost'}${port}`),
+      h('span.help', settled ? 'Friends join with this from anywhere.' : lan ? 'Works on your Wi-Fi.' : 'Works on this computer.')),
+    h('div.join-side',
+      h('span', 'Version'), h('span', { id: 'home-version' }, copyable(paper.version)),
+      h('span', 'Bedrock'), h('span', { id: 'home-bedrock' }, pocket ? copyable(pocket) : getBedrockButton(true)),
+      pocket && [h('span', 'Bedrock port'), copyable(String(bedrock.port))],
+      h('span', 'This computer'), copyable(`localhost${port}`)),
     !settled && h('div.join-status', friendsStatus()),
-    h('p.help', h('span', 'On this computer: '), h('code', `localhost${port}`),
-      settings['white-list'] === 'true' ? h('span', ' Only people you allow can join. ') : h('span', ' Anyone who knows the address can join. '),
-      h('button.link', { onclick: () => go('players') }, settings['white-list'] === 'true' ? 'Allow your friends' : 'Let in only people you allow')),
-    server.state === 'stopped' && h('p.help', 'The addresses work once the server is on.'));
+    h('div.line', h('span.help', allowed ? 'Only people you allow can join.' : 'Anyone who knows the address can join.'),
+      h('button.link', { id: 'home-allow', onclick: () => go('players') }, allowed ? 'Allow a friend' : 'Let in only people you allow')));
 }
 
 /** How the running server is doing, asked every few seconds while Home or Worlds shows. */
@@ -135,18 +138,16 @@ function loadPanel() {
   const worlds = app.values.load;
   if (!worlds) return null;
   const busy = worlds.filter((one) => one.players || one.chunks || one.things);
-  const empty = worlds.filter((one) => !busy.includes(one));
-  return h('div.panel', { id: 'load' }, h('h2', 'What each world costs'),
-    busy.length > 0 && h('table.load',
+  if (!busy.length) return h('div', { id: 'load', hidden: true });
+  return h('div.panel', { id: 'load' }, h('h2', 'What each world costs', tip('An estimate from loaded chunks, creatures and items. Hold the mouse over a world to see who it is busiest around.')),
+    h('table.load',
       h('thead', h('tr', ['World', 'Share', 'Players', 'Chunks', 'Creatures and items'].map((name) => h('th', name)))),
       h('tbody', busy.map((one) => {
         const bar = h('div.bar', h('i'));
         bar.firstChild.style.width = `${one.share}%`;
         return h('tr', { title: one.busiest ? `Most around ${one.busiest} (${one.near})` : '' },
           h('td', one.name), h('td.share', bar, h('span', `${one.share}%`)), h('td', one.players), h('td', one.chunks), h('td', one.things));
-      }))),
-    empty.length > 0 && h('p.help', `Nothing loaded in ${empty.map((one) => one.name).join(', ')}.`),
-    h('p.help', 'The share is an estimate from loaded chunks, creatures and items; Minecraft does not measure worlds. Hold the mouse over a world to see who it is busiest around.'));
+      }))));
 }
 
 /** A number that matters, with how full it is. */
@@ -159,7 +160,7 @@ function tile(name, value, note, share = null, tone = '') {
 /** Only once the server is ready: while it starts, the numbers say nothing. */
 function statsPanel() {
   const { server, settings, memoryMb } = app.state;
-  if (server.state !== 'running' || !server.ready) return h('div', { id: 'stats' });
+  if (server.state !== 'running' || !server.ready) return h('div', { id: 'stats', hidden: true });
   const { tps, memory, processor } = app.values.stats || {};
   const known = (value) => value !== null && value !== undefined;
   const [speed, tone] = !known(tps) ? [null, ''] : tps >= 19 ? ['Good', 'good'] : tps >= 15 ? ['A bit slow', 'slow'] : ['Lagging', 'bad'];
@@ -167,10 +168,10 @@ function statsPanel() {
   const allowed = memoryMb * 1024 * 1024;
   const names = server.players.map((one) => one.name).join(', ');
   return h('div.tiles', { id: 'stats' },
-    tile('Players', `${server.players.length} of ${max ?? '?'}`, names ? raw(names) : 'on right now', max ? server.players.length / max : 0),
-    tile('Speed', speed || '…', speed ? `${tps.toFixed(1)} of 20 ticks a second` : '20 ticks a second is full speed', speed ? tps / 20 : 0, tone),
-    tile('Memory', memory ? size(memory) : '…', `of ${gigabytes(memoryMb)} allowed`, memory ? memory / allowed : 0, memory > allowed * 1.2 ? 'slow' : ''),
-    tile('Processor', known(processor) ? `${processor}%` : '…', `of 100% of this computer`, known(processor) ? processor / 100 : 0, processor >= 90 ? 'slow' : ''));
+    tile('Players', `${server.players.length} of ${max ?? '?'}`, names ? raw(names) : '', max ? server.players.length / max : 0),
+    tile('Speed', speed || '…', speed ? `${tps.toFixed(1)} of 20 ticks` : '', speed ? tps / 20 : 0, tone),
+    tile('Memory', memory ? size(memory) : '…', `of ${gigabytes(memoryMb)}`, memory ? memory / allowed : 0, memory > allowed * 1.2 ? 'slow' : ''),
+    tile('Processor', known(processor) ? `${processor}%` : '…', 'of this computer', known(processor) ? processor / 100 : 0, processor >= 90 ? 'slow' : ''));
 }
 
 /** Off until wanted. */
@@ -183,7 +184,7 @@ function widgetPanel() {
     return true;
   });
   return h('div.panel', { id: 'widget' },
-    h('label.line', h('span', h('strong', 'Desktop widget'), h('span.help.block', 'A small window with the server, players, lag, memory and IP. It stays on your desktop. Drag it where you like.')),
+    h('label.line', h('span', h('strong', 'Desktop widget'), tip('A small window on your desktop with the server, players, lag, memory and address.')),
       toggle({ id: 'widget-on', checked: info.on, label: 'Desktop widget', onchange: (e) => change({ on: e.target.checked }) })),
     info.on && h('label.line', h('span', 'Keep it above other windows'),
       toggle({ id: 'widget-top', checked: info.onTop, label: 'Keep the widget above other windows', onchange: (e) => change({ onTop: e.target.checked }) })));

@@ -8,22 +8,28 @@ import java.util.Set;
 /** The kinds of world the worlds module can make, and what each starts with. Pure. */
 public enum WorldKind {
     SURVIVAL("Survival", "An ordinary Minecraft world with its own Nether and End", "villager", "GRASS_BLOCK", null, false, true, Set.of(), Map.of()),
-    LIFESTEAL("Lifesteal", "Survival where every kill takes a heart", "vindicator", "REDSTONE", "hearts", false, true, Set.of("claims", "backpacks"), Map.of("pvp", "on")),
+    LIFESTEAL("Lifesteal", "Survival where every kill takes a heart", "vindicator", "GOLDEN_APPLE", "hearts", false, true, Set.of("claims", "backpacks"), Map.of("pvp", "on")),
     HARDCORE("Hardcore", "Survival with only a few lives", "wither_skeleton", "WITHER_SKELETON_SKULL", "hardcore", false, true,
             Set.of("homes", "rtp", "backpacks", "economy", "kits", "rewards", "quests", "crates"), Map.of("difficulty", "hard")),
-    CREATIVE("Creative", "Flat land where everyone builds freely", "sheep", "BRICKS", null, true, false,
+    CRYSTAL("Crystal SMP", "Fight with crystals, trade, and grow rich", "evoker", "END_CRYSTAL", null, false, true, Set.of("claims", "protection", "sheep"), Map.of("pvp", "on"),
+            List.of("economy", "shop", "orders", "auction", "bounties", "homes", "tpa", "rtp", "trade", "combatlog", "clans")),
+    CREATIVE("Creative", "Flat land where everyone builds freely", "llama", "BRICKS", null, true, false,
             Set.of("economy", "claims", "protection", "achievements", "kits", "rewards", "quests", "crates"), Map.of("pvp", "off", "monsters", "off", "mob-damage", "off", "always-day", "on", "clear-weather", "on")),
-    PLOTS("Plots", "Creative building on a plot of your own", "sheep", "BRICKS", "plots", true, false,
+    PLOTS("Creative Plots", "Build on a plot of your own", "sheep", "SCAFFOLDING", "plots", true, false,
             Set.of("economy", "claims", "protection", "achievements", "kits", "rewards", "quests", "crates"), Map.of("pvp", "off", "monsters", "off", "mob-damage", "off", "always-day", "on", "clear-weather", "on")),
     SKYBLOCK("Skyblock", "Grow an island in the sky", "turtle", "OAK_SAPLING", "islands", false, false,
             Set.of("economy", "claims", "protection", "rtp", "backpacks", "kits", "rewards"), Map.of("islands", "together")),
-    FUN("Challenges", "Survival with a challenge, such as drops x100 or being ten times smaller", "parrot", "SLIME_BLOCK", "twists", false, true,
-            Set.of("economy", "claims", "protection", "kits", "rewards"), Map.of("twist", "random")),
+    FUN("Challenges", "Survival with a twist: drops x100, tiny players, rising lava", "parrot", "SLIME_BLOCK", "twists", false, true,
+            Set.of("economy", "claims", "protection", "kits", "rewards"), Map.of("twist", "off")),
     MANHUNT("Manhunt", "Kill the dragon while the others hunt you", "pillager", "COMPASS", "manhunt", false, true,
             Set.of("homes", "warps", "tpa", "rtp", "economy", "trade", "kits", "claims", "protection", "rewards", "achievements"), Map.of("pvp", "on", "keep-inventory", "off")),
-    FACTIONS("Land claim", "Teams claim land and fight over it", "iron_golem", "IRON_SWORD", "factions", false, true,
+    FACTIONS("Team Land Claims", "Teams claim land and fight over it", "iron_golem", "SHIELD", "factions", false, true,
             Set.of("claims"), Map.of("pvp", "on")),
-    ONEBLOCK("One Block", "One block in the sky that comes back when you break it", "turtle", "GRASS_BLOCK", "oneblock", false, false,
+    PARKOUR("Parkour", "Jump from block to block, alone or in a race against a friend", "frog", "FEATHER", null, false, false,
+            Set.of("homes", "warps", "tpa", "rtp", "economy", "trade", "kits", "claims", "protection", "blocklog", "rewards", "jobs", "quests", "achievements", "workstations", "combatlog", "sheep",
+                    "oldcombat", "orders", "veinminer"),
+            Map.of("pvp", "off", "monsters", "off", "mob-damage", "off", "fall-damage", "off", "explosions", "off", "always-day", "on", "clear-weather", "on", "keep-inventory", "on")),
+    ONEBLOCK("One Block", "One block in the sky that comes back when you break it", "turtle", "DIRT", "oneblock", false, false,
             Set.of("claims", "protection", "rtp"), Map.of());
 
     /** Modules that make a mode of their own: in a new world only the one its kind needs is on. */
@@ -45,8 +51,15 @@ public enum WorldKind {
     /** Features that are off here when the world is made, besides {@link #MODES}. What needs one of them is off too. */
     final Set<String> without;
     final Map<String, String> rules;
+    /** Features that are switched on here when the world is made. */
+    final List<String> with;
 
     WorldKind(String label, String about, String look, String icon, String needs, boolean creative, boolean dimensions, Set<String> without, Map<String, String> rules) {
+        this(label, about, look, icon, needs, creative, dimensions, without, rules, List.of());
+    }
+
+    WorldKind(String label, String about, String look, String icon, String needs, boolean creative, boolean dimensions, Set<String> without, Map<String, String> rules, List<String> with) {
+        this.with = with;
         this.label = label;
         this.about = about;
         this.look = look;
@@ -69,12 +82,12 @@ public enum WorldKind {
 
     /** Kinds of which a server has one at most. */
     boolean single() {
-        return !many() || this == MANHUNT || this == FACTIONS;
+        return !many() || this == MANHUNT || this == FACTIONS || this == PARKOUR;
     }
 
     /** Items here cost nothing or are wiped, so they never leave, also when worlds share their items. */
     boolean ownItems() {
-        return creative || this == FUN || this == MANHUNT;
+        return creative || this == FUN || this == MANHUNT || this == PARKOUR;
     }
 
     boolean locked(String module) {

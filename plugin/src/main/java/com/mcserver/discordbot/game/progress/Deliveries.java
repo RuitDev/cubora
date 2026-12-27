@@ -2,6 +2,7 @@ package com.mcserver.discordbot.game.progress;
 
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.util.Inventories;
+import com.mcserver.discordbot.game.util.JoinNotes;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.util.Tasks;
 import org.bukkit.Material;
@@ -111,7 +112,7 @@ public final class Deliveries implements CommandExecutor, Listener {
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
         Tasks.db(plugin, db, () -> store.count(id), n -> {
-            if (n != null && n > 0 && player.isOnline()) Msg.info(player, "You have " + n + " item deliveries waiting: /collect");
+            if (n != null && n > 0 && player.isOnline()) JoinNotes.add(player, n + (n == 1 ? " delivery waits" : " deliveries wait") + ": /collect");
         });
     }
 }

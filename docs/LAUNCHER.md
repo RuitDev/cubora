@@ -40,22 +40,22 @@ On a school or work computer, ask whoever looks after it.
 
 ## Set up a server
 
-1. Choose **Make a new server**.
-2. Choose **One survival world**, which is normal survival, or **Lobby with game modes** such as Skyblock, Lifesteal or creative. Players arrive in the lobby and choose where to go.
-3. Add what you like. A new server is plain Minecraft until you switch on a group, such as Basics (homes, warps) or Money, or single features. Everything can be changed later.
-4. Enter your Minecraft name, the one you play with. You become the operator.
-5. Connect a Discord bot, or skip it. The app shows how to make one.
-6. Choose the folder and memory, read and accept the Minecraft EULA, press **Install**, then **Start**.
+1. Choose **New server**.
+2. Choose **One world**, or **Several worlds** with a lobby where players choose. Then press a category (Survival, Skyblock, Creative, Minigames) and the modes you want in it. **Your own mode** starts from one of them and adds challenges and features.
+3. **Server basics:** who can join, phones and consoles, keep inventory, moderation and the difficulty.
+4. **Customize survival:** whether the Nether, the End and each gear is open, opens on a later day or stays locked, and the extras, such as homes, a shop or land claims. Everything can be changed later.
+5. Make a Discord bot, or skip it. Once the bot is invited, one button builds the whole Discord server.
+6. Enter a name for the server, the Minecraft version and your Minecraft name (you become the operator), accept the Minecraft EULA and press **Install**. The server starts by itself. Folder, memory and seed are under **More options**.
 
 Extra worlds are made at the first start, which then takes some minutes.
 
 **The Owner rank:** with **Ranks** switched on (the `groups` feature), the player who runs the server is shown as `[Owner]` in the player list and in chat. It only shows who you are; what you may do comes from being operator. The server knows you by `/settings set groups.owner <your name>`, which you can also type yourself in the console, without the `/`. `/group take <name> owner` takes it away again.
 
-The menu has **Home** on top, then three parts that fold open and closed: **Game** (Worlds, Features, Plugins), **Friends** (Players, How friends join, Share, Discord bot) and **Server** (Console, Backups, Server settings with the updates). The starter kit opens from the Features page.
+The menu has **Home** on top, then three parts that fold open and closed: **Game** (Worlds, Features, Plugins, Own sounds, Discord bot), **Friends** (Players, How friends join, Share) and **Server** (Console, Backups, Server settings with the updates, Phone control). The starter kit opens from the Features page.
 
-While the server is on, **What each world costs** on the home page shows for every world the players, loaded chunks, creatures and items, and who has the most around them. The percentages are an estimate, as Minecraft does not measure worlds or players.
+While players are on, **What each world costs** on the Worlds page shows for every world the players, loaded chunks, creatures and items, and who has the most around them. The percentages are an estimate, as Minecraft does not measure worlds or players.
 
-After the setup, the **Players** page decides who may join and who is an operator. **Features** and **Server settings** count for the whole server. The **Worlds** page has what belongs to one world: time, weather, rules and which features work there. You also add worlds there.
+After the setup, the **Players** page decides who may join and who is an operator. **Features** and **Server settings** count for the whole server. The **Worlds** page has what belongs to one world: time, weather, rules and which features work there. You also add worlds there, and **Start over** gives a world a new map, by chance or from a seed you paste. The old map stays on your disk.
 
 On the same computer you join with the address `localhost`.
 
@@ -67,7 +67,7 @@ Press **Get an address** on the Home page. It comes from [playit.gg](https://pla
 2. Press **Continue**, then **Add Agent**. The agent is this computer.
 3. Go back to the launcher. Whatever playit.gg shows after that, you do not need it.
 
-Then the address is on the Home page after **IP:**. Press it to copy it, and send it to your friends. They choose Multiplayer, Add Server in Minecraft and paste it.
+Then the address is on the Home page under **How to join**. Press it to copy it, and send it to your friends. They choose Multiplayer, Add Server in Minecraft and paste it.
 
 - You sign in only once. The address stays the same, and another server gets its own with one click.
 - It works while the server is on. You need no router settings, and your friends do not see your home address.
@@ -82,7 +82,7 @@ Minecraft on phones, tablets, Windows ("Bedrock edition") and consoles is anothe
 - **Same Wi-Fi:** they add a server with this computer's address and port `19132`.
 - **From elsewhere:** first get an address as above. Then, once: on playit.gg open the address of type **Minecraft Bedrock (NetherNet)**, press **Configuration help**, choose **Geyser**, **Copy**, and paste it into the launcher. They then use that address with port `19132`.
 - **Who may join:** with "only people I allow" on, add them on the Players page with a dot before their Xbox name, like `.Steve`, and start the server.
-- **Password login:** they are not asked for a password, their Xbox account vouches for them.
+- **Password login:** they are asked for a password like everyone. With `login.everyone` off their Xbox account is enough.
 
 **What does not work**
 
@@ -98,7 +98,8 @@ Under **Server settings**, **Accounts and passwords**, you can switch online mod
 - **Operators register like everyone, but their rights wait**, or a stranger could take their name first and run the server. Make them an operator again on the **Players** page (or `op <player>` in the console) once you know it is them.
 - **Forgotten?** On the **Players** page press **Password code** while the server is on. The player types `/login <code>` and then `/register <new password>`. A code works once, for an hour. In the console it is `/password code <player>`.
 - Everyone else can choose a password for a name that has none yet, also for the name of a friend who played before. If you don't want that, switch on `login.code-for-known` under Features, Password login.
-- With `/password` players change their password. They can also choose one before you switch online mode off.
+- With `/password` players change their password.
+- With online mode on, password login asks at every join too. Switch `login.everyone` off if a checked Microsoft account is enough for you.
 - Who played here while accounts were checked keeps their things, rights and place on the list, as long as password login is on. If you later switch online mode on again, those who first joined without it start from the beginning.
 - After five wrong passwords the name has to wait, from one minute up to 15.
 
@@ -176,7 +177,7 @@ Your phone as a remote for your servers. The server still runs on the computer, 
 1. On the Home page press **Show the QR code** under **Control from your phone**. It is also in the menu under **Server**, **Phone control**. If Windows asks whether the launcher may use the network, allow it for private networks.
 2. To use it outside your home too, switch on **From anywhere** and wait for **Ready**.
 3. Scan the code (**Show the QR code** makes a new one) with the camera of the phone. Without From anywhere the phone has to be on the same Wi-Fi.
-4. In the menu of the browser choose **Add to Home Screen** (on an iPhone it is under Share). It then opens like an app. For Android there is also a real app: [download `Cubora-Phone.apk`](https://github.com/botikaolife/cubora/releases/latest/download/Cubora-Phone.apk), open the file and allow your browser to install apps when Android asks (the page you reach with the code has the same button, **Get the Android app**). Then scan the code and tap **I have the app: open in it**. The app needs From anywhere. It does not update by itself: tap **Look for an update** on its first page. iPhones only allow apps from Apple's store, so there it is the home screen.
+4. In the menu of the browser choose **Add to Home Screen** (on an iPhone it is under Share). It then opens like an app. For Android there is also a real app: [download `Cubora-Phone.apk`](https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Phone.apk), open the file and allow your browser to install apps when Android asks (the page you reach with the code has the same button, **Get the Android app**). Then scan the code and tap **I have the app: open in it**. The app needs From anywhere. It does not update by itself: tap **Look for an update** on its first page. iPhones only allow apps from Apple's store, so there it is the home screen.
 
 What is on the phone:
 
@@ -210,7 +211,7 @@ If the phone says that the launcher does not answer: is the computer on and awak
 ## Good to know
 
 - The server and the bot are on while the launcher is open. Closing it saves and stops the server. The computer does not fall asleep while the server runs.
-- **Discord bot** builds the Discord server (you see everything first, and old channels go only if you tick them), writes as the bot, and changes its name, pictures and what it is playing.
+- **Discord bot** builds the Discord server (one button deletes the old channels and makes everything new, after asking; **Build the server** lets you choose the parts and keep channels), writes as the bot, and changes its name, pictures and what it is playing.
 - **Features > Your Discord** has the channels, roles, welcome, log, AutoMod and more of each Discord server of the bot. The server has to be on, and the bot connected.
 - Changes on the Features page work at once while the server runs. While it is off they wait for the next start.
 - The bot token is stored encrypted by Windows, macOS or the key ring of your Linux desktop. Without a key ring it is in a file only your user can read. It never goes into the server folder or a backup.

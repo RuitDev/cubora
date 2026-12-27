@@ -265,6 +265,7 @@ class GameServer extends EventEmitter {
       restartAfterCrash: data.restartAfterCrash,
       dailyBackup: data.dailyBackup,
       bot: data.bot,
+      discordBuildWaits: Boolean(data.pendingDiscordBuild),
       botOnline: this.botOnline,
       features: data.features,
       waiting: Object.keys(data.pendingSettings).length + data.pendingCommands.length + data.pendingWorlds.length + data.pendingInWorlds.length + (data.pendingProfile ? 1 : 0),
@@ -426,12 +427,31 @@ class GameServer extends EventEmitter {
     if (!wanted || this.server.state !== 'running') return;
     this.store.set({ pendingDiscordBuild: null });
     try {
-      // Roles stay: the question was about channels.
-      const old = wanted.fresh ? (await this.readDiscordSetup(wanted.guild, {})).old.filter((one) => one.kind !== 'role').map((one) => one.id) : [];
-      await this.buildDiscord(wanted.guild, {}, old);
+      await this.buildWhole(wanted.guild, wanted.fresh);
     } catch (error) {
       throw new UserError(`Your Discord server was not built. You can do it on the Discord bot page. ${error.message}`);
     }
+  }
+
+  /** Builds a Discord server in one go. Fresh makes every channel new and deletes all that were there. */
+  async buildWhole(id, fresh) {
+    const given = fresh ? { names: 'fresh' } : {};
+    // Roles stay: people have them, and the question was about channels.
+    const old = fresh ? (await this.readDiscordSetup(id, given)).old.filter((one) => one.kind !== 'role').map((one) => one.id) : [];
+    return this.buildDiscord(id, given, old);
+  }
+
+  /** The one button: builds now, or as soon as the bot is online. */
+  async buildDiscordNow(id, fresh) {
+    this.needInstalled();
+    discordSettings.askSetup(id); // refuses what is no Discord server
+    if (this.server.state === 'running' && this.botOnline) {
+      await this.buildWhole(id, fresh);
+      return 'now';
+    }
+    this.store.set({ pendingDiscordBuild: { guild: id, fresh } });
+    this.changed();
+    return 'later';
   }
 
   buildDiscord(id, given, old) {
@@ -631,12 +651,13 @@ class GameServer extends EventEmitter {
   }
 
   /** Everyone starts from the beginning in one world, on a new map or on the same one. The old map stays on the disk. */
-  async renewWorld(id, same) {
+  async renewWorld(id, same, seed = '') {
     this.needInstalled();
     const one = worlds.find(this.store.data.worlds, id);
     if (!one?.renew) throw new UserError('Unknown world.');
+    const wanted = one.seeded && !same ? worlds.cleanSeed(seed) : '';
     return this.job('world', async () => {
-      const text = await this.askWorlds(`worlds renew ${one.id} ${same ? 'same' : 'new'}`, 180_000);
+      const text = await this.askWorlds(`worlds renew ${one.id} ${same ? 'same' : 'new'} ${wanted}`.trim(), 180_000);
       await this.readWorlds();
       return text;
     });
@@ -678,12 +699,18 @@ class GameServer extends EventEmitter {
     return text;
   }
 
-  /** A server with one plain world begins again at the next start. The old world moves to "old-worlds". */
-  async startOver() {
+  /** A server with one plain world begins again. The old world moves to "old-worlds". When it is on, it restarts. */
+  async startOver(seed = '') {
     this.needInstalled();
-    this.needOff();
+    const wanted = worlds.cleanSeed(seed);
     if (this.store.data.worlds) throw new UserError('Start the server and choose the world that should start over.');
     if (!this.hasWorld()) throw new UserError('There is no world yet. It is made at the next start.');
+    if (this.server.state !== 'stopped') {
+      await this.server.stop();
+      const text = await this.startOver(wanted);
+      await this.start();
+      return text;
+    }
     return this.job('world', async () => {
       const main = properties.read(this.file('server.properties'))['level-name'] || 'world';
       let folder = this.file('old-worlds', new Date().toISOString().slice(0, 10));
@@ -701,9 +728,9 @@ class GameServer extends EventEmitter {
         for (const name of moved) await fs.promises.rename(path.join(folder, path.basename(name)), this.file(name));
         throw error;
       }
-      this.writeProperties({ 'level-seed': '' });
+      this.writeProperties({ 'level-seed': wanted });
       this.turns.touch();
-      return `A new world is made at the next start. The old one is in the folder old-worlds/${path.basename(folder)}.`;
+      return `The new world is made when the server starts. The old one is in the folder old-worlds/${path.basename(folder)}.`;
     });
   }
 
@@ -765,7 +792,7 @@ class GameServer extends EventEmitter {
   // ---- setup ---------------------------------------------------------------------------------------
 
   /** Checks what the setup asked for, before anything is written. */
-  plan({ root, version, name, worlds: wanted, features: chosen, games, memoryMb, maxPlayers, difficulty, whitelist, owner, eula, from, setup, moderation, closeMain, noLobby, mainName, language, onlineMode, passwordLogin, bedrock: phones, world, rules }) {
+  plan({ root, version, name, worlds: wanted, features: chosen, games, memoryMb, maxPlayers, difficulty, whitelist, owner, eula, from, setup, moderation, closeMain, noLobby, mainName, language, onlineMode, passwordLogin, bedrock: phones, world, rules, plotLimit, seed }) {
     if (eula !== true) throw new UserError('Minecraft servers can only run once you agree to the Minecraft EULA.');
     if (typeof root !== 'string' || !path.isAbsolute(root)) throw new UserError('Choose a folder for the server.');
     const player = String(owner || '').trim();
@@ -778,11 +805,12 @@ class GameServer extends EventEmitter {
     if (!from && onlineMode === false) settings['online-mode'] = 'false';
     if (world && (from || !path.isAbsolute(String(world)))) throw new UserError('Choose the folder of your world.');
     const pendingWorlds = worlds.checkAll(wanted || []);
-    const extras = [...(chosen || []), ...(games ? ['arenas'] : []), ...(moderation === true ? MODERATION : [])];
+    const arenas = worlds.arenas(games);
+    const extras = [...(chosen || []), ...(arenas !== null ? ['arenas'] : []), ...(moderation === true ? MODERATION : [])];
     const pendingSettings = Object.fromEntries(categories.withNeeds(extras).map((id) => [`${id}.enabled`, 'on']));
     // What the bot does is on from the start, so "no moderation" has to switch its part off.
     if (moderation === false) for (const id of BOT_MODERATION) pendingSettings[`${id}.enabled`] = 'off';
-    const pending = theirs ? setups.toPending(theirs) : { pendingWorlds, pendingSettings, pendingInWorlds: [], pendingGames: Boolean(games) };
+    const pending = theirs ? setups.toPending(theirs) : { pendingWorlds, pendingSettings, pendingInWorlds: [], pendingGames: arenas !== null, pendingArenas: arenas || '' };
     if (!theirs && !from && /^[a-z]{2,3}(_[a-z]{2,4})?$/.test(language || '') && language !== 'en') {
       Object.assign(pending.pendingSettings, { 'language.enabled': 'on', 'language.default': language });
     }
@@ -790,17 +818,23 @@ class GameServer extends EventEmitter {
     if (settings['online-mode'] === 'false' && passwordLogin === true) pending.pendingSettings['login.enabled'] = 'on';
     // First the switch, then what it does.
     if (!from && !theirs && rules) {
-      const { keepInventory, nether, end, unlocks, netherDay, endDay } = rules;
-      Object.assign(pending.pendingSettings, { 'mainrules.enabled': 'on' });
-      if (typeof keepInventory === 'boolean') pending.pendingSettings['mainrules.keep-inventory'] = keepInventory ? 'on' : 'off';
-      if (nether === false) pending.pendingSettings['mainrules.nether'] = 'off';
-      if (end === false) pending.pendingSettings['mainrules.end'] = 'off';
-      // A Nether or End that opens later is the work of the same module as gear by day.
-      const later = [['nether', netherDay], ['end', endDay]].filter(([, day]) => Number.isInteger(day) && day > 1 && day <= 365);
-      if (unlocks === true || later.length) pending.pendingSettings['unlocks.enabled'] = 'on';
-      for (const [side, day] of later) pending.pendingSettings[`unlocks.${side}-day`] = String(day);
-      if (later.length && unlocks !== true) for (const gear of ['iron', 'diamond', 'netherite', 'elytra']) pending.pendingSettings[`unlocks.${gear}-day`] = '1';
+      const { keepInventory, days = {} } = rules;
+      const set = pending.pendingSettings;
+      set['mainrules.enabled'] = 'on';
+      if (typeof keepInventory === 'boolean') set['mainrules.keep-inventory'] = keepInventory ? 'on' : 'off';
+      // The day something opens: 1 is from the start, 0 is never.
+      const day = (what) => (Number.isInteger(days[what]) && days[what] >= 0 && days[what] <= 365 ? days[what] : 1);
+      for (const side of ['nether', 'end']) if (day(side) === 0) set[`mainrules.${side}`] = 'off';
+      const gear = ['iron', 'diamond', 'netherite', 'elytra'];
+      if (gear.some((one) => day(one) !== 1) || day('nether') > 1 || day('end') > 1) {
+        set['unlocks.enabled'] = 'on';
+        for (const one of gear) set[`unlocks.${one}-day`] = String(day(one));
+        // A closed side is the work of the rule above, so that opening it there is enough.
+        for (const side of ['nether', 'end']) set[`unlocks.${side}-day`] = String(day(side) || 1);
+      }
     }
+    if (pendingWorlds.some((one) => one.kind === 'plots') && Number.isInteger(plotLimit) && plotLimit >= 0 && plotLimit <= 10_000) pending.pendingSettings['plots.limit'] = String(plotLimit);
+    if (!from && !theirs && !world && worlds.cleanSeed(seed)) settings['level-seed'] = worlds.cleanSeed(seed);
     // Whoever makes the server is shown as its owner where ranks are on.
     if (player) pending.pendingSettings['groups.owner'] = player;
     // Without Survival the first world is closed, once there is another world to arrive in.
@@ -852,7 +886,7 @@ class GameServer extends EventEmitter {
         installed: true, paper: installed, plugin, javaPath, memoryMb: plan.memoryMb, owner: plan.owner,
         // Cubora's own choices stay when the server already had it.
         pendingProfile: found?.hasCubora ? null : VANILLA,
-        pendingSettings: plan.pendingSettings, pendingWorlds: plan.pendingWorlds, pendingInWorlds: plan.pendingInWorlds, pendingCommands: plan.pendingCommands, pendingGames: plan.pendingGames, pendingCloseMain: plan.pendingCloseMain, pendingNoLobby: plan.pendingNoLobby, pendingMainName: plan.pendingMainName,
+        pendingSettings: plan.pendingSettings, pendingWorlds: plan.pendingWorlds, pendingInWorlds: plan.pendingInWorlds, pendingCommands: plan.pendingCommands, pendingGames: plan.pendingGames, pendingArenas: plan.pendingArenas || '', pendingCloseMain: plan.pendingCloseMain, pendingNoLobby: plan.pendingNoLobby, pendingMainName: plan.pendingMainName,
       });
       if (plan.bedrock) {
         // The server is installed either way; phones can be switched on later on the Home page.
@@ -983,7 +1017,11 @@ class GameServer extends EventEmitter {
       this.store.set({ pendingProfile: null });
     }
     for (const command of pendingCommands) this.server.command(command);
-    const keys = Object.keys(pendingSettings);
+    // Without a bot its modules are not there, so what was chosen for them waits.
+    const forBot = (key) => !data.bot && BOT_MODERATION.some((id) => key === `${id}.enabled`);
+    const all = Object.keys(pendingSettings);
+    const keys = all.filter((key) => !forBot(key));
+    this.store.set({ pendingForBot: { ...data.pendingForBot, ...Object.fromEntries(all.filter(forBot).map((key) => [key, pendingSettings[key]])) } });
     if (keys.length) await this.server.ask(keys.map((key) => `settings set ${key} ${pendingSettings[key]}`), () => false, { firstMs: 1000 });
     this.store.set({ pendingSettings: {}, pendingCommands: [] });
     await this.makeWaitingWorlds();
@@ -1128,8 +1166,8 @@ class GameServer extends EventEmitter {
       if (this.server.state !== 'running') return false;
       await this.readWorlds();
       if (this.store.data.worlds?.lobby !== 'ready') continue;
-      this.server.command('hub games');
-      this.store.set({ pendingGames: false });
+      this.server.command(`hub games ${this.store.data.pendingArenas || ''}`.trim());
+      this.store.set({ pendingGames: false, pendingArenas: '' });
       return true;
     }
     this.notice('warn', 'The lobby took too long, so it has no minigames yet. They are tried again at the next start.');
@@ -1521,7 +1559,8 @@ class GameServer extends EventEmitter {
   }
 
   keepToken({ token, bot }) {
-    this.store.set({ token: this.protect(token), bot });
+    const { pendingSettings, pendingForBot } = this.store.data;
+    this.store.set({ token: this.protect(token), bot, pendingSettings: { ...pendingSettings, ...pendingForBot }, pendingForBot: {} });
   }
 
   async connectBot(token) {

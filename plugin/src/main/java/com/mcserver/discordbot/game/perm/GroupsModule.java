@@ -2,13 +2,14 @@ package com.mcserver.discordbot.game.perm;
 
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.audit.AuditLog;
-import com.mcserver.discordbot.game.gui.Items;
-import com.mcserver.discordbot.game.gui.MenuManager;
+import com.mcserver.discordbot.game.gui.Dialogs;
+import com.mcserver.discordbot.game.gui.Screens;
 import com.mcserver.discordbot.game.hook.Outside;
 import com.mcserver.discordbot.game.social.SocialRules;
 import com.mcserver.discordbot.game.util.Confirm;
 import com.mcserver.discordbot.game.util.Durations;
 import com.mcserver.discordbot.game.util.Lookup;
+import com.mcserver.discordbot.game.util.JoinNotes;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.util.Names;
 import com.mcserver.discordbot.game.util.PlayerDirectory;
@@ -193,7 +194,6 @@ public final class GroupsModule implements CommandExecutor, TabCompleter, Listen
         db.async(() -> store.put(m, "GIVE", "Cubora", now));
         audit.record("Cubora", "group.give", p.getName(), OWNER_GROUP + " forever: groups.owner");
         apply(p);
-        Msg.ok(p, "You run this server, so you have the Owner rank now.");
     }
 
     /** True while the player wears the owner's mark, which is the one rank shown then. Any thread. */
@@ -330,7 +330,7 @@ public final class GroupsModule implements CommandExecutor, TabCompleter, Listen
         long notice = settings.getInt("groups.notice-days") * 86_400;
         for (GroupBook.Member m : book.of(p.getUniqueId())) {
             if (!m.name().equals(p.getName())) book.put(new GroupBook.Member(m.uuid(), p.getName(), m.group(), m.by(), m.reason(), m.since(), m.expires()));
-            if (m.timed() && m.expires() - now <= notice) Msg.info(p, "Your group " + m.group() + " ends in " + Durations.format(m.expires() - now) + ".");
+            if (m.timed() && m.expires() - now <= notice) JoinNotes.add(p, "Your group " + m.group() + " ends in " + Durations.format(m.expires() - now) + ".");
         }
     }
 
@@ -401,7 +401,7 @@ public final class GroupsModule implements CommandExecutor, TabCompleter, Listen
         switch (sub) {
             case "list" -> list(sender);
             case "menu" -> {
-                if (sender instanceof Player p) MenuManager.open(p, groupsPage(p));
+                if (sender instanceof Player p) groupsMenu(p);
                 else list(sender);
             }
             case "info" -> withGroup(sender, args, 1, g -> info(sender, g));
@@ -764,36 +764,47 @@ public final class GroupsModule implements CommandExecutor, TabCompleter, Listen
 
     // ---- menu
 
-    private MenuManager.Page groupsPage(Player p) {
-        return MenuManager.paged("Groups", () -> {
-            List<MenuManager.Entry> out = new ArrayList<>();
-            for (GroupBook.Group g : book.groups()) {
-                out.add(new MenuManager.Entry(Items.make(g.everyone ? Material.PAPER : Material.NAME_TAG, 1, "§b" + g.name, List.of(
-                        "§7Weight " + g.weight + ", " + g.rules().size() + " permissions", g.everyone ? "§7Everyone is in it" : "§7" + book.in(g.name).size() + " members", "§eClick to see its members")),
-                        e -> MenuManager.push(p, membersPage(p, g))));
-            }
-            return out;
-        });
+    private void groupsMenu(Player viewer) {
+        if (!staff(viewer)) return;
+        Dialogs.Screen screen = Dialogs.screen("Groups");
+        if (book.groups().isEmpty()) screen.text("There are no groups yet.");
+        for (GroupBook.Group g : book.groups()) {
+            screen.button(g.name, (g.everyone ? "Everyone is in it" : "Members: " + book.in(g.name).size()) + "\nPermissions: " + g.rules().size(), g.everyone ? Material.PAPER : Material.NAME_TAG, p -> membersMenu(p, g, 0));
+        }
+        if (viewer.hasPermission(ADMIN)) screen.button("New group", Material.EMERALD, p -> Screens.type(p, "New group", null, "Name", "", 24, "Make it",
+                (q, name) -> Screens.run(q, "group create " + name, this::groupsMenu), this::groupsMenu));
+        screen.open(viewer);
     }
 
-    private MenuManager.Page membersPage(Player p, GroupBook.Group g) {
-        return MenuManager.paged(g.name, () -> {
-            List<MenuManager.Entry> out = new ArrayList<>();
-            for (GroupBook.Member m : book.in(g.name)) {
-                List<String> lore = new ArrayList<>();
-                lore.add("§7" + (m.timed() ? Durations.format(m.expires() - now()) + " left" : "Forever"));
-                lore.add("§7Given by " + m.by());
-                if (!m.reason().isEmpty()) lore.add("§7" + m.reason());
-                lore.add("§eShift-click to take the group away");
-                out.add(new MenuManager.Entry(Items.make(Material.PLAYER_HEAD, 1, "§f" + m.name(), lore), e -> {
-                    if (!e.isShiftClick()) return;
-                    if (staff(p)) take(p, new PlayerDirectory.Known(m.uuid(), m.name()), g, "");
-                    else Msg.err(p, "You don't have permission to do that.");
-                    MenuManager.refresh(p);
-                }));
-            }
-            return out;
-        });
+    private void membersMenu(Player viewer, GroupBook.Group g, int page) {
+        if (!staff(viewer) || book.group(g.name) != g) return;
+        List<GroupBook.Member> all = List.copyOf(book.in(g.name));
+        Dialogs.Screen screen = Dialogs.screen(g.name).text(g.everyone ? "Everyone is in it." : all.isEmpty() ? "Nobody is in it yet." : "Members: " + all.size());
+        screen.button("Add a player", Material.EMERALD, p -> Screens.player(p, "Add to " + g.name, "Next", o -> book.member(o.getUniqueId(), g.name) == null, (q, name) -> forHowLong(q, g, name), q -> membersMenu(q, g, 0)));
+        Screens.list(screen, all, page, m -> screen.player(m.timed() ? m.name() + " (" + Durations.format(m.expires() - now()) + " left)" : m.name(), m.name(), null, p -> memberMenu(p, g, m)), to -> membersMenu(viewer, g, to));
+        screen.columns(1).back(this::groupsMenu).open(viewer);
+    }
+
+    private void forHowLong(Player viewer, GroupBook.Group g, String name) {
+        Dialogs.Screen screen = Dialogs.screen("For how long?").text(name + " gets " + g.name + ".");
+        Map<String, String> times = new java.util.LinkedHashMap<>();
+        times.put("Forever", "");
+        times.put("1 day", " 1d");
+        times.put("7 days", " 7d");
+        times.put("30 days", " 30d");
+        times.forEach((label, time) -> screen.button(label, Material.CLOCK, p -> Screens.run(p, "group give " + name + " " + g.name + time, q -> membersMenu(q, g, 0))));
+        screen.back(p -> membersMenu(p, g, 0)).open(viewer);
+    }
+
+    private void memberMenu(Player viewer, GroupBook.Group g, GroupBook.Member m) {
+        Dialogs.Screen screen = Dialogs.screen(m.name()).text((m.timed() ? Durations.format(m.expires() - now()) + " left" : "Forever") + ", given by " + m.by());
+        if (!m.reason().isEmpty()) screen.text(m.reason());
+        screen.button("§cTake " + g.name + " away", Material.BARRIER, p -> Dialogs.confirm(p, "Take the group away?", m.name() + " will no longer be in " + g.name + ".", "§cTake it away", q -> {
+            if (staff(q)) take(q, new PlayerDirectory.Known(m.uuid(), m.name()), g, "");
+            else Msg.err(q, "You don't have permission to do that.");
+            membersMenu(q, g, 0);
+        }, q -> memberMenu(q, g, m)));
+        screen.back(p -> membersMenu(p, g, 0)).open(viewer);
     }
 
     @Override

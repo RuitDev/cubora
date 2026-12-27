@@ -4,12 +4,12 @@
 
 function backupsPage() {
   const { backups, server, dailyBackup, busy } = app.state;
+  const folder = !app.phone && h('button', { id: 'backup-folder', onclick: (event) => act(event, () => call('openFolder', 'backups')) }, 'Open folder');
   const kinds = { manual: 'Made by you', automatic: 'Automatic', 'before update': 'Before an update' };
-  return h('section', head('Backups', h('button.primary', {
+  return h('section', head('Backups', folder, h('button.primary', {
     id: 'backup', disabled: Boolean(busy), onclick: (event) => act(event, async () => { await call('backup'); notice('ok', 'The backup is done.'); }),
   }, 'Back up now')),
-  h('p', 'A backup is a saved copy of your server: worlds, players and settings. If something goes wrong, such as a ruined building or a broken world, you can go back to it.'),
-  h('div.panel.line', h('div', h('strong', 'Back up once a day'), h('p.help', 'When the server starts and the last one is older than a day. The newest five are kept.')),
+  h('div.panel.line', h('div', h('strong', 'Back up once a day'), tip('At a start, when the last backup is older than a day. Of these, the newest five are kept.')),
     toggle({ id: 'daily', checked: dailyBackup, label: 'Back up once a day', onchange: (e) => act(null, () => call('saveSettings', { dailyBackup: e.target.checked })) })),
   h('div.panel', backups.length ? h('ul.people', backups.map((one) => h('li',
     h('div', h('strong', when(one.created)), h('span.help', ` ${kinds[one.kind] || ''} · Minecraft ${one.paper} · ${size(one.size)}`)),
@@ -26,6 +26,6 @@ function backupsPage() {
         onclick: async (event) => {
           if (await confirmFirst({ title: 'Delete this backup?', text: when(one.created), yes: 'Delete', danger: true })) act(event, () => call('deleteBackup', one.id));
         },
-      }, 'Delete'))))) : h('p.help', 'There is no backup yet.')),
-  !app.phone && h('p.small', h('button.link', { onclick: (event) => act(event, () => call('openFolder', 'backups')) }, 'Open the backup folder'), '. Copy important backups to another drive too.'));
+      }, 'Delete'))))) : h('p.help', 'There is no backup yet. It is a copy of your worlds, players and settings that you can go back to.')),
+  !app.phone && backups.length > 0 && h('p.small', 'They are on this computer, so copy important ones to another drive too.'));
 }

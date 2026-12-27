@@ -136,10 +136,20 @@ public final class OneBlockModule implements Listener {
         Block b = block(w, index);
         if (b.getType().isAir()) place(b, index);
         Location at = b.getLocation().add(0.5, 1, 0.5);
+        at.setPitch(60); // there is nothing else to look at
         if (b.getRelative(0, 1, 0).isPassable() && b.getRelative(0, 2, 0).isPassable()) return at;
         // Somebody built on it.
         Location near = SafeLocation.adjust(at);
         return near != null ? near : w.getHighestBlockAt(at).getLocation().add(0.5, 1, 0.5);
+    }
+
+    /** Says what to do here to whoever comes before the first block is broken. */
+    @EventHandler
+    public void onArrive(org.bukkit.event.player.PlayerChangedWorldEvent e) {
+        Player p = e.getPlayer();
+        World w = p.getWorld();
+        if (worlds.oneBlock().stream().noneMatch(g -> g.worlds().get(0).equals(w.getName())) || broken(w, indexFor(w, p)) > 0) return;
+        Msg.hint(p, "One Block", "Break the block under you. It always comes back.");
     }
 
     // ---- the void

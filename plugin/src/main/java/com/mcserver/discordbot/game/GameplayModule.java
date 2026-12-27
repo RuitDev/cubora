@@ -199,6 +199,7 @@ public final class GameplayModule {
         PluginCommand menuClick = plugin.getCommand(com.mcserver.discordbot.game.gui.Dialogs.COMMAND);
         if (menuClick != null) menuClick.setExecutor(dialogs);
         plugin.getServer().getPluginManager().registerEvents(new ChatPrompt(plugin), plugin);
+        plugin.getServer().getPluginManager().registerEvents(new com.mcserver.discordbot.game.util.JoinNotes(plugin), plugin);
         com.mcserver.discordbot.game.prefs.Prefs prefs = new com.mcserver.discordbot.game.prefs.Prefs(db);
         plugin.getServer().getPluginManager().registerEvents(prefs, plugin);
         for (Player online : Bukkit.getOnlinePlayers()) prefs.load(online.getUniqueId());
@@ -505,7 +506,7 @@ public final class GameplayModule {
         WorldKeeper worldKeeper = new WorldKeeper(plugin, db, worldStore);
         plugin.getServer().getPluginManager().registerEvents(worldKeeper, plugin);
         worlds = new WorldsModule(plugin, db, settings, modules, worldStore, worldKeeper, plots, islands, teleports, audit);
-        modules.bind("worlds", listenerModule("worlds", List.of(worlds, new BlastGuard(worlds::quiet)), worlds::start, worlds::stop));
+        modules.bind("worlds", listenerModule("worlds", List.of(worlds, new BlastGuard(w -> !w.getName().equals(com.mcserver.discordbot.game.arena.ArenasModule.DUELS) && worlds.quiet(w))), worlds::start, worlds::stop));
         bind("worlds", "worlds", worlds);
         worlds.figureCommands((world, name) -> {
             if (plugin.getCommand(name) == null) return false;
@@ -699,7 +700,19 @@ public final class GameplayModule {
         door.start();
         modules.bind("hub", listenerModule("hub", hub.listeners(), hub::start, hub::stop));
         bind("hub", "hub", hub);
-        bind("parkour", "hub", new com.mcserver.discordbot.game.parkour.ParkourCommand(plugin, settings, hub));
+        // Always on, idle while there is no parkour world.
+        com.mcserver.discordbot.game.hub.EndlessParkour courses = new com.mcserver.discordbot.game.hub.EndlessParkour(plugin, db, new com.mcserver.discordbot.game.hub.HubStore(db), settings, () -> null);
+        com.mcserver.discordbot.game.parkour.ParkourWorld parkourWorld = new com.mcserver.discordbot.game.parkour.ParkourWorld(courses, worlds::parkour,
+                p -> worlds.settled(p) && !matchKeeper.busy(p), worlds::goParkour, p -> {
+            if (running("hub") && hub.arrival() != null) p.performCommand("hub");
+            else worlds.goElsewhere(p);
+        }, () -> (int) settings.getInt("hub.parkour-race-jumps"));
+        worlds.parkourSpawn(parkourWorld::spawn);
+        plugin.getServer().getPluginManager().registerEvents(courses, plugin);
+        plugin.getServer().getPluginManager().registerEvents(parkourWorld, plugin);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, parkourWorld::tick, 20, 1);
+        com.mcserver.discordbot.game.parkour.ParkourCommand parkourCommand = new com.mcserver.discordbot.game.parkour.ParkourCommand(plugin, settings, hub, parkourWorld, () -> running("hub"));
+        bind("parkour", null, parkourCommand);
         com.mcserver.discordbot.game.sheep.SheepModule sheep = new com.mcserver.discordbot.game.sheep.SheepModule(plugin, settings, audit, p -> {
             if (matchKeeper.busy(p) || hunts.test(p)) return "Not during a match.";
             if (hub.onParkour(p.getUniqueId())) return "Not from the parkour.";
@@ -709,7 +722,12 @@ public final class GameplayModule {
         });
         modules.bind("sheep", listenerModule("sheep", sheep, sheep::start, sheep::stop));
         bind("sheep", "sheep", sheep);
-        twists.sheep(sheep, () -> running("sheep"));
+        com.mcserver.discordbot.game.arena.MinigamesScreen minigames = new com.mcserver.discordbot.game.arena.MinigamesScreen(arenas, sheep, this::running,
+                (world, module) -> worlds.off(world.getName(), module), parkourCommand::open, com.mcserver.discordbot.game.hub.EndlessParkour::running,
+                p -> p.hasPermission(com.mcserver.discordbot.game.hub.HubModule.ADMIN) && running("hub") && hub.ready());
+        arenas.menu(minigames::open);
+        hub.minigames(minigames::any, minigames::playing);
+        bind("games", null, minigames);
         com.mcserver.discordbot.game.troll.TrollModule troll = new com.mcserver.discordbot.game.troll.TrollModule(plugin, settings, audit, p -> {
             if (matchKeeper.busy(p) || hunts.test(p) || sheep.playing(p)) return "In a match.";
             if (hub.onParkour(p.getUniqueId())) return "On the parkour.";
@@ -759,8 +777,7 @@ public final class GameplayModule {
         com.mcserver.discordbot.game.panel.PanelModule panel = new com.mcserver.discordbot.game.panel.PanelModule(plugin, settings, facts,
                 worlds::placeName, (world, module) -> config.moduleOffInWorld(world, module) || worlds.off(world, module) || !running(module),
                 p -> p.getWorld().getName().equals(ModeWorlds.hub()));
-        com.mcserver.discordbot.game.panel.PanelQuestion panelQuestion = new com.mcserver.discordbot.game.panel.PanelQuestion(plugin, settings);
-        if (panelQuestion.open()) plugin.getServer().getPluginManager().registerEvents(panelQuestion, plugin);
+        com.mcserver.discordbot.game.panel.PanelQuestion panelQuestion = new com.mcserver.discordbot.game.panel.PanelQuestion(plugin);
         modules.bind("panel", listenerModule("panel", panel, panel::start, panel::stop));
         bind("panel", "panel", panel);
         modules.bind("api", listenerModule("api", api, api::start, api::stop));
@@ -857,7 +874,6 @@ public final class GameplayModule {
     public void disable() {
         // Modules (economy, homes, trade, kits, stats ...) are stopped by ModuleManager.shutdown(), which the plugin
         // calls first. What is left here is the always-on teleport core.
-        com.mcserver.discordbot.game.gui.Dialogs.forget();
         MenuManager.closeAll(); // players must not keep a menu whose handlers belong to a stopped module
         if (tpa != null) tpa.shutdown();
         if (rtp != null) rtp.shutdown();
@@ -966,7 +982,7 @@ public final class GameplayModule {
         public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
             // For everyone: the licence asks that players can find the credit and the source code. See NOTICE.md.
             if (args.length == 1 && args[0].equalsIgnoreCase("about")) {
-                Msg.info(sender, "Cubora by Ruit and contributors, https://github.com/botikaolife/cubora");
+                Msg.info(sender, "Cubora by Ruit and contributors, https://github.com/RuitDev/cubora");
                 Msg.info(sender, "Free software under the AGPL, version 3 or later, without any warranty. The source code is at that address.");
                 return true;
             }

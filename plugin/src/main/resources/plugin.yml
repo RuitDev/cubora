@@ -3,7 +3,7 @@ version: '${project.version}'
 main: com.mcserver.discordbot.DiscordBotPlugin
 api-version: '1.20'
 authors: [Cubora contributors]
-website: https://github.com/botikaolife/cubora
+website: https://github.com/RuitDev/cubora
 # Only so that they start first when they are there. None of them is needed.
 softdepend: [Vault, PlaceholderAPI, LuckPerms, floodgate, Geyser-Spigot, WorldEdit, FastAsyncWorldEdit, WorldGuard]
 description: Cubora - features and a Discord bot for your Minecraft server
@@ -628,7 +628,7 @@ commands:
     permission: cubora.hub
   parkour:
     description: "The endless parkour, alone or as a race against a friend"
-    usage: "/parkour [invite <player> | accept <player> | deny <player>]"
+    usage: "/parkour [race <player> | accept <player> | deny <player>]"
     permission: cubora.hub
   worlds:
     description: "Go to another world of this server; staff make worlds and choose what works in each"
@@ -663,6 +663,10 @@ commands:
   password:
     description: "Choose or change your password; staff make a code for who forgot theirs"
     usage: "/password [code <player>]"
+  games:
+    description: "Everything that can be played right now, one click away"
+    usage: "/games"
+    aliases: [minigames]
   arena:
     description: "Play minigames in arenas: queue, watch, results; staff build and set them up here"
     usage: "/arena [list | join <arena|game> | leave | watch <arena> | stats [player] | top <game> | help]"
@@ -673,7 +677,7 @@ commands:
     usage: "/duel <player> | accept [player] | deny [player]"
     permission: cubora.arenas
   duels:
-    description: "Menu for duels with a kit and combat style, bridge duels and bridge practice"
+    description: "Duels with a kit: Sword, Axe, UHC, Crystal, Potion, Sumo and more, bridge and fireball duels"
     usage: "/duels [practice | leave | accept <player> | deny <player>]"
     permission: cubora.arenas
   gameevent:

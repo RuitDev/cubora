@@ -1,5 +1,7 @@
 package com.mcserver.discordbot.game.mode;
 
+import java.util.List;
+
 /** Pure maths for plot and island layouts, unit tested without a server. */
 public final class Grid {
 
@@ -15,6 +17,17 @@ public final class Grid {
         int pitch = size + road;
         if (Math.floorMod(x, pitch) >= size || Math.floorMod(z, pitch) >= size) return null;
         return new Cell(Math.floorDiv(x, pitch), Math.floorDiv(z, pitch));
+    }
+
+    /** The plots a road block lies between: two along a road, four at a crossing. Only for blocks where {@link #plotAt} is null. */
+    public static List<Cell> besideRoad(int x, int z, int size, int road) {
+        int pitch = size + road;
+        int cx = Math.floorDiv(x, pitch);
+        int cz = Math.floorDiv(z, pitch);
+        boolean acrossX = Math.floorMod(x, pitch) >= size;
+        boolean acrossZ = Math.floorMod(z, pitch) >= size;
+        if (acrossX && acrossZ) return List.of(new Cell(cx, cz), new Cell(cx + 1, cz), new Cell(cx, cz + 1), new Cell(cx + 1, cz + 1));
+        return List.of(new Cell(cx, cz), acrossX ? new Cell(cx + 1, cz) : new Cell(cx, cz + 1));
     }
 
     /** The n-th cell (from 0) of a square spiral around 0,0: every cell is visited once, nearest rings first. */

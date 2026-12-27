@@ -35,6 +35,11 @@ public final class ServerMatch implements SetupPlanner.Existing {
             return things.stream().filter(t -> t.type() == type).findFirst().orElse(null);
         }
 
+        /** Only the roles: for a build that makes every channel again. */
+        Snapshot withoutChannels() {
+            return new Snapshot(things.stream().filter(t -> t.type() == SetupPlanner.Type.ROLE).toList(), 0, people);
+        }
+
         /** A server as Discord makes it: at most one text and one voice channel, no roles, nobody but its owner. */
         public boolean untouched() {
             return people <= 1 && other == 0 && count(SetupPlanner.Type.ROLE) == 0 && count(SetupPlanner.Type.CATEGORY) <= 2

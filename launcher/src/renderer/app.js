@@ -19,10 +19,10 @@ const PAGES = {
   plugins: { draw: pluginsPage, name: 'Plugins', group: 'game', open: readPlugins },
   // Not in the menu: each is opened from the page named under "under".
   kit: { draw: kitPage, name: 'Starter kit', under: 'features', open: readKit },
-  sounds: { draw: soundsPage, name: 'Sounds', under: 'worlds' },
   players: { draw: playersPage, name: 'Players', group: 'friends' },
   join: { draw: joinPage, name: 'How friends join', group: 'friends', open: () => { checkAddress(); readTunnels(); } },
   share: { draw: sharePage, name: 'Share', group: 'friends', open: () => { readShared(); readPeople(); readSyncedFolders(); } },
+  sounds: { draw: soundsPage, name: 'Own sounds', group: 'game' },
   discord: { draw: discordPage, name: 'Discord bot', group: 'game', open: openDiscordPage },
   console: { draw: consolePage, name: 'Console', group: 'server' },
   backups: { draw: backupsPage, name: 'Backups', group: 'server' },
@@ -36,8 +36,8 @@ const PAGES = {
 /** The folding parts of the menu, in this order. */
 const MENU_PARTS = { game: 'Game', friends: 'Friends', server: 'Server' };
 
-/** Which parts are unfolded, remembered on this computer. All are closed until someone opens them. */
-const unfolded = new Set(JSON.parse(localStorage.getItem('unfolded') || '[]'));
+/** Which parts are unfolded, remembered on this computer. At first only the game is open. */
+const unfolded = new Set(JSON.parse(localStorage.getItem('unfolded') || '["game"]'));
 
 /** Changes the menu where it stands, without drawing it again, so that the part can slide. */
 function foldMenu(group, open = !unfolded.has(group)) {
@@ -58,6 +58,8 @@ function go(page) {
   app.said = null;
   app.page = page;
   render(true);
+  const { group } = PAGES[app.page];
+  if (group && !unfolded.has(group)) foldMenu(group, true); // after the menu is drawn, so that it slides
   PAGES[app.page].open?.();
   $('page').focus({ preventScroll: true });
 }
@@ -122,8 +124,8 @@ function render(fresh = false) {
   if (!app.state) return;
   document.documentElement.dataset.theme = app.state.app.theme;
   paintAccent(app.state.app.accent);
-  // Until a language is chosen, that is the only page.
-  if (!app.state.app.language) app.page = 'language';
+  // Until a language is chosen, that is the only page. With one language there is nothing to choose.
+  if (!app.state.app.language && app.state.languages.length > 1) app.page = 'language';
   document.documentElement.lang = (app.state.app.language || 'en').replace('_', '-');
   const current = PAGES[app.page];
   if (current.name && !current.anywhere && !app.state.open) app.page = startPage();

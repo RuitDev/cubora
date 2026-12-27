@@ -1,12 +1,8 @@
 package com.mcserver.discordbot.linking;
 
-import com.mcserver.discordbot.game.group.Clickable;
-import com.mcserver.discordbot.game.gui.Dialogs;
-import com.mcserver.discordbot.game.login.LoginModule;
-import com.mcserver.discordbot.game.util.Msg;
+import com.mcserver.discordbot.game.util.JoinNotes;
 import net.dv8tion.jda.api.JDA;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -19,7 +15,7 @@ import java.util.function.Supplier;
 /**
  * Keeps the last-known username per player up to date (used by account linking and {@code !stats}).
  * If a linked player changed their Minecraft name, their Discord nickname follows.
- * Also shows the optional "link your Discord" prompt to players who are not linked and have not skipped.
+ * Also mentions {@code /link} to players who are not linked and have not skipped.
  */
 public class PlayerJoinListener implements Listener {
 
@@ -64,15 +60,7 @@ public class PlayerJoinListener implements Listener {
         if (api == null || api.getStatus() != JDA.Status.CONNECTED) return; // no point offering a link the bot cannot complete
         Player player = Bukkit.getPlayer(uuid);
         if (player != null && player.isOnline()) {
-            if (Clickable.mustType(player)) Msg.info(player, "Link your Discord account: type /link for a code, or /link skip to stop being asked.");
-            // Never over the password question.
-            else if (LoginModule.waiting(player)) player.sendMessage(LinkPrompt.message());
-            else Dialogs.screen("Link your Discord?")
-                    .text("Your name and rank then match on Discord. You can also do it later with /link.")
-                    .button("Link my account", Material.LIME_DYE, p -> p.performCommand("link"))
-                    .button("Don't ask again", Material.GRAY_DYE, p -> p.performCommand("link skip"))
-                    .closeLabel("Not now")
-                    .open(player);
+            JoinNotes.add(player, "Link your Discord: /link (or /link skip)");
         }
     }
 }

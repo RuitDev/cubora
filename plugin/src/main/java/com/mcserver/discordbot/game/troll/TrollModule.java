@@ -361,7 +361,7 @@ public final class TrollModule implements Listener, CommandExecutor, TabComplete
         for (Player target : Bukkit.getOnlinePlayers()) {
             if (!staff.canSee(target)) continue;
             UUID id = target.getUniqueId();
-            screen.button(target.getName(), Material.PLAYER_HEAD, p -> {
+            screen.player(target.getName(), target.getName(), null, p -> {
                 Player now = Bukkit.getPlayer(id);
                 if (now != null) choosePrank(p, now);
             });

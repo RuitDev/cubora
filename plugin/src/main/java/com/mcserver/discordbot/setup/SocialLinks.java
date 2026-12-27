@@ -5,6 +5,7 @@ import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.MessageEmbed;
+import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.requests.ErrorResponse;
@@ -15,8 +16,8 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * The #cubora channel of a built Discord server: one message with where to find Cubora. A deleted channel or message
- * is put back at the next look, once a minute.
+ * The message in the #cubora channel of a built Discord server: where to find Cubora. The build makes the channel; a
+ * deleted channel or message is put back at the next look, once a minute.
  */
 public final class SocialLinks {
 
@@ -37,7 +38,7 @@ public final class SocialLinks {
     }
 
     static MessageEmbed embed() {
-        return EmbedUtil.base().setTimestamp(null).setTitle("Made with Cubora", "https://github.com/botikaolife/cubora")
+        return EmbedUtil.base().setTimestamp(null).setTitle("Made with Cubora", "https://github.com/RuitDev/cubora")
                 .setDescription("""
                         This server runs on Cubora, free and open source.
 
@@ -45,7 +46,7 @@ public final class SocialLinks {
                         🎵 [TikTok](https://www.tiktok.com/@getcubora)
                         📸 [Instagram](https://www.instagram.com/getcubora/)
                         💬 [Discord](https://discord.gg/YEbB3juR5r)
-                        💻 [GitHub](https://github.com/botikaolife/cubora)""")
+                        💻 [GitHub](https://github.com/RuitDev/cubora)""")
                 .build();
     }
 
@@ -69,7 +70,9 @@ public final class SocialLinks {
         TextChannel channel = id.isBlank() ? null : guild.getTextChannelById(id);
         if (channel == null) {
             if (!guild.getSelfMember().hasPermission(Permission.MANAGE_CHANNEL, Permission.MANAGE_ROLES)) return;
-            channel = guild.createTextChannel(NAME)
+            MadeItems.Made info = service.made(guild.getId()).items().get(Blueprint.INFO);
+            Category home = info == null ? null : guild.getCategoryById(info.id());
+            channel = guild.createTextChannel(NAME, home)
                     .addPermissionOverride(guild.getSelfMember(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_EMBED_LINKS), EnumSet.noneOf(Permission.class))
                     .addPermissionOverride(guild.getPublicRole(), EnumSet.of(Permission.VIEW_CHANNEL), EnumSet.of(Permission.MESSAGE_SEND))
                     .complete();

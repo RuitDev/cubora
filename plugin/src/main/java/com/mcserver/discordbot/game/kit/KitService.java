@@ -3,7 +3,7 @@ package com.mcserver.discordbot.game.kit;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.economy.EconomyService;
-import com.mcserver.discordbot.game.gui.Items;
+import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.gui.MenuManager;
 import com.mcserver.discordbot.game.rank.Rank;
 import com.mcserver.discordbot.game.rank.RankManager;
@@ -23,9 +23,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -205,41 +203,55 @@ public final class KitService implements Listener {
         Msg.ok(player, "You received the " + kit.id() + " kit.");
     }
 
-    /** Opens the kit list with ready / cooldown / locked status. */
+    /** Opens the kit list; a kit that can't be had now says why. */
     public void openMenu(Player player) {
+        Dialogs.keep(player);
         UUID uuid = player.getUniqueId();
         Tasks.db(plugin, db, () -> store.claims(uuid), claims -> {
             if (claims == null || !player.isOnline()) return;
-            long now = Instant.now().getEpochSecond();
-            List<MenuManager.Entry> entries = new ArrayList<>();
-            for (KitManager.Kit kit : kits.all()) {
-                boolean allowed = mayUse(player, kit) && rankAllows(player, kit);
-                long left = KitCooldown.remaining(claims.get(kit.id().toLowerCase(Locale.ROOT)), kit.cooldownSeconds(), now);
-                String status;
-                if (!mayUse(player, kit)) status = "§cLocked";
-                else if (!allowed) status = "§cNeeds the " + rankName(kit).replace('&', '§') + "§c rank or higher";
-                else if (left == KitCooldown.ONCE) status = "§cAlready claimed";
-                else if (left > 0) status = "§eReady in " + Durations.format(left);
-                else status = "§aReady - click to claim";
-                List<String> lore = new ArrayList<>();
-                lore.add(status);
-                if (kit.price() > 0) {
-                    lore.add("§7Price: §6" + Money.format(KitSpec.cents(kit.price()), config.currencySymbol()));
-                    if (!config.economyEnabled() && mustPay(player, kit)) lore.add("§cCan't be claimed: the economy is turned off");
-                }
-                for (ItemStack item : kit.items()) lore.add("§8- §7" + item.getAmount() + "x " + pretty(item.getType()));
-                entries.add(new MenuManager.Entry(Items.make(allowed ? kit.icon() : Material.BARRIER, 1,
-                        "§b" + kit.displayName().replace('&', '§'), lore), click -> {
-                    player.closeInventory();
-                    claim(player, kit);
-                }));
-            }
-            if (entries.isEmpty()) {
+            if (kits.all().isEmpty()) {
                 Msg.err(player, "There are no kits.");
                 return;
             }
-            MenuManager.openPaged(player, "Kits", entries, 0);
+            long now = Instant.now().getEpochSecond();
+            Dialogs.Screen screen = Dialogs.screen("Kits");
+            for (KitManager.Kit kit : kits.all()) {
+                String no = refusal(player, kit, claims, now);
+                String name = plain(kit.displayName());
+                screen.button(no != null ? name + " (" + no + ")" : mustPay(player, kit) ? name + " (" + Money.format(KitSpec.cents(kit.price()), config.currencySymbol()) + ")" : name, contents(kit), no == null ? kit.icon() : Material.BARRIER, p -> openKit(p, kit, name, no));
+            }
+            screen.open(player);
         });
+    }
+
+    /** Why the player can't have the kit now, in a few words, or null. */
+    private String refusal(Player player, KitManager.Kit kit, Map<String, Long> claims, long now) {
+        if (!mayUse(player, kit)) return "locked";
+        if (!rankAllows(player, kit)) return "needs " + plain(rankName(kit));
+        long left = KitCooldown.remaining(claims.get(kit.id().toLowerCase(Locale.ROOT)), kit.cooldownSeconds(), now);
+        if (!player.hasPermission("cubora.kit.bypass-cooldown")) {
+            if (left == KitCooldown.ONCE) return "already claimed";
+            if (left > 0) return "in " + Durations.format(left);
+        }
+        return !config.economyEnabled() && mustPay(player, kit) ? "needs the economy" : null;
+    }
+
+    private void openKit(Player viewer, KitManager.Kit kit, String name, String no) {
+        Dialogs.Screen screen = Dialogs.screen(name).text(contents(kit).replace("\n", ", "));
+        if (no != null) screen.text("Not now: " + no);
+        else screen.button(mustPay(viewer, kit) ? "Buy for " + Money.format(KitSpec.cents(kit.price()), config.currencySymbol()) : "Claim", Material.LIME_DYE, p -> {
+            MenuManager.close(p);
+            claim(p, kit);
+        });
+        screen.back(this::openMenu).open(viewer);
+    }
+
+    private static String contents(KitManager.Kit kit) {
+        return String.join("\n", kit.items().stream().map(i -> i.getAmount() + "x " + pretty(i.getType())).toList());
+    }
+
+    private static String plain(String text) {
+        return text.replaceAll("[&§][0-9a-fk-orA-FK-OR]", "");
     }
 
     private static String pretty(Material m) {

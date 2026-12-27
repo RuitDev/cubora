@@ -3,8 +3,8 @@ package com.mcserver.discordbot.game.custom;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.audit.AuditLog;
 import com.mcserver.discordbot.game.gameevent.EventRules;
-import com.mcserver.discordbot.game.gui.Items;
-import com.mcserver.discordbot.game.gui.MenuManager;
+import com.mcserver.discordbot.game.gui.Dialogs;
+import com.mcserver.discordbot.game.gui.Screens;
 import com.mcserver.discordbot.game.util.Durations;
 import com.mcserver.discordbot.game.util.Lookup;
 import com.mcserver.discordbot.game.util.Msg;
@@ -24,6 +24,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /** {@code /automation}: make, change, try out and follow rules, by typing or in a menu. For staff. */
 public final class AutomationCommand implements CommandExecutor, TabCompleter {
@@ -63,7 +64,7 @@ public final class AutomationCommand implements CommandExecutor, TabCompleter {
         String id = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
         switch (sub) {
             case "" -> {
-                if (sender instanceof Player p) MenuManager.open(p, listPage());
+                if (sender instanceof Player p) listMenu(p);
                 else list(sender);
             }
             case "list" -> list(sender);
@@ -121,7 +122,7 @@ public final class AutomationCommand implements CommandExecutor, TabCompleter {
     private void made(CommandSender to, Rule r) {
         Msg.ok(to, "Made the rule " + r.id() + ". It is off until you start it with /automation resume " + r.id() + ".");
         Msg.info(to, (r.steps().isEmpty() ? "Add what it does with /automation do " + r.id() + " add <step>, then try it" : "Try it") + " with /automation test " + r.id() + ".");
-        if (to instanceof Player p) MenuManager.open(p, rulePage(r.id()));
+        if (to instanceof Player p) ruleMenu(p, r.id());
     }
 
     private void one(CommandSender sender, String sub, Rule r, String[] args) {
@@ -308,122 +309,177 @@ public final class AutomationCommand implements CommandExecutor, TabCompleter {
 
     // ---- the menu
 
-    private MenuManager.Page listPage() {
-        return MenuManager.paged("Automations", () -> {
-            List<MenuManager.Entry> out = new ArrayList<>();
-            for (Rule r : rules.all().values()) {
-                List<String> lore = new ArrayList<>(List.of("§7When: §f" + r.trigger().raw(), "§7" + r.steps().size() + (r.steps().size() == 1 ? " step" : " steps"), status(r)));
-                lore.add("§eClick to open");
-                out.add(new MenuManager.Entry(Items.make(module.paused(r).isEmpty() ? Material.LIME_DYE : Material.GRAY_DYE, 1, "§f" + r.id(), lore), e -> {
-                    if (ask(e.getWhoClicked()) instanceof Player p) MenuManager.push(p, rulePage(r.id()));
-                }));
-            }
-            rules.problems().forEach((id, why) -> out.add(new MenuManager.Entry(Items.make(Material.BARRIER, 1, "§c" + id, wrap("§7Can't be read: " + why)), null)));
-            out.add(new MenuManager.Entry(Items.make(Material.WRITABLE_BOOK, "§aNew rule", "§7From nothing: you type what starts it"), e -> {
-                if (ask(e.getWhoClicked()) instanceof Player p) {
-                    MenuManager.close(p);
-                    Editing.hint(p, "Click here, then type a name and what starts the rule", "/automation create ");
-                    Editing.hint(p, "See what can start a rule", "/automation help when");
-                }
-            }));
-            out.add(new MenuManager.Entry(Items.make(Material.BOOKSHELF, "§aFrom a template", "§7Ready-made rules"), e -> {
-                if (ask(e.getWhoClicked()) instanceof Player p) MenuManager.push(p, templatePage());
-            }));
-            return out;
-        });
+    /** The permission is asked again on every screen. */
+    private static boolean may(Player p) {
+        return p.hasPermission(ADMIN);
     }
 
-    private MenuManager.Page templatePage() {
-        return MenuManager.paged("Templates", () -> {
-            List<MenuManager.Entry> out = new ArrayList<>();
-            templates.list("rules").forEach((id, about) -> out.add(new MenuManager.Entry(Items.make(Material.PAPER, 1, "§f" + id, wrap("§7" + about)), e -> {
-                if (!(ask(e.getWhoClicked()) instanceof Player p)) return;
-                String name = id;
-                for (int i = 2; rules.get(name) != null || rules.problems().containsKey(name); i++) name = id + "-" + i;
-                onCommand(p, null, "automation", new String[] {"template", id, name});
-            })));
-            return out;
-        });
-    }
-
-    /** The permission is asked again at every click. */
-    private static Object ask(Object who) {
-        return who instanceof Player p && p.hasPermission(ADMIN) ? p : null;
-    }
-
-    private static List<String> wrap(String text) {
-        return com.mcserver.discordbot.game.gui.LoreWrap.wrap(text, 40);
-    }
-
-    private void button(MenuManager.Menu m, int slot, Material icon, String name, String about, java.util.function.Consumer<Player> click) {
-        m.set(slot, Items.make(icon, 1, name, wrap("§7" + about)), e -> {
-            if (ask(e.getWhoClicked()) instanceof Player p) click.accept(p);
-        });
-    }
-
-    private void type(Player p, String text, String command) {
-        MenuManager.close(p);
-        Editing.hint(p, text, command);
-    }
-
-    private MenuManager.Page rulePage(String id) {
-        return player -> {
-            Rule r = rules.get(id);
-            if (r == null) return null;
-            MenuManager.Menu m = new MenuManager.Menu("Automation: " + id, 6);
-            boolean on = module.paused(r).isEmpty();
-            button(m, 0, on ? Material.LIME_DYE : Material.GRAY_DYE, on ? "§aOn" : "§eOff", on ? "Click to pause" : "It is " + module.paused(r) + ". Click to start it", p -> {
-                toggle(p, r, !on);
-                MenuManager.refresh(p);
-            });
-            button(m, 1, Material.CLOCK, "§fWhen: " + r.trigger().raw(), "Click to change it", p -> type(p, "Click here to change what starts " + id, "/automation when " + id + " " + r.trigger().raw()));
-            button(m, 3, Material.SPYGLASS, "§fTest", "Shows what would happen for you, without doing it", p -> {
-                MenuManager.close(p);
-                p.performCommand("automation test " + id);
-            });
-            button(m, 4, Material.FIREWORK_ROCKET, "§fRun now", "Really does it, for you if it is about a player", p -> {
-                MenuManager.close(p);
-                p.performCommand("automation run " + id);
-            });
-            button(m, 5, Material.BOOK, "§fHistory", "The latest runs and what went wrong", p -> {
-                MenuManager.close(p);
-                p.performCommand("automation history " + id);
-            });
-            button(m, 7, Material.COMPARATOR, "§fLimits", limits(r).isEmpty() ? "None of its own. Click to set one" : String.join(", ", limits(r)) + ". Click to change", p ->
-                    type(p, "Click here, then type one of " + String.join(", ", OPTIONS) + " and a value", "/automation set " + id + " "));
-            button(m, 8, Material.LAVA_BUCKET, "§cDelete", "Asks once more", p -> {
-                MenuManager.close(p);
-                p.performCommand("automation delete " + id);
-                Editing.hint(p, "Delete " + id, "/automation delete " + id);
-            });
-            lines(m, 9, 9, id, "if", r.conditions().stream().map(Condition::raw).toList(), Material.REPEATER, "Condition");
-            lines(m, 18, 27, id, "do", r.steps().stream().map(Step::raw).toList(), Material.PAPER, "Step");
-            return m;
-        };
-    }
-
-    /** Shows lines from slot {@code from}; the last of {@code size} slots adds one. */
-    private void lines(MenuManager.Menu m, int from, int size, String id, String key, List<String> lines, Material icon, String what) {
-        for (int i = 0; i < lines.size() && i < size - 1; i++) {
-            int n = i + 1;
-            List<String> lore = new ArrayList<>(wrap("§f" + lines.get(i)));
-            lore.add("§eLeft click to move it earlier");
-            lore.add("§eShift + right click to remove it");
-            m.set(from + i, Items.make(icon, n, "§b" + what + " " + n, lore), e -> {
-                if (!(ask(e.getWhoClicked()) instanceof Player p)) return;
-                Rule now = rules.get(id);
-                List<String> current = now == null ? List.of() : key.equals("if") ? now.conditions().stream().map(Condition::raw).toList() : now.steps().stream().map(Step::raw).toList();
-                if (current.equals(lines)) { // otherwise someone else changed it, and the number means another line now
-                    String[] words = e.isShiftClick() && e.isRightClick() ? new String[] {"remove", "" + n} : e.isLeftClick() && n > 1 ? new String[] {"move", "" + n, "" + (n - 1)} : null;
-                    if (words != null) editing.change(p, id, false, key + " " + String.join(" ", words), s -> Fields.edit(s, key, words));
-                }
-                MenuManager.refresh(p);
-            });
+    private void listMenu(Player viewer) {
+        if (!may(viewer)) return;
+        Dialogs.Screen screen = Dialogs.screen("Automations");
+        if (rules.all().isEmpty()) screen.text("When something happens, do something. There are no rules yet.");
+        rules.problems().forEach((id, why) -> screen.text("§c" + id + " can't be read: " + why));
+        for (Rule r : rules.all().values()) {
+            screen.toggle(r.id(), "When: " + r.trigger().raw(), module.paused(r).isEmpty(), p -> ruleMenu(p, r.id()));
         }
-        button(m, from + size - 1, Material.LIME_STAINED_GLASS_PANE, "§aAdd a " + what.toLowerCase(Locale.ROOT), "Click, then type it in chat", p -> {
-            type(p, "Click here, then type the " + what.toLowerCase(Locale.ROOT), "/automation " + key + " " + id + " add ");
-            Editing.hint(p, "See what you can write", "/automation help " + key);
+        screen.button("New rule", Material.WRITABLE_BOOK, p -> newMenu(p, "", ""));
+        screen.button("Ready-made rules", Material.BOOKSHELF, this::templateMenu).open(viewer);
+    }
+
+    private void newMenu(Player viewer, String name, String when) {
+        Dialogs.screen("New rule").text("When does it run? For example: daily 21:00, or join.")
+                .field("name", "Name", name).field("when", "When", when)
+                .submit("Make it", Material.LIME_DYE, (p, v) -> {
+                    String id = v.getOrDefault("name", "").strip().replace(' ', '-');
+                    String typed = v.getOrDefault("when", "");
+                    if (!may(p)) return;
+                    if (id.isEmpty() || typed.isEmpty()) newMenu(p, id, typed);
+                    else onCommand(p, null, "automation", ("create " + id + " " + typed).split(" "));
+                })
+                .button("What can start a rule", Material.BOOK, p -> helpMenu(p, "when", q -> newMenu(q, name, when)))
+                .back(this::listMenu).open(viewer);
+    }
+
+    private void templateMenu(Player viewer) {
+        Dialogs.Screen screen = Dialogs.screen("Ready-made rules");
+        templates.list("rules").forEach((id, about) -> screen.button(id, about, Material.PAPER, p -> {
+            if (!may(p)) return;
+            String name = id;
+            for (int i = 2; rules.get(name) != null || rules.problems().containsKey(name); i++) name = id + "-" + i;
+            onCommand(p, null, "automation", new String[] {"template", id, name});
+        }));
+        screen.back(this::listMenu).open(viewer);
+    }
+
+    /** What can be written for {@code when}, {@code if} or {@code do}. */
+    static void helpMenu(Player viewer, String about, Consumer<Player> back) {
+        Dialogs.Screen screen = Dialogs.screen("What you can write");
+        switch (about) {
+            case "when" -> {
+                screen.text("§fA time§7: " + Schedule.HELP);
+                for (Trigger.Kind k : Trigger.Kind.values()) if (k != Trigger.Kind.SCHEDULE) screen.text("§f" + k.id + " §7" + k.help);
+            }
+            case "if" -> {
+                for (Condition.Kind k : Condition.Kind.values()) screen.text("§f" + k.id() + " §7" + k.help);
+            }
+            default -> {
+                for (Step.Kind k : Step.Kind.values()) screen.text("§f" + k.id() + " §7" + k.help);
+            }
+        }
+        screen.back(back).open(viewer);
+    }
+
+    private void ruleMenu(Player viewer, String id) {
+        Rule r = rules.get(id);
+        if (!may(viewer)) return;
+        if (r == null) {
+            listMenu(viewer);
+            return;
+        }
+        boolean on = module.paused(r).isEmpty();
+        Dialogs.Screen screen = Dialogs.screen(id);
+        if (!on && r.enabled()) screen.text(status(r));
+        screen.toggle("Runs", on, p -> {
+            if (may(p)) toggle(p, r, !on);
+            ruleMenu(p, id);
         });
+        screen.button("When: " + MenusModule.cut(r.trigger().raw()), Material.CLOCK, p -> whenMenu(p, r));
+        screen.button("What it does (" + r.steps().size() + ")", Material.PAPER, p -> linesMenu(p, id, "do"));
+        screen.button("Only if (" + r.conditions().size() + ")", Material.REPEATER, p -> linesMenu(p, id, "if"));
+        screen.button("Try it", "Shows what would happen, without doing it.", Material.SPYGLASS, p -> {
+            Dialogs.Screen result = Dialogs.screen("What would happen");
+            module.test(r, p).forEach(result::text);
+            result.back(q -> ruleMenu(q, id)).open(p);
+        });
+        screen.button("Run it now", Material.FIREWORK_ROCKET, p -> Dialogs.confirm(p, "Run it now?", "It really does its steps.", "Run it", q -> Screens.leave(q, "automation run " + id), q -> ruleMenu(q, id)));
+        screen.button("Latest runs", Material.BOOK, p -> historyMenu(p, id));
+        screen.button("Limits", limits(r).isEmpty() ? "None" : String.join("\n", limits(r)), Material.COMPARATOR, p -> limitsMenu(p, id));
+        screen.button("§cDelete", Material.LAVA_BUCKET, p -> Dialogs.confirm(p, "Delete " + id + "?", "The rule is gone for good.", "§cDelete", q -> {
+            if (may(q) && editing.deleteNow(q, id)) module.forget(id);
+            listMenu(q);
+        }, q -> ruleMenu(q, id)));
+        screen.columns(1).back(this::listMenu).open(viewer);
+    }
+
+    private void whenMenu(Player viewer, Rule r) {
+        Screens.type(viewer, "When does it run?", null, "When", r.trigger().raw(), 200, "Save", (p, text) -> {
+            if (may(p) && !text.isEmpty()) editing.change(p, r.id(), false, "when " + text, s -> s.set("when", text));
+            ruleMenu(p, r.id());
+        }, p -> ruleMenu(p, r.id()), screen -> screen.button("What can start a rule", Material.BOOK, p -> helpMenu(p, "when", q -> whenMenu(q, r))));
+    }
+
+    private void historyMenu(Player viewer, String id) {
+        Dialogs.keep(viewer);
+        Tasks.db(plugin, db, () -> module.store().history("rule:" + id, 15), rows -> {
+            if (!viewer.isOnline()) return;
+            Dialogs.Screen screen = Dialogs.screen("Latest runs");
+            if (rows == null || rows.isEmpty()) screen.text("It has not run yet.");
+            else for (AutoStore.Run run : rows) screen.text(line(run));
+            screen.back(p -> ruleMenu(p, id)).open(viewer);
+        });
+    }
+
+    private void limitsMenu(Player viewer, String id) {
+        Rule r = rules.get(id);
+        if (r == null || !may(viewer)) return;
+        boolean player = r.trigger().kind().player;
+        Dialogs.Screen screen = Dialogs.screen("Limits");
+        if (player) screen.toggle("Once per player", r.once(), p -> limit(p, id, "once", r.once() ? "no" : "yes"));
+        screen.button("Wait between runs: " + (r.cooldown() > 0 ? Durations.format(r.cooldown()) : "none"), player ? "For each player" : null, Material.CLOCK,
+                p -> typeLimit(p, id, "Wait between runs", "A time such as 5m or 1h", "cooldown"));
+        screen.button("Runs per hour: " + (r.perHour() > 0 ? r.perHour() : "any"), Material.REPEATER, p -> typeLimit(p, id, "Runs per hour", "At most", "limit-per-hour"));
+        screen.button("Tries after a failure: " + r.retries(), Material.REPEATER, p -> typeLimit(p, id, "Tries after a failure", "How often", "retries"));
+        screen.button("Time zone: " + (r.zone() == null ? "the server's" : r.zone()), Material.COMPASS, p -> typeLimit(p, id, "Time zone", "Such as Europe/Berlin", "timezone"));
+        screen.back(p -> ruleMenu(p, id)).open(viewer);
+    }
+
+    private void typeLimit(Player viewer, String id, String title, String label, String key) {
+        Dialogs.screen(title).field("value", label, "")
+                .submit("Save", Material.LIME_DYE, (p, v) -> limit(p, id, key, v.getOrDefault("value", "").isEmpty() ? "default" : v.get("value")))
+                .button("No limit of its own", Material.PAPER, p -> limit(p, id, key, "default"))
+                .back(p -> limitsMenu(p, id)).open(viewer);
+    }
+
+    private void limit(Player p, String id, String key, String value) {
+        if (may(p)) set(p, id, new String[] {key, value});
+        limitsMenu(p, id);
+    }
+
+    private List<String> lines(String id, String key) {
+        Rule r = rules.get(id);
+        if (r == null) return List.of();
+        return key.equals("if") ? r.conditions().stream().map(Condition::raw).toList() : r.steps().stream().map(Step::raw).toList();
+    }
+
+    private void linesMenu(Player viewer, String id, String key) {
+        boolean steps = key.equals("do");
+        if (!may(viewer)) return;
+        List<String> lines = lines(id, key);
+        Dialogs.Screen screen = Dialogs.screen(steps ? "What it does" : "Only if");
+        if (lines.isEmpty()) screen.text(steps ? "Nothing yet." : "No conditions: it always runs.");
+        for (int i = 0; i < lines.size(); i++) {
+            int n = i + 1;
+            String line = lines.get(i);
+            screen.button(n + ". " + MenusModule.cut(line), line, steps ? Material.PAPER : Material.REPEATER, p -> lineMenu(p, id, key, n, lines));
+        }
+        screen.button(steps ? "Add a step" : "Add a condition", Material.EMERALD, p -> Screens.type(p, steps ? "Add a step" : "Add a condition", null,
+                steps ? "For example: message Welcome {player}!" : "For example: world world_nether", "", 200, "Add",
+                (q, text) -> edit(q, id, key, lines, text.isEmpty() ? null : "add " + text), q -> linesMenu(q, id, key)));
+        screen.button("What you can write", Material.BOOK, p -> helpMenu(p, key, q -> linesMenu(q, id, key)));
+        screen.columns(1).back(p -> ruleMenu(p, id)).open(viewer);
+    }
+
+    private void lineMenu(Player viewer, String id, String key, int n, List<String> lines) {
+        Dialogs.Screen screen = Dialogs.screen((key.equals("do") ? "Step " : "Condition ") + n).text(lines.get(n - 1));
+        if (n > 1) screen.button("Move up", Material.ARROW, p -> edit(p, id, key, lines, "move " + n + " " + (n - 1)));
+        if (n < lines.size()) screen.button("Move down", Material.ARROW, p -> edit(p, id, key, lines, "move " + n + " " + (n + 1)));
+        screen.button("§cRemove", Material.BARRIER, p -> edit(p, id, key, lines, "remove " + n)).back(p -> linesMenu(p, id, key)).open(viewer);
+    }
+
+    /** @param seen the lines as they were shown: when somebody else changed them, a number means another line now */
+    private void edit(Player p, String id, String key, List<String> seen, String words) {
+        if (words != null && may(p) && lines(id, key).equals(seen)) editing.change(p, id, false, key + " " + words, s -> Fields.edit(s, key, words.split(" ")));
+        linesMenu(p, id, key);
     }
 
     // ---- typing

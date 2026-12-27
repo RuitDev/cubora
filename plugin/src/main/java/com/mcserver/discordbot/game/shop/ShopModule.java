@@ -2,8 +2,11 @@ package com.mcserver.discordbot.game.shop;
 
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.economy.EconomyService;
+import com.mcserver.discordbot.game.gui.Dialogs;
+import com.mcserver.discordbot.game.gui.ItemPicker;
 import com.mcserver.discordbot.game.gui.Items;
 import com.mcserver.discordbot.game.gui.MenuManager;
+import com.mcserver.discordbot.game.gui.Tabs;
 import com.mcserver.discordbot.game.util.Inventories;
 import com.mcserver.discordbot.game.util.Money;
 import com.mcserver.discordbot.game.util.Msg;
@@ -14,7 +17,6 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
-import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.Plugin;
@@ -25,11 +27,12 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
- * The {@code shop} module: a server shop read from {@code gameplay.shop.items}. {@code /shop} opens a menu (left-click
- * buys one, shift-left a stack, right-click sells one, shift-right sells all of that item); {@code /sell hand|all}
- * sells without the menu. Money moves through the ledger ({@code SHOP_BUY} / {@code SHOP_SELL}).
+ * The {@code shop} module: a server shop read from {@code gameplay.shop.items}. {@code /shop} opens a chest
+ * with a tab for each category, and a click on an item asks how many to buy or sell; {@code /sell hand|all} sells
+ * without the menu. Money moves through the ledger ({@code SHOP_BUY} / {@code SHOP_SELL}).
  *
  * <p>Ordering keeps items and money consistent: a purchase takes the money first and hands the items over only once
  * the ledger said yes (refunded if the buyer left meanwhile); a sale takes the items first and gives them back if the
@@ -97,79 +100,136 @@ public final class ShopModule implements CommandExecutor, TabCompleter {
             Msg.err(sender, "The shop has nothing for sale yet.");
             return true;
         }
-        List<String> categories = categories();
-        if (categories.size() < 2) MenuManager.open(player, MenuManager.paged("Server shop", () -> entries(player, null)));
-        else MenuManager.open(player, MenuManager.framed("Server shop", () -> categoryEntries(player)));
+        MenuManager.openItems(player, shop(player));
         return true;
     }
 
-    private List<String> categories() {
-        return catalog().stream().map(ShopCatalog.Item::category).distinct().toList();
-    }
-
-    private List<MenuManager.Entry> categoryEntries(Player player) {
-        List<MenuManager.Entry> out = new ArrayList<>();
-        for (String category : categories()) {
-            String name = category.isEmpty() ? "Other" : category;
+    private MenuManager.Page shop(Player player) {
+        List<Tabs.Tab> tabs = new ArrayList<>();
+        for (String category : catalog().stream().map(ShopCatalog.Item::category).distinct().toList()) {
             Material icon = Material.matchMaterial(catalog().stream().filter(i -> i.category().equals(category)).findFirst().orElseThrow().material());
-            out.add(new MenuManager.Entry(Items.make(icon, "§a" + name),
-                    e -> MenuManager.push(player, MenuManager.paged(name, () -> entries(player, category)))));
+            tabs.add(new Tabs.Tab(category.isEmpty() ? "Everything" : category, icon, () -> entries(player, category)));
         }
-        return out;
+        Tabs[] page = new Tabs[1];
+        page[0] = new Tabs("Shop", tabs, menu -> {
+            int bottom = menu.bottomRow();
+            Long balance = economy.balanceIfAvailable(player.getUniqueId());
+            if (balance != null) menu.set(bottom + 2, Items.make(Material.SUNFLOWER, "§6" + fmt(balance)), null);
+            if (settings.getBoolean("shop.sell")) menu.set(bottom + 6, Items.make(Material.HOPPER, "§eSell everything", "§7All you carry that the shop buys"), e -> sellEverything(player, page[0]));
+        });
+        return page[0];
     }
 
-    /** @param category null for everything */
-    private List<MenuManager.Entry> entries(Player player, String category) {
-        long tax = settings.getInt("shop.sell-tax-percent");
-        boolean buying = settings.getBoolean("shop.buy");
-        boolean selling = settings.getBoolean("shop.sell");
-        List<MenuManager.Entry> out = new ArrayList<>();
-        for (ShopCatalog.Item item : catalog()) {
-            if (category != null && !item.category().equals(category)) continue;
-            Material material = Material.matchMaterial(item.material());
-            List<String> lore = new ArrayList<>();
-            if (buying && item.buyable()) lore.add("§7Buy: §a" + fmt(item.buyCents()) + " §8(left-click 1, shift 64)");
-            if (selling && item.sellable()) {
-                long net = item.sellCents() - ShopCatalog.tax(item.sellCents(), tax);
-                lore.add("§7Sell: §e" + fmt(net) + " §8(right-click 1, shift all)");
-            }
-            if (lore.isEmpty()) continue;
-            lore.add("§7You have §f" + count(player.getInventory(), material));
-            out.add(new MenuManager.Entry(Items.make(material, 1, "§f" + pretty(item.material()), lore), e -> click(player, item, e)));
-        }
-        return out;
-    }
-
-    private void click(Player player, ShopCatalog.Item item, InventoryClickEvent event) {
-        if (!settings.isModuleEnabled("shop")) {
-            // A menu opened before the module was switched off must not keep trading.
-            MenuManager.close(player);
-            Msg.err(player, "The shop is closed.");
+    private void sellEverything(Player player, MenuManager.Page shop) {
+        long worth = 0;
+        for (Sale s : sales(player)) worth += Math.max(0, ShopCatalog.total(s.item().sellCents(), s.amount()));
+        long net = worth - ShopCatalog.tax(worth, settings.getInt("shop.sell-tax-percent"));
+        if (net <= 0) {
+            Msg.err(player, "You have nothing the shop buys.");
             return;
         }
-        Material material = Material.matchMaterial(item.material());
-        if (material == null) return;
-        if (event.isLeftClick()) buy(player, item, material, event.isShiftClick() ? material.getMaxStackSize() : 1);
-        else if (event.isRightClick()) {
-            int amount = event.isShiftClick() ? count(player.getInventory(), material) : 1;
-            sell(player, List.of(new Sale(item, material, amount)));
-        }
+        Dialogs.confirm(player, "Sell everything", "You get " + fmt(net) + ".", "Sell", p -> {
+            Dialogs.keep(p);
+            sell(p, sales(p), note -> {
+                Msg.raw(p, note);
+                if (p.isOnline()) MenuManager.openItems(p, shop);
+            });
+        }, p -> MenuManager.openItems(p, shop));
     }
 
-    private void buy(Player player, ShopCatalog.Item item, Material material, int amount) {
+    private boolean buys(ShopCatalog.Item item) {
+        return settings.getBoolean("shop.sell") && item.sellable();
+    }
+
+    private boolean offers(ShopCatalog.Item item) {
+        return settings.getBoolean("shop.buy") && item.buyable();
+    }
+
+    /** What the player gets for some of an item, after tax. */
+    private long pays(ShopCatalog.Item item, int amount) {
+        long gross = Math.max(0, ShopCatalog.total(item.sellCents(), amount));
+        return gross - ShopCatalog.tax(gross, settings.getInt("shop.sell-tax-percent"));
+    }
+
+    private List<MenuManager.Entry> entries(Player player, String category) {
+        List<MenuManager.Entry> out = new ArrayList<>();
+        for (ShopCatalog.Item item : catalog()) {
+            if (!item.category().equals(category) || !offers(item) && !buys(item)) continue;
+            List<String> lore = new ArrayList<>();
+            if (offers(item)) lore.add("§7Buy §a" + fmt(item.buyCents()));
+            if (buys(item)) lore.add("§7Sell §e" + fmt(pays(item, 1)));
+            Material material = Material.matchMaterial(item.material());
+            out.add(new MenuManager.Entry(Items.make(material, 1, "§f" + ItemPicker.name(material), lore), e -> trade(player, item, MenuManager.current(player), null)));
+        }
+        return out;
+    }
+
+    /** A menu opened before the module was switched off must not keep trading. */
+    private boolean closed(Player player) {
+        if (settings.isModuleEnabled("shop")) return false;
+        MenuManager.close(player);
+        Msg.err(player, "The shop is closed.");
+        return true;
+    }
+
+    /** One item: how many to buy or sell. Stays open for the next purchase. */
+    private void trade(Player player, ShopCatalog.Item item, MenuManager.Page shop, String note) {
+        if (!player.isOnline() || closed(player)) return;
+        Material material = Material.matchMaterial(item.material());
+        Consumer<String> again = said -> trade(player, item, shop, said);
+        Long balance = economy.balanceIfAvailable(player.getUniqueId());
+        int have = count(player.getInventory(), material);
+        Dialogs.Screen screen = Dialogs.screen(ItemPicker.name(material)).item(new ItemStack(material))
+                .text((balance == null ? "" : "Balance: §6" + fmt(balance) + "§r§7, ") + "you have §f" + have);
+        if (note != null) screen.text(note);
+        if (offers(item)) {
+            int stack = material.getMaxStackSize();
+            for (int n : stack >= 64 ? new int[] {1, 16, 64} : stack > 1 ? new int[] {1, stack} : new int[] {1}) {
+                screen.button("Buy " + n + " for " + fmt(ShopCatalog.total(item.buyCents(), n)), Material.LIME_DYE, p -> {
+                    Dialogs.keep(p);
+                    buy(p, item, material, n, again);
+                });
+            }
+            screen.field("amount", "Another amount", "").submit("Buy that many", Material.LIME_DYE, (p, values) -> {
+                int n;
+                try {
+                    n = Integer.parseInt(values.getOrDefault("amount", ""));
+                } catch (NumberFormatException e) {
+                    n = 0;
+                }
+                Dialogs.keep(p);
+                if (n < 1 || n > 36 * stack) {
+                    again.accept("§cType a number from 1 to " + 36 * stack + ".");
+                } else buy(p, item, material, n, again);
+            });
+        }
+        if (buys(item) && have > 0) {
+            for (int n : have == 1 ? new int[] {1} : new int[] {1, have}) {
+                screen.button((n > 1 ? "Sell all " + n : "Sell 1") + " for " + fmt(pays(item, n)), Material.GOLD_INGOT, p -> {
+                    Dialogs.keep(p);
+                    sell(p, List.of(new Sale(item, material, n)), again);
+                });
+            }
+        }
+        screen.back(p -> MenuManager.openItems(p, shop)).open(player);
+    }
+
+    private void buy(Player player, ShopCatalog.Item item, Material material, int amount, Consumer<String> then) {
+        if (closed(player)) return;
         if (!settings.getBoolean("shop.buy") || !item.buyable()) {
-            Msg.err(player, "That item can't be bought here.");
+            then.accept("§cThat item can't be bought here.");
             return;
         }
         if (!player.hasPermission("cubora.shop")) {
-            Msg.err(player, "You don't have permission to use the shop.");
+            then.accept("§cYou don't have permission to use the shop.");
             return;
         }
         long cost = ShopCatalog.total(item.buyCents(), amount);
         if (cost <= 0) return;
-        List<ItemStack> goods = List.of(new ItemStack(material, amount));
+        List<ItemStack> goods = new ArrayList<>();
+        for (int left = amount; left > 0; left -= material.getMaxStackSize()) goods.add(new ItemStack(material, Math.min(left, material.getMaxStackSize())));
         if (!Inventories.canFit(player, goods)) {
-            Msg.err(player, "Make room in your inventory first.");
+            then.accept("§cMake room in your inventory first.");
             return;
         }
         UUID id = player.getUniqueId();
@@ -178,7 +238,7 @@ public final class ShopModule implements CommandExecutor, TabCompleter {
         economy.withdrawAsync(id, cost, "SHOP_BUY", note, ok -> {
             busy.remove(id);
             if (!ok) {
-                Msg.err(player, "You can't afford " + fmt(cost) + ".");
+                then.accept("§cYou can't afford " + fmt(cost) + ".");
                 return;
             }
             if (!player.isOnline()) {
@@ -186,8 +246,7 @@ public final class ShopModule implements CommandExecutor, TabCompleter {
                 return;
             }
             Inventories.giveOrDrop(player, goods);
-            Msg.ok(player, "Bought " + amount + " " + pretty(item.material()) + " for " + fmt(cost) + ".");
-            if (MenuManager.isOpen(player)) MenuManager.refresh(player);
+            then.accept("§aBought " + amount + " " + ItemPicker.name(material) + " for " + fmt(cost) + ".");
         });
     }
 
@@ -204,10 +263,15 @@ public final class ShopModule implements CommandExecutor, TabCompleter {
             Msg.err(player, "Only plain items sell (no names, enchantments or damage).");
             return;
         }
-        sell(player, List.of(new Sale(item, hand.getType(), hand.getAmount())));
+        sell(player, List.of(new Sale(item, hand.getType(), hand.getAmount())), note -> Msg.raw(player, note));
     }
 
     private void sellAll(Player player) {
+        sell(player, sales(player), note -> Msg.raw(player, note));
+    }
+
+    /** Everything the player carries that the shop buys. */
+    private List<Sale> sales(Player player) {
         List<Sale> sales = new ArrayList<>();
         for (ShopCatalog.Item item : catalog()) {
             if (!item.sellable()) continue;
@@ -215,20 +279,18 @@ public final class ShopModule implements CommandExecutor, TabCompleter {
             int have = count(player.getInventory(), material);
             if (have > 0) sales.add(new Sale(item, material, have));
         }
-        if (sales.isEmpty()) {
-            Msg.err(player, "You have nothing the shop buys.");
-            return;
-        }
-        sell(player, sales);
+        return sales;
     }
 
-    private void sell(Player player, List<Sale> sales) {
+    /** @param then hears how it went */
+    private void sell(Player player, List<Sale> sales, Consumer<String> then) {
+        if (closed(player)) return;
         if (!settings.getBoolean("shop.sell")) {
-            Msg.err(player, "The shop isn't buying anything right now.");
+            then.accept("§cThe shop isn't buying anything right now.");
             return;
         }
         if (!player.hasPermission("cubora.shop.sell")) {
-            Msg.err(player, "You don't have permission to sell to the shop.");
+            then.accept("§cYou don't have permission to sell to the shop.");
             return;
         }
         UUID id = player.getUniqueId();
@@ -253,7 +315,7 @@ public final class ShopModule implements CommandExecutor, TabCompleter {
         }
         if (gross <= 0) {
             busy.remove(id);
-            Msg.err(player, "You have nothing the shop buys.");
+            then.accept("§cYou have nothing the shop buys.");
             return;
         }
         long tax = ShopCatalog.tax(gross, settings.getInt("shop.sell-tax-percent"));
@@ -262,18 +324,17 @@ public final class ShopModule implements CommandExecutor, TabCompleter {
         String detail = note + (tax > 0 ? " (tax " + tax + " cents)" : "");
         if (net <= 0) {
             busy.remove(id);
-            Msg.ok(player, "Sold " + sold + " items; the tax took all " + fmt(gross) + ".");
+            then.accept("§aSold " + sold + " items; the tax took all " + fmt(gross) + ".");
             return;
         }
         economy.depositAsync(id, net, "SHOP_SELL", "system", detail, result -> {
             busy.remove(id);
             if (result == null || !result.ok()) {
                 if (player.isOnline()) Inventories.giveOrDrop(player, taken);
-                Msg.err(player, "The sale failed, so your items were given back.");
+                then.accept("§cThe sale failed, so your items were given back.");
                 return;
             }
-            Msg.ok(player, "Sold " + sold + " items for " + fmt(net) + (tax > 0 ? " §7(" + fmt(tax) + " tax)" : "") + "§a.");
-            if (MenuManager.isOpen(player)) MenuManager.refresh(player);
+            then.accept("§aSold " + sold + " items for " + fmt(net) + (tax > 0 ? " §7(" + fmt(tax) + " tax)" : "") + "§a.");
         });
     }
 
@@ -307,17 +368,6 @@ public final class ShopModule implements CommandExecutor, TabCompleter {
         }
         inventory.setStorageContents(contents);
         return amount - left;
-    }
-
-    static String pretty(String material) {
-        String[] words = material.toLowerCase(Locale.ROOT).split("_");
-        StringBuilder out = new StringBuilder();
-        for (String w : words) {
-            if (w.isEmpty()) continue;
-            if (out.length() > 0) out.append(' ');
-            out.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
-        }
-        return out.toString();
     }
 
     @Override

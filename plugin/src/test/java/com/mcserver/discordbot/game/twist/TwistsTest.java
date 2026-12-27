@@ -154,4 +154,9 @@ class TwistsTest {
         assertFalse(EffectTwist.fits("levitation"), "a minute of it ends with a deadly fall");
         assertTrue(EffectTwist.fits("speed"));
     }
+
+    @Test
+    void everyChallengeStandsInOneGroup() {
+        for (Twist.Info t : Twists.ALL) assertEquals(1, Twists.GROUPS.stream().filter(g -> g.ids().contains(t.id())).count(), t.id());
+    }
 }
