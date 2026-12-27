@@ -25,8 +25,9 @@ final class ChallengeMenu {
         List<String> all = module.open(p);
         String here = worlds.at(p);
         List<String> made = all.stream().filter(worlds::chaos).toList();
-        if (all.contains(here)) main(p, here, null);
+        if (made.contains(here) || all.contains(here) && !Twists.OFF.equals(worlds.choice(here))) main(p, here, null);
         else if (made.size() == 1) main(p, made.get(0), null);
+        else if (made.isEmpty() && all.contains(here)) main(p, here, null);
         else if (all.size() == 1) main(p, all.get(0), null);
         else where(p);
     }

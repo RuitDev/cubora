@@ -876,6 +876,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
     private MenuManager.Page modes(String title, Supplier<List<Tile>> source) {
         return player -> {
             List<Tile> all = source.get();
+            if (all.size() <= HubChoice.PER_LINE) return few(player, title, all);
             List<List<Tile>> lines = new ArrayList<>();
             for (Line l : Line.values()) lines(all.stream().filter(t -> t.line() == l).toList(), lines);
             boolean mixed = lines.size() > HubChoice.LINES;
@@ -890,11 +891,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
                 int row = HubChoice.row(i, shown) * 9;
                 int[] columns = HubChoice.columns(line.size());
                 for (int n = 0; n < line.size(); n++) {
-                    Tile t = line.get(n);
-                    List<String> lore = new ArrayList<>();
-                    for (String part : com.mcserver.discordbot.game.gui.LoreWrap.wrap(Msg.tr(player, t.about()), 36)) if (!part.isEmpty()) lore.add("§7" + part);
-                    if (t.playing() > 0) lore.add("§e" + Msg.tr(player, t.playing() + " playing"));
-                    menu.set(row + columns[n], Items.make(t.icon(), 1, t.line().colour + "§l" + t.name(), lore), e -> t.click().accept(player));
+                    put(menu, row + columns[n], player, line.get(n));
                 }
                 if (mixed) continue;
                 for (int edge : new int[] {row, row + 8}) menu.set(edge, Items.make(line.get(0).line().pane, line.get(0).line().colour + line.get(0).line().label), null);
@@ -902,6 +899,27 @@ public final class HubModule implements CommandExecutor, TabCompleter {
             menu.fill(Material.BLACK_STAINED_GLASS_PANE);
             return menu;
         };
+    }
+
+    private static void put(MenuManager.Menu menu, int slot, Player player, Tile t) {
+        List<String> lore = new ArrayList<>();
+        for (String part : com.mcserver.discordbot.game.gui.LoreWrap.wrap(Msg.tr(player, t.about()), 36)) if (!part.isEmpty()) lore.add("§7" + part);
+        if (t.playing() > 0) lore.add("§e" + Msg.tr(player, t.playing() + " playing"));
+        menu.set(slot, Items.make(t.icon(), 1, t.line().colour + "§l" + t.name(), lore), e -> t.click().accept(player));
+    }
+
+    /** One line, every mode between two panes in the colour of its kind. */
+    private static MenuManager.Menu few(Player player, String title, List<Tile> all) {
+        MenuManager.Menu menu = new MenuManager.Menu(title, 4);
+        List<Tile> sorted = all.stream().sorted(java.util.Comparator.comparing(Tile::line)).toList();
+        int[] columns = HubChoice.columns(sorted.size());
+        for (int i = 0; i < sorted.size(); i++) {
+            Tile t = sorted.get(i);
+            put(menu, 9 + columns[i], player, t);
+            for (int slot : new int[] {columns[i], 18 + columns[i]}) menu.set(slot, Items.make(t.line().pane, t.line().colour + t.line().label), null);
+        }
+        menu.fill(Material.BLACK_STAINED_GLASS_PANE);
+        return menu;
     }
 
     private static void lines(List<Tile> tiles, List<List<Tile>> out) {

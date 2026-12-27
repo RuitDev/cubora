@@ -218,7 +218,7 @@ public final class Dialogs implements CommandExecutor, Listener {
                     "show_tooltip", false, "width", 24, "height", 20));
         }
         for (String line : screen.body) {
-            body.add(map("type", "minecraft:plain_message", "contents", map("text", Msg.tr(player, line), "color", "gray"), "width", 310));
+            body.add(map("type", "minecraft:plain_message", "contents", map("text", Msg.tr(player, line), "color", "white"), "width", 310));
         }
         if (!body.isEmpty()) root.put("body", body);
         if (!screen.fields.isEmpty()) {

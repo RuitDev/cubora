@@ -15,7 +15,7 @@ import java.util.Map;
 /** The more of a creature you kill, the more of it come back. */
 final class MobDoubleTwist extends Twist {
 
-    static final Info INFO = Info.of("mob-double", "Mobs double", "Every creature you kill comes back twice, then four times, then eight times.", "ZOMBIE_HEAD", MobDoubleTwist::new)
+    static final Info INFO = Info.of("mob-double", "Mobs double", "Every creature you kill comes back twice, then four times, then eight times.", "ZOMBIE_SPAWN_EGG", MobDoubleTwist::new)
             .how("Every kind counts by itself: the second cow is four cows, the second creeper four creepers.", "More than eight never come at once. Think twice before you hit a creeper.");
 
     private static final int MOST = 8;

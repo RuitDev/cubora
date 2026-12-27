@@ -34,30 +34,37 @@ public final class Tabs implements MenuManager.Page {
         this.footer = footer;
     }
 
+    /** The same without categories, for a list that fits no such order. */
+    public static Tabs one(String title, List<MenuManager.Entry> entries, Consumer<MenuManager.Menu> footer) {
+        return new Tabs(title, List.of(new Tab(title, Material.PAPER, () -> entries)), footer);
+    }
+
     @Override
     public MenuManager.Menu render(Player player) {
         MenuManager.Menu menu = new MenuManager.Menu(title, 6);
         if (tabs.isEmpty()) return menu;
         open = Paging.clamp(open, tabs.size());
-        head(menu, player);
+        boolean alone = tabs.size() == 1; // then there is no choice to show, and more room
+        if (!alone) head(menu, player);
         List<MenuManager.Entry> all = tabs.get(open).entries().get();
         // A few items stand centred inside the frame; many use the whole width.
-        int per = all.size() > ROWS * 7 ? ROWS * 9 : ROWS * 7;
+        boolean framed = all.size() <= ROWS * 7;
+        int first = alone && !framed ? 0 : alone ? 1 : FIRST_ROW;
+        int per = framed ? ROWS * 7 : (5 - first) * 9;
         int pages = Paging.pageCount(all.size(), per);
         page = Paging.clamp(page, pages);
         List<MenuManager.Entry> shown = all.subList(Paging.start(page, per), Math.min(all.size(), Paging.start(page, per) + per));
-        int[] slots = per == ROWS * 9 ? null : centred(shown.size());
+        int[] slots = framed ? centred(shown.size()) : null;
         for (int i = 0; i < shown.size(); i++) {
             MenuManager.Entry e = shown.get(i);
-            menu.set(slots == null ? FIRST_ROW * 9 + i : slots[i], e.item(), e.onClick());
+            menu.set(slots == null ? first * 9 + i : slots[i] + (first - FIRST_ROW) * 9, e.item(), e.onClick());
         }
         int bottom = menu.bottomRow();
         if (page > 0) menu.set(bottom, Items.make(Material.ARROW, "§ePrevious page"), e -> turn(player, -1));
         if (page < pages - 1) menu.set(bottom + 8, Items.make(Material.ARROW, "§eNext page"), e -> turn(player, 1));
         if (footer != null) footer.accept(menu);
-        for (int slot = 0; slot < FIRST_ROW * 9 + ROWS * 9; slot++) {
-            boolean empty = per == ROWS * 9 && slot >= FIRST_ROW * 9;
-            if (!empty && menu.isFree(slot)) menu.set(slot, Items.pane(Material.BLACK_STAINED_GLASS_PANE), null);
+        for (int slot = 0; slot < bottom; slot++) {
+            if ((framed || slot < first * 9) && menu.isFree(slot)) menu.set(slot, Items.pane(Material.BLACK_STAINED_GLASS_PANE), null);
         }
         return menu;
     }

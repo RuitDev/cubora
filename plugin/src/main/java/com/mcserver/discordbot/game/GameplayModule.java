@@ -776,8 +776,7 @@ public final class GameplayModule {
         com.mcserver.discordbot.game.panel.PanelModule panel = new com.mcserver.discordbot.game.panel.PanelModule(plugin, settings, facts,
                 worlds::placeName, (world, module) -> config.moduleOffInWorld(world, module) || worlds.off(world, module) || !running(module),
                 p -> p.getWorld().getName().equals(ModeWorlds.hub()));
-        com.mcserver.discordbot.game.panel.PanelQuestion panelQuestion = new com.mcserver.discordbot.game.panel.PanelQuestion(plugin, settings);
-        if (panelQuestion.open()) plugin.getServer().getPluginManager().registerEvents(panelQuestion, plugin);
+        com.mcserver.discordbot.game.panel.PanelQuestion panelQuestion = new com.mcserver.discordbot.game.panel.PanelQuestion(plugin);
         modules.bind("panel", listenerModule("panel", panel, panel::start, panel::stop));
         bind("panel", "panel", panel);
         modules.bind("api", listenerModule("api", api, api::start, api::stop));

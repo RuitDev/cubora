@@ -3,16 +3,21 @@ package com.mcserver.discordbot.game.auction;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.gui.Items;
+import com.mcserver.discordbot.game.gui.Dialogs;
+import com.mcserver.discordbot.game.gui.Items;
 import com.mcserver.discordbot.game.gui.MenuManager;
+import com.mcserver.discordbot.game.gui.Tabs;
 import com.mcserver.discordbot.game.progress.Counters;
 import com.mcserver.discordbot.game.progress.Deliveries;
 import com.mcserver.discordbot.game.progress.Progression;
 import com.mcserver.discordbot.game.util.Inventories;
+import com.mcserver.discordbot.game.progress.RewardSpec;
 import com.mcserver.discordbot.game.util.Money;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.util.Tasks;
 import com.mcserver.discordbot.settings.SettingsService;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -172,13 +177,19 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
             Msg.err(player, "Hold the item you want to sell.");
             return;
         }
+        list(player, player.getInventory().getHeldItemSlot(), price.getAsLong(), hours, bidding);
+    }
+
+    /** @param slot where the item is in their inventory */
+    private void list(Player player, int slot, long cents, long hours, boolean bidding) {
+        ItemStack hand = player.getInventory().getItem(slot);
+        if (hand == null || hand.getType().isAir()) return;
         UUID id = player.getUniqueId();
         if (!busy.add(id)) return;
         ItemStack item = hand.clone();
         String data = Inventories.encode(List.of(item));
-        String summary = item.getAmount() + "x " + com.mcserver.discordbot.game.progress.RewardSpec.pretty(item.getType().name());
-        player.getInventory().setItemInMainHand(null); // the listing holds the item from now on
-        long cents = price.getAsLong();
+        String summary = item.getAmount() + "x " + RewardSpec.pretty(item.getType().name());
+        player.getInventory().setItem(slot, null); // the listing holds the item from now on
         long fee = cents * Math.max(0, Math.min(100, settings.getInt("auction.listing-fee-percent"))) / 100;
         int maxActive = (int) settings.getInt("auction.max-listings");
         long now = now();
@@ -199,20 +210,94 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
     }
 
     private void browse(Player player) {
+        browse(player, "", false);
+    }
+
+    /** @param own only their own listings */
+    private void browse(Player player, String search, boolean own) {
         long now = now();
-        Tasks.db(plugin, db, () -> store.active(now, 270), rows -> {
+        String wanted = search.strip().toLowerCase(Locale.ROOT);
+        Tasks.db(plugin, db, () -> store.active(now, 1000), rows -> {
+            if (!player.isOnline()) return;
             if (rows == null) {
                 Msg.err(player, "Could not load the auction house.");
                 return;
             }
-            if (rows.isEmpty()) {
-                Msg.info(player, "Nothing is for sale. List something with /ah sell <price>.");
-                return;
-            }
             List<MenuManager.Entry> entries = new ArrayList<>();
-            for (AuctionStore.Listing l : rows) entries.add(new MenuManager.Entry(icon(l), e -> click(player, l)));
-            MenuManager.openItems(player, MenuManager.paged("Auction house", entries));
+            for (AuctionStore.Listing l : rows) {
+                if (own ? !l.seller().equals(player.getUniqueId()) : !l.summary().toLowerCase(Locale.ROOT).contains(wanted)) continue;
+                entries.add(new MenuManager.Entry(icon(l), e -> look(player, l)));
+            }
+            String title = own ? "Your listings" : wanted.isEmpty() ? "Auction house" : "Auction house: " + search.strip();
+            MenuManager.openItems(player, Tabs.one(title, entries, menu -> {
+                if (entries.isEmpty()) menu.set(22, Items.make(Material.GOLD_INGOT, "§eNothing here yet", "§7Click to sell something"), e -> offer(player));
+                int bottom = menu.bottomRow();
+                menu.set(bottom + 2, Items.make(Material.OAK_SIGN, "§eSearch"), e -> Dialogs.screen("Search").field("name", "Item", search.strip())
+                        .submit("Search", Material.OAK_SIGN, (p, values) -> {
+                            Dialogs.keep(p);
+                            browse(p, values.getOrDefault("name", ""), false);
+                        })
+                        .back(p -> {
+                            Dialogs.keep(p);
+                            browse(p, search, own);
+                        }).open(player));
+                menu.set(bottom + 4, Items.make(Material.GOLD_INGOT, "§aSell an item"), e -> offer(player));
+                boolean part = own || !wanted.isEmpty();
+                menu.set(bottom + 6, part ? Items.make(Material.BOOK, "§eEverything") : Items.make(Material.PLAYER_HEAD, "§eYour listings"), e -> browse(player, "", !part));
+                menu.set(bottom + 7, Items.make(Material.CHEST, "§eCollect", "§7What you bought or got back"), e -> {
+                    MenuManager.close(player);
+                    player.performCommand("collect");
+                });
+            }));
         });
+    }
+
+    /** Which of the things they carry to sell. */
+    private void offer(Player player) {
+        if (closed(player)) return;
+        if (!player.hasPermission("cubora.auction.sell")) {
+            MenuManager.close(player);
+            Msg.err(player, "You don't have permission to sell on the auction house.");
+            return;
+        }
+        List<MenuManager.Entry> entries = new ArrayList<>();
+        ItemStack[] carried = player.getInventory().getStorageContents();
+        for (int i = 0; i < carried.length; i++) {
+            int slot = i;
+            ItemStack item = carried[i];
+            if (item != null && !item.getType().isAir()) entries.add(new MenuManager.Entry(item.clone(), e -> price(player, slot, item.clone(), "", null)));
+        }
+        MenuManager.openItems(player, Tabs.one("What do you sell?", entries, menu -> {
+            if (entries.isEmpty()) menu.set(22, Items.make(Material.PAPER, "§7You carry nothing"), null);
+            menu.set(menu.bottomRow() + 3, Items.make(Material.SPECTRAL_ARROW, "§eBack"), e -> browse(player));
+        }));
+    }
+
+    private void price(Player player, int slot, ItemStack item, String typed, String wrong) {
+        long percent = Math.max(0, Math.min(100, settings.getInt("auction.listing-fee-percent")));
+        Dialogs.Screen screen = Dialogs.screen("Sell").item(item).text("§f" + item.getAmount() + "x " + RewardSpec.pretty(item.getType().name()));
+        if (percent > 0) screen.text("Listing it costs " + percent + "% of the price.");
+        if (wrong != null) screen.text("§c" + wrong);
+        screen.field("price", "Price for all of it", typed)
+                .submit("Sell for this price", Material.GOLD_INGOT, (p, values) -> put(p, slot, item, values.getOrDefault("price", ""), false))
+                .submit("Let players bid from there", Material.CLOCK, (p, values) -> put(p, slot, item, values.getOrDefault("price", ""), true))
+                .back(this::offer).open(player);
+    }
+
+    private void put(Player player, int slot, ItemStack item, String typed, boolean bidding) {
+        if (closed(player)) return;
+        OptionalLong price = Money.parse(typed);
+        long min = Math.max(1, settings.getInt("auction.min-price") * 100);
+        if (price.isEmpty() || price.getAsLong() < min) price(player, slot, item, typed, "The price must be at least " + fmt(min) + ".");
+        else if (!item.equals(player.getInventory().getItem(slot))) offer(player); // they moved it meanwhile
+        else list(player, slot, price.getAsLong(), Math.min(settings.getInt("auction.default-hours"), settings.getInt("auction.max-hours")), bidding);
+    }
+
+    private boolean closed(Player player) {
+        if (settings.isModuleEnabled("auction")) return false;
+        MenuManager.close(player);
+        Msg.err(player, "The auction house is closed.");
+        return true;
     }
 
     private ItemStack icon(AuctionStore.Listing l) {
@@ -220,7 +305,7 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
         try {
             item = Inventories.decode(l.item()).get(0).clone();
         } catch (RuntimeException e) {
-            item = new ItemStack(org.bukkit.Material.BARRIER);
+            item = new ItemStack(Material.BARRIER);
         }
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
@@ -230,8 +315,8 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
             for (String line : l.bidding()
                     ? List.of("§8#" + l.id() + " by " + l.sellerName(), "§7Bid: §e" + fmt(l.bid() == null ? l.price() : l.bid())
                             + (l.bidderName() == null ? " §8(no bids)" : " §8(" + l.bidderName() + ")"),
-                    "§7Ends in " + ends, "§eClick to bid " + fmt(AuctionRules.minimumBid(l.price(), l.bid(), settings.getInt("auction.bid-step-percent"))))
-                    : List.of("§8#" + l.id() + " by " + l.sellerName(), "§7Price: §a" + fmt(l.price()), "§7Ends in " + ends, "§eClick to buy")) {
+                    "§7Ends in " + ends)
+                    : List.of("§8#" + l.id() + " by " + l.sellerName(), "§7Price: §a" + fmt(l.price()), "§7Ends in " + ends)) {
                 lore.add(net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(line)
                         .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
             }
@@ -241,14 +326,27 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
         return item;
     }
 
-    private void click(Player player, AuctionStore.Listing l) {
-        MenuManager.close(player);
-        if (!settings.isModuleEnabled("auction")) {
-            Msg.err(player, "The auction house is closed.");
-            return;
+    /** One listing: buy it, bid on it, or take it back. */
+    private void look(Player player, AuctionStore.Listing l) {
+        if (closed(player)) return;
+        Dialogs.Screen screen = Dialogs.screen(l.summary()).item(new ItemStack(icon(l).getType(), icon(l).getAmount())).text("Sold by §f" + l.sellerName());
+        if (l.bidding()) screen.text(l.bid() == null ? "No bids yet" : "§e" + fmt(l.bid()) + " §7by §f" + l.bidderName());
+        if (l.seller().equals(player.getUniqueId()) || player.hasPermission("cubora.auction.admin")) screen.button("Take it back", Material.BARRIER, p -> cancel(p, l.id()));
+        if (!l.seller().equals(player.getUniqueId())) {
+            if (l.bidding()) {
+                long least = AuctionRules.minimumBid(l.price(), l.bid(), settings.getInt("auction.bid-step-percent"));
+                screen.button("Bid " + fmt(least), Material.GOLD_INGOT, p -> bid(p, l.id(), least));
+                screen.field("bid", "Your own bid", "").submit("Bid that much", Material.GOLD_INGOT, (p, values) -> {
+                    OptionalLong amount = Money.parse(values.getOrDefault("bid", ""));
+                    if (amount.isPresent()) bid(p, l.id(), amount.getAsLong());
+                    else look(p, l);
+                });
+            } else screen.button("Buy for " + fmt(l.price()), Material.GOLD_INGOT, p -> buy(p, l.id()));
         }
-        if (l.bidding()) bid(player, l.id(), AuctionRules.minimumBid(l.price(), l.bid(), settings.getInt("auction.bid-step-percent")));
-        else buy(player, l.id());
+        screen.back(p -> {
+            Dialogs.keep(p);
+            browse(p);
+        }).open(player);
     }
 
     private void buy(Player player, long listing) {

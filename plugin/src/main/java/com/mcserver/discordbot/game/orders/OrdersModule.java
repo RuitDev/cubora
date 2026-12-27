@@ -7,6 +7,7 @@ import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.gui.ItemPicker;
 import com.mcserver.discordbot.game.gui.Items;
 import com.mcserver.discordbot.game.gui.MenuManager;
+import com.mcserver.discordbot.game.gui.Tabs;
 import com.mcserver.discordbot.game.prefs.Prefs;
 import com.mcserver.discordbot.game.util.Money;
 import com.mcserver.discordbot.game.util.Msg;
@@ -138,7 +139,7 @@ public final class OrdersModule implements CommandExecutor, TabCompleter {
                         "§7By §f" + o.ownerName())), click -> choose(player, o, view)));
             }
             String title = view.mine() ? "Your orders" : view.search().isEmpty() ? "Orders" : "Orders: " + view.search();
-            MenuManager.openItems(player, MenuManager.paged(title, () -> entries, menu -> {
+            MenuManager.openItems(player, Tabs.one(title, entries, menu -> {
                 if (entries.isEmpty()) {
                     menu.set(22, Items.make(Material.WRITABLE_BOOK, wanted.isEmpty() ? "§aMake the first order" : "§7Nobody wants that right now", "§7Say what you need and what you pay"), e -> pick(player));
                 }
