@@ -103,6 +103,9 @@ public final class HubFigures {
 
     private static LivingEntity body(Wanted w) {
         EntityType type = look(w.look());
+        // Minecraft takes monsters out of a peaceful world at once, whatever they are for.
+        if (type != null && w.at().getWorld().getDifficulty() == org.bukkit.Difficulty.PEACEFUL && type.getEntityClass() != null
+                && org.bukkit.entity.Enemy.class.isAssignableFrom(type.getEntityClass())) type = EntityType.VILLAGER;
         if (type == null || !(w.at().getWorld().spawnEntity(w.at(), type) instanceof LivingEntity e)) return null;
         e.setPersistent(false);
         e.setRemoveWhenFarAway(false);

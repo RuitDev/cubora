@@ -2,8 +2,6 @@ package com.mcserver.discordbot.game.mainrules;
 
 import com.mcserver.discordbot.game.audit.AuditLog;
 import com.mcserver.discordbot.game.group.Clickable;
-import com.mcserver.discordbot.game.gui.Dialogs;
-import com.mcserver.discordbot.game.gui.Screens;
 import com.mcserver.discordbot.game.mode.ModeWorlds;
 import com.mcserver.discordbot.game.mode.SideGuard;
 import com.mcserver.discordbot.game.util.Lookup;
@@ -14,24 +12,18 @@ import com.mcserver.discordbot.settings.SettingsService;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
 import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -45,7 +37,6 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
 
     public static final String ID = "mainrules";
     private static final String CHANGE = "cubora.mainrules.change";
-    private static final long ASK_AFTER_TICKS = 25 * 20;
 
     public enum Rule {
         KEEP_INVENTORY("Keep inventory", "Keep inventory is on: you keep your items and XP when you die.", "Keep inventory is off: you drop your items when you die."),
@@ -91,7 +82,6 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
     private final WorldsModule worlds;
     private final AuditLog audit;
     private final SideGuard guard;
-    private final NamespacedKey asked;
     private BukkitTask clock;
     /** What the keep inventory setting said when it was last carried out. */
     private boolean kept;
@@ -102,7 +92,6 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
         this.modules = modules;
         this.worlds = worlds;
         this.audit = audit;
-        this.asked = new NamespacedKey(plugin, "keep_inventory_asked");
         this.guard = new SideGuard(plugin, (w, side) -> {
             Rule rule = side == World.Environment.NETHER ? Rule.NETHER : Rule.END;
             return worlds.sideOpen(w, side) ? null : rule.text(false);
@@ -174,7 +163,6 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
             ModuleManager.Result needed = modules.setEnabled(ID, true, actor);
             if (!needed.ok()) return needed;
         }
-        first().getPersistentDataContainer().set(asked, PersistentDataType.BYTE, (byte) 1);
         String value = on ? "on" : "off";
         if (world != null && !worlds.views().isEmpty()) {
             ModuleManager.Result done = worlds.change(world, rule.id(), value, actor);
@@ -201,47 +189,6 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
         for (Player p : Bukkit.getOnlinePlayers()) if (world == null || worlds.at(p).equals(world)) Msg.info(p, rule.text(on));
     }
 
-    // ---- asking the owner once
-
-    @EventHandler
-    public void onJoin(PlayerJoinEvent e) {
-        later(e.getPlayer());
-    }
-
-    @EventHandler
-    public void onWorld(org.bukkit.event.player.PlayerChangedWorldEvent e) {
-        later(e.getPlayer());
-    }
-
-    private void later(Player who) {
-        if (!open()) return;
-        Bukkit.getScheduler().runTaskLater(plugin, () -> Screens.question(who, () -> who.hasPermission(CHANGE) && open() && playing(who) && !com.mcserver.discordbot.game.login.LoginModule.waiting(who), () -> ask(who)), ASK_AFTER_TICKS);
-    }
-
-    /** Not in the lobby, and not where nobody can die. */
-    private boolean playing(Player p) {
-        return p.getGameMode() == org.bukkit.GameMode.SURVIVAL && !worlds.isManhunt(String.valueOf(worlds.at(p))) && !p.getWorld().getName().equals(com.mcserver.discordbot.game.mode.ModeWorlds.hub());
-    }
-
-    private void ask(Player p) {
-        first().getPersistentDataContainer().set(asked, PersistentDataType.BYTE, (byte) 1);
-        if (Screens.asks(p)) {
-            Dialogs.screen("Keep your things when you die?").text("You can change this at any time with /keepinventory.")
-                    .button("Keep inventory", "Everyone keeps items and XP.", Material.TOTEM_OF_UNDYING, q -> q.performCommand("keepinventory on all"))
-                    .button("Drop items", "Items drop on the ground, as usual.", Material.CHEST, q -> q.performCommand("keepinventory off all"))
-                    .closeLabel("Decide later").open(p);
-            return;
-        }
-        Msg.info(p, "What happens to your things when you die? You can change this at any time with /keepinventory.");
-        Clickable.button(p, "Everyone keeps items and XP.", "[Keep inventory]", "/keepinventory on all");
-        Clickable.button(p, "Items drop on the ground, as usual.", "[Drop items]", "/keepinventory off all");
-    }
-
-    /** Whether nobody chose yet, here or in the launcher. */
-    private boolean open() {
-        return clock != null && settings.stored(Rule.KEEP_INVENTORY.key()) == null && !keeps(first()) && !first().getPersistentDataContainer().has(asked, PersistentDataType.BYTE);
-    }
-
     // ---- /keepinventory, /nether, /end
 
     @Override
@@ -252,20 +199,13 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
         String here = several && sender instanceof Player p && worlds.ids().contains(worlds.at(p)) ? worlds.at(p) : null;
         String word = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         if (!word.equals("on") && !word.equals("off")) {
-            if (!(sender instanceof Player asks && sender.hasPermission(CHANGE) && Screens.asks(asks))) Msg.info(sender, rule.text(is(here, rule)));
+            Msg.info(sender, rule.text(is(here, rule)));
             if (!sender.hasPermission(CHANGE)) return true;
             boolean next = !is(here, rule);
             String button = next ? "[Turn on]" : "[Turn off]";
             if (rule != Rule.KEEP_INVENTORY) button = next ? "[Open]" : "[Close]";
             String line = rule.command() + (next ? " on" : " off");
             if (!(sender instanceof Player p)) Msg.info(sender, rule.command() + " on|off [world|all]");
-            else if (Screens.asks(p)) {
-                String what = button.substring(1, button.length() - 1);
-                String run = line.substring(1);
-                Dialogs.Screen screen = Dialogs.screen(rule.label).text(rule.text(!next));
-                if (here != null) screen.button(what + " in this world", Material.GRASS_BLOCK, q -> q.performCommand(run));
-                screen.button(here != null ? what + " in every world" : what, next ? Material.LIME_DYE : Material.RED_DYE, q -> q.performCommand(run + " all")).open(p);
-            }
             else if (here == null) Clickable.button(p, "For the whole server.", button, line + " all");
             else {
                 Clickable.button(p, "In this world only.", button, line);
