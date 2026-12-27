@@ -15,15 +15,15 @@ function bringPage() {
     h('div.choices',
       h('button.choice', { id: 'bring-folder', disabled: receiving, onclick: bring('chooseServer') },
         h('strong', 'In a folder'),
-        h('span', 'On this computer. The launcher makes a copy and leaves the old one alone.')),
+        h('span', 'It is copied. The old one stays as it is.')),
       h('button.choice', { id: 'bring-file', disabled: receiving, onclick: bring('chooseServerFile') },
         h('strong', 'In one file'),
-        h('span', 'A .zip or .tar.gz: a backup from your hosting provider, or what another launcher saved.'))),
+        h('span', 'A .zip or .tar.gz, for example a backup.'))),
     receiving ? h('div.row', h('span', 'Unpacking and looking at it…'), h('button', { id: 'cancel', onclick: () => call('cancel') }, 'Cancel')) : backToAdd(),
     h('div.panel', h('h2', 'From a hosting provider'), h('ol.steps',
       h('li', 'Stop the server in the panel of your provider.'),
       h('li', 'Make a backup there and download it. Without backups, open the file manager, mark everything, choose Archive or Compress, and download that file.'),
-      h('li', 'Choose the file here. Worlds, plugins, players and settings come along.'))));
+      h('li', 'Choose the file above. Worlds, plugins, players and settings come along.'))));
 }
 
 function friendPage() {
@@ -38,16 +38,14 @@ function friendPage() {
     h('input', { id: 'invite-code', type: 'text', placeholder: 'CUBORA-DRIVE-…', value: values.inviteCode || '', oninput: (e) => { values.inviteCode = e.target.value; } }),
     h('button', { id: 'join-code', onclick: (event) => join(event, () => call('joinOnGoogle', values.inviteCode || ' ')) }, 'Join with this code'));
   return h('section', head('Something from a friend', h('button', { id: 'back', onclick: () => go('add') }, 'Back')),
-    h('div.panel', h('h2', 'Run a friend’s server on this computer'),
-      h('p', 'The same server and the same world, whoever is at the computer. Only one of you runs it at a time.'),
+    h('div.panel', h('h2', 'Run a friend’s server on this computer', tip('The same server and the same world, whoever is at the computer. Only one of you runs it at a time.')),
       google.offered ? [
         google.waiting ? googleWaiting() : h('div.row', h('button.primary.big', { id: 'join-google', onclick: (event) => join(event, () => call('joinOnGoogle')) }, 'Join with Google')),
-        h('p.help', 'Your friend invites your email address first. Then sign in with that address and choose the server on the page of Google.'),
+        h('p.help', 'Sign in with the email address your friend invited, and choose the server on the page of Google.'),
         fold('join-code', 'The server is not shown there', h('p.help', 'Enter the code from the invitation email:'), code()),
         fold('join-folder', 'Without Google sign-in', folder()),
       ] : folder()),
-    h('div.panel', h('h2', 'Make a server like theirs'),
-      h('p', 'The same features, worlds and settings, but new and empty.'),
+    h('div.panel', h('h2', 'Make a server like theirs', tip('The same features, worlds and settings, but new and empty.')),
       h('textarea', { id: 'setup-code', placeholder: 'Paste the code, it starts with CUBORA1-', spellcheck: false, value: values.setupCode || '', oninput: (e) => { values.setupCode = e.target.value; $('use-code').disabled = !e.target.value.trim(); } }),
       h('div.row',
         h('button', { id: 'use-code', disabled: !values.setupCode?.trim(), onclick: (event) => use(event, () => call('readSetup', values.setupCode)) }, 'Use this code'),

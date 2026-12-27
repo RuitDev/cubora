@@ -3,56 +3,53 @@
     {"id":"mainrules","name":"Keep inventory, Nether and End","text":"Decide whether players keep their items when they die, and open or close the Nether and the End: /keepinventory, /nether, /end.","later":true},
     {"id":"unlocks","name":"Gear unlocks by day","text":"Diamond, netherite and the elytra unlock on later days, so nobody is far ahead of friends who play less. You choose the days: /unlocks.","later":true}
   ]},
-  {"id":"basics","name":"Basics","text":"What most groups of friends want: homes, a spawn, teleporting, private messages, parties and statistics.", "features": [
+  {"id":"basics","name":"Basics","text":"What most groups of friends want.", "features": [
     {"id":"homes","name":"Homes","text":"Save a place as your home and go back to it: /home."},
     {"id":"spawn","name":"Spawn","text":"One meeting point for everyone: /spawn."},
     {"id":"tpa","name":"Teleport to friends","text":"Ask a friend to let you come to them: /tpa."},
-    {"id":"social","name":"Private messages","text":"Message, reply, ignore and nicknames: /msg."},
-    {"id":"parties","name":"Parties","text":"Play together in a small group with its own chat: /party."},
-    {"id":"stats","name":"Statistics","text":"Play time, kills and more: /stats."}
-  ]},
-  {"id":"gifts","name":"Free rewards","text":"Kits, a daily reward, quests and crates: what players get for free.", "features": [
-    {"id":"kits","name":"Starter kits","text":"A set of items for new players, or to claim now and then: /kit."},
-    {"id":"rewards","name":"Daily reward","text":"Money for coming back every day: /daily.","needs":["economy"]},
-    {"id":"quests","name":"Daily quests","text":"A few new tasks every day: /quests.","needs":["economy"]},
-    {"id":"crates","name":"Crates","text":"Open them with keys. The odds are always shown: /crate.","needs":["economy"]}
-  ]},
-  {"id":"travel","name":"Travel and items","text":"Warps, random teleport, a bigger ender chest and workstations.", "features": [
-    {"id":"warps","name":"Warps","text":"Places you choose that everyone can go to: /warp."},
+    {"id":"claims","name":"Land Claims","text":"Claim land so others can not build there: /claim.","clashes":["factions"]},
+    {"id":"kits","name":"Starter Kit","text":"Items for everyone who joins the first time, and kits to claim now and then: /kit."},
+    {"id":"veinminer","name":"Vein Miner","text":"Sneak to mine a whole ore vein or tree at once."},
     {"id":"rtp","name":"Random teleport","text":"Start somewhere new, far from the others: /rtp."},
+    {"id":"warps","name":"Warps","text":"Places you choose that everyone can go to: /warp."},
     {"id":"backpacks","name":"Double ender chest","text":"An ender chest with twice the room: /enderchest."},
     {"id":"workstations","name":"Workstation commands","text":"Craft, smith and repair anywhere: /craft, /anvil, /smithing."}
   ]},
-  {"id":"social","name":"Chat and friends","text":"Friend lists, mail, teams and a nicer chat.", "features": [
-    {"id":"friends","name":"Friends","text":"A friend list that tells you who is on: /friend."},
-    {"id":"mail","name":"Mail","text":"Leave a message for someone who is not on: /mail."},
-    {"id":"clans","name":"Teams","text":"Lasting groups with a home, a bank and levels: /team."},
-    {"id":"chat","name":"Nicer chat","text":"Ranks and colours in front of names."},
-    {"id":"panel","name":"On-screen panel","text":"A panel at the side of the screen with the name, rank, money and world: /panel."},
-    {"id":"visuals","name":"Player list and server list","text":"Your own text in the player list and the server list."},
-    {"id":"announcements","name":"Announcements","text":"Messages of yours that appear in chat from time to time."},
-    {"id":"roleplay","name":"Roleplay","text":"For servers that act out a story: everyone plays a character with its own name, talk is only heard nearby, and /roll throws dice.","later":true}
-  ]},
-  {"id":"money","name":"Money and trading","text":"Earn money, trade with each other and open shops.", "features": [
-    {"id":"economy","name":"Money","text":"Everyone has a balance and can pay others: /balance."},
-    {"id":"trade","name":"Trading","text":"Swap items safely with another player: /trade."},
+  {"id":"money","name":"Economy","text":"Earn money, trade with each other and open shops.", "features": [
+    {"id":"economy","name":"Economy (money)","text":"Everyone has a balance and can pay others: /balance."},
     {"id":"shop","name":"Server shop","text":"Buy and sell items at fixed prices: /shop.","needs":["economy"]},
     {"id":"orders","name":"Buy orders","text":"Say what you want to buy, others deliver it: /order.","needs":["economy"]},
+    {"id":"auction","name":"Auction house","text":"Sell to the highest bidder: /ah.","needs":["economy"]},
+    {"id":"trade","name":"Trading","text":"Swap items safely with another player: /trade."},
     {"id":"jobs","name":"Jobs","text":"Earn money by mining, farming or fishing: /jobs.","needs":["economy"]},
     {"id":"chestshops","name":"Chest shops","text":"Players sell from their own chests with a sign.","needs":["economy"]},
-    {"id":"auction","name":"Auction house","text":"Sell to the highest bidder: /ah.","needs":["economy"]},
     {"id":"bank","name":"Bank","text":"Savings with a little interest: /bank.","needs":["economy"]},
     {"id":"banknotes","name":"Banknotes","text":"Turn money into paper you can hand over.","needs":["economy"]},
     {"id":"bounties","name":"Bounties","text":"Put a price on someone’s head.","needs":["economy"]}
   ]},
-  {"id":"goals","name":"Long-term goals","text":"Achievements and seasons to work towards.", "features": [
+  {"id":"rewards","name":"Rewards","text":"What players get for playing.", "features": [
+    {"id":"rewards","name":"Daily reward","text":"Money for coming back every day: /daily.","needs":["economy"]},
+    {"id":"quests","name":"Daily quests","text":"A few new tasks every day: /quests.","needs":["economy"]},
+    {"id":"crates","name":"Crates","text":"Open them with keys. The odds are always shown: /crate.","needs":["economy"]},
     {"id":"achievements","name":"Achievements","text":"Goals to reach once: /achievements.","needs":["economy"]},
     {"id":"seasons","name":"Seasons","text":"A reward track that starts again each season: /season.","needs":["economy"]}
   ]},
-  {"id":"protect","name":"Protection","text":"Keep builds and items safe.", "features": [
-    {"id":"oldcombat","name":"Old combat (1.8)","text":"Fight like in Minecraft 1.8: no waiting between hits, old knockback, sword blocking."},
+  {"id":"social","name":"Friends and chat","text":"Messages, teams and a nicer chat.", "features": [
+    {"id":"social","name":"Private messages","text":"Message, reply, ignore and nicknames: /msg."},
+    {"id":"friends","name":"Friends","text":"A friend list that tells you who is on: /friend."},
+    {"id":"parties","name":"Parties","text":"Play together in a small group with its own chat: /party."},
+    {"id":"clans","name":"Teams","text":"Lasting groups with a home, a bank and levels: /team."},
+    {"id":"mail","name":"Mail","text":"Leave a message for someone who is not on: /mail."},
+    {"id":"chat","name":"Nicer chat","text":"Ranks and colours in front of names."},
+    {"id":"panel","name":"On-screen panel","text":"A panel at the side of the screen with the name, rank, money and world: /panel."},
+    {"id":"stats","name":"Statistics","text":"Play time, kills and more: /stats."},
+    {"id":"visuals","name":"Player list and server list","text":"Your own text in the player list and the server list."},
+    {"id":"announcements","name":"Announcements","text":"Messages of yours that appear in chat from time to time."},
+    {"id":"roleplay","name":"Roleplay","text":"For servers that act out a story: everyone plays a character with its own name, talk is only heard nearby, and /roll throws dice.","later":true}
+  ]},
+  {"id":"protect","name":"Fair play","text":"Keep builds, items and fights fair.", "features": [
     {"id":"combatlog","name":"Combat log protection","text":"Leaving in the middle of a fight counts as dying."},
-    {"id":"claims","name":"Land claims","text":"Claim land so others can not build there: /claim.","clashes":["factions"]},
+    {"id":"oldcombat","name":"Old combat (1.8)","text":"Fight like in Minecraft 1.8: no waiting between hits, old knockback, sword blocking."},
     {"id":"blocklog","name":"Block history","text":"See who broke what, and undo it."},
     {"id":"protection","name":"Spawn protection","text":"Only operators build around the spawn."},
     {"id":"worldrules","name":"World rules","text":"Fighting, hunger, explosions and lost items, set for each world."},
@@ -61,11 +58,11 @@
     {"id":"login","name":"Password login","text":"Everyone types their own password when they join. The first time /register, then /login. For servers with online mode off."},
     {"id":"skins","name":"Skins","text":"With online mode off, everyone gets the skin of the Minecraft account with their name."}
   ]},
-  {"id":"modes","name":"Harder survival","text":"Lifesteal or hardcore lives in your survival world.", "features": [
+  {"id":"modes","name":"Game modes","text":"The modes themselves. Add them as worlds on the Worlds page.", "features": [
     {"id":"hearts","name":"Lifesteal","text":"Every kill takes a heart. Lose the last one and you are out.","clashes":["hardcore"]},
     {"id":"hardcore","name":"Hardcore lives","text":"Three lives, then you can only watch.","clashes":["hearts"]},
-    {"id":"factions","name":"Land claim","text":"Survival in teams that fight over land and power: /landclaim.","clashes":["claims"]},
-    {"id":"plots","name":"Creative plots","text":"A world where everyone builds on their own plot: /plot.","later":true},
+    {"id":"factions","name":"Land wars","text":"Teams fight over land and power: /landclaim.","clashes":["claims"]},
+    {"id":"plots","name":"Creative Plots","text":"A world where everyone builds on their own plot: /plot.","later":true},
     {"id":"twists","name":"Challenges","text":"Something is different in a world: drops x100, super luck, tiny players and more: /challenge.","needs":["worlds"],"later":true},
     {"id":"oneblock","name":"One Block","text":"A single block in the sky that comes back each time you break it: one island for all, or one for each player.","needs":["worlds"],"later":true},
     {"id":"manhunt","name":"Manhunt","text":"One runs, the others hunt: /manhunt.","needs":["worlds"],"later":true},
@@ -73,17 +70,14 @@
     {"id":"mines","name":"Prison mines","text":"Mines that refill, and ranks to climb: /mine.","later":true},
     {"id":"hub","name":"Lobby","text":"A village where players choose where to go: /hub.","later":true}
   ]},
-  {"id":"games","name":"Games and events","text":"Minigames, events and harmless pranks.", "features": [
+  {"id":"games","name":"Games and fun","text":"Minigames, events, pranks and your own sounds.", "features": [
     {"id":"arenas","name":"Minigames","text":"Duels, bridge, spleef, TNT run and more: /arena, /duels."},
+    {"id":"sheep","name":"Hide among the sheep","text":"Look like a sheep and don't get found: /sheep."},
     {"id":"gameevents","name":"Events","text":"Tournaments, treasure hunts and bosses: /gameevent."},
+    {"id":"sounds","name":"Own sounds","text":"Players hear sounds you recorded, such as your own oink. Record them from the Worlds page."},
     {"id":"troll","name":"Troll commands","text":"Harmless pranks for operators: scary sounds, fake lag, chicken rain: /troll."}
   ]},
-  {"id":"chaos","name":"Challenges","text":"The wild ideas from videos: hide among the sheep, and sounds you recorded yourself.", "features": [
-    {"id":"veinminer","name":"Vein miner","text":"Sneak to mine a whole ore vein or tree at once."},
-    {"id":"sheep","name":"Hide among the sheep","text":"Look like a sheep and don't get found: /sheep."},
-    {"id":"sounds","name":"Own sounds","text":"Players hear sounds you recorded, such as your own oink. Record them from the Worlds page."}
-  ]},
-  {"id":"staff","name":"Running the server","text":"Tools for you and your helpers. Useful once strangers play too.", "features": [
+  {"id":"staff","name":"Staff","text":"Tools for you and your helpers.", "features": [
     {"id":"adminutils","name":"Operator tools","text":"Fly, heal, look into inventories and more."},
     {"id":"moderation","name":"Moderation","text":"Mute, warn and freeze players."},
     {"id":"staff","name":"Helper tools","text":"Become invisible, a chat for helpers, maintenance mode."},

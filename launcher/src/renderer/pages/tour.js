@@ -7,9 +7,10 @@
 
 const TOUR = [
   ['home', 'Your server is here: start and stop it, type commands, and copy the address your friends type to join.'],
-  ['worlds', 'Something new to play: One Block, Manhunt, Challenges and more, each in a world of its own.'],
+  ['worlds', 'What you play. Add a mode, or start a world over.'],
   ['features', 'Switch on homes, money, minigames and more. What is off is simply not there.'],
   ['plugins', 'Add other plugins to the server, or switch them off.'],
+  ['sounds', 'Be the pig: record the sounds of the game with your friends.'],
   ['discord', 'Optional: your own bot joins the game chat with Discord and can build your Discord server.'],
   ['players', 'Who may join, who is an operator, and who is banned.'],
   ['join', 'Play together: get an address that works from anywhere.'],

@@ -49,7 +49,7 @@ function sharePage() {
   const { shared, name } = app.state;
   return h('section', head(`Share ${name}`),
     shared ? [turnPanel(), runnersPanel(), h('div.panel', fold('how', 'How it works', howItWorks(), h('p.help', TRUST))), sharedMore()] : startTurnsPanel(),
-    h('h2', 'Something else'), setupPanel(), movePanel());
+    h('h2', 'Copy or move it'), setupPanel(), movePanel());
 }
 
 /** A part of the page that most people don't need. Stays open or closed when the page is drawn again. */
@@ -66,8 +66,8 @@ function googleWaiting() {
 function setupPanel() {
   const { features } = app.state;
   return h('div.panel', fold('setup', 'Give someone the same setup, new and empty',
-    h('p', 'For someone who wants a server like yours: the same features, worlds and settings, new and empty. Your bot token, players and buildings are not in it.'),
-    !features && h('p.help', 'Start the server once first, so that it can say how it is set up.'),
+    h('p', 'Your bot token, players and buildings are not in it.'),
+    !features && h('p.help', 'Start the server once first.'),
     h('div.row',
       h('button.primary', { id: 'copy-setup', disabled: !features, onclick: (event) => act(event, async () => { await call('copySetup'); notice('ok', 'The code is copied. Send it to your friend, for example on Discord.'); }) }, 'Copy as a code'),
       h('button', { id: 'save-setup', disabled: !features, onclick: (event) => act(event, async () => { const file = await call('saveSetup'); if (file) notice('ok', `Saved to ${file}`); }) }, 'Save as a file')),
@@ -85,10 +85,11 @@ function howItWorks() {
 
 function startTurnsPanel() {
   const { google } = app.state;
-  return h('div.panel', { id: 'start-turns' }, h('h2', 'Friends can run it when you are away'),
-    h('p', 'Same server, same world, on whichever computer is on. Nobody has to send files.'),
-    howItWorks(),
-    google.offered ? [inviteField(), h('p.help', TRUST), fold('folder', 'Without Google sign-in', folderShare())] : [folderShare(), h('p.help', TRUST)]);
+  return h('div.panel', { id: 'start-turns' }, h('h2', 'Friends can run it when you are away', tip('The same server and the same world, on whichever computer is on. Nobody has to send files.')),
+    google.offered ? inviteField() : folderShare(),
+    h('p.help', TRUST),
+    fold('how', 'How it works', howItWorks()),
+    google.offered && fold('folder', 'Without Google sign-in', folderShare()));
 }
 
 /** An email address is all it takes. The first time, this also signs in and sends the server. */
@@ -109,7 +110,7 @@ function inviteField() {
     field(shared ? 'Invite another friend' : 'Email address of your friend’s Google account', h('div.row',
       h('input', { id: 'invite', type: 'text', placeholder: 'friend@gmail.com', value: app.values.invite || '', oninput: (e) => { app.values.invite = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') $('send-invite').click(); } }),
       h(`button${shared ? '' : '.primary'}`, { id: 'send-invite', disabled: Boolean(busy) || ['starting', 'stopping'].includes(server.state), onclick: invite }, 'Invite')),
-    !google.account ? 'Your browser then asks you to sign in with Google, only once. The world is kept in your Google Drive, and the launcher sees nothing else there.'
+    !google.account ? 'You sign in with Google in your browser, once. The world is kept in your Google Drive; the launcher sees nothing else there.'
       : !shared && `Signed in as ${google.account}. The world is kept in your Google Drive.`),
     google.account && !shared && h('button.link', { id: 'sign-out', onclick: (event) => act(event, () => call('signOut')) }, 'Use another account'),
   ];
@@ -121,7 +122,7 @@ function folderShare() {
   return h('div.form',
     busy === 'share' && workLine(),
     h('p', 'Your friends and you need one folder that Google Drive, OneDrive, Dropbox or Syncthing keeps the same on all your computers. Let your friends edit it.'),
-    field('Your name', h('input', { id: 'me', type: 'text', maxLength: 30, value: app.values.me || '', oninput: (e) => { app.values.me = e.target.value; } }), 'Your friends see it when you run the server.'),
+    field('Your name, for your friends', h('input', { id: 'me', type: 'text', maxLength: 30, value: app.values.me || '', oninput: (e) => { app.values.me = e.target.value; } })),
     h('div.row', (app.values.synced || []).map((one) => h('button.primary', {
       id: `share-in-${one.app.replace(' ', '-').toLowerCase()}`, disabled: off, title: one.folder,
       onclick: (event) => act(event, async () => {
@@ -219,7 +220,7 @@ function friendSteps() {
   ].filter(Boolean);
   const text = [`You can run our Minecraft server "${name}" on your computer:`, ...steps.map((one, i) => `${i + 1}. ${one}`), ...(google ? [`If ${name} is not shown there, use this code: ${shared.code}`] : [])].join('\n');
   return h('div.steps-box', { id: 'friend-steps' }, h('h3', 'What your friend does now'),
-    google && h('p.help', 'Google sent them an email with these steps. It can land in the spam folder, so you can also send them yourself.'),
+    google && h('p.help', 'Google sent them an email with these steps. It can land in the spam folder.'),
     h('ol.steps', steps.map((one) => h('li', one))),
     h('div.row', h('button', { id: 'copy-steps', onclick: (event) => act(event, async () => { await call('copy', text); notice('ok', 'Copied. Send it to your friend, for example on Discord.'); }) }, 'Copy these steps')));
 }
@@ -242,13 +243,13 @@ function sharedMore() {
   const { shared, server, busy, name } = app.state;
   const canSave = !busy && !shared.saving && !shared.holder && !shared.conflict && ((server.state === 'running' && shared.holding) || (server.state === 'stopped' && shared.changed));
   return h('div.panel', fold('more', 'More',
-    h('div.line', h('div', h('strong', 'Also save while you play'), h('p.help', 'Every half hour, when somebody is on. If your computer breaks down, your friends lose little.')),
+    h('div.line', h('div', h('strong', 'Also save while you play'), tip('Every half hour, when somebody is on. If your computer breaks down, your friends lose little.')),
       toggle({ id: 'auto-save', checked: shared.autoSave, label: 'Also save while you play', onchange: (e) => act(null, () => call('setAutoSave', e.target.checked)) })),
-    canSave && h('div.line', h('div', h('strong', 'Save it for your friends now'), h('p.help', server.state === 'running' ? 'You go on playing.' : 'You changed something here that they do not have.')),
+    canSave && h('div.line', h('div', h('strong', 'Save it for your friends now'), server.state === 'stopped' && h('p.help', 'You changed something here that they do not have.')),
       h('button', { id: 'share-early', onclick: saveForFriends }, 'Save now')),
-    h('div.line', h('div', h('strong', 'The world from before'), h('p.help', 'When a friend’s world comes to this computer, the one it replaces is kept here until the next time.')),
+    h('div.line', h('div', h('strong', 'The world from before'), tip('When a friend’s world comes to this computer, the one it replaces is kept here until the next time.')),
       h('button', { id: 'open-last-turn', onclick: (event) => act(event, () => call('openFolder', 'backups')) }, 'Open the backup folder')),
-    h('div.line', h('div', h('strong', 'Stop sharing on this computer'), h('p.help', 'The server stays here. Your friends can go on without you.')),
+    h('div.line', h('strong', 'Stop sharing on this computer'),
       h('button', {
         id: 'leave', disabled: Boolean(busy) || server.state !== 'stopped', title: server.state === 'stopped' ? '' : 'Stop the server first', onclick: async (event) => {
           const button = { currentTarget: event.currentTarget };
@@ -262,7 +263,7 @@ function movePanel() {
   const { server, busy, paper } = app.state;
   const off = server.state !== 'stopped' || Boolean(busy);
   return h('div.panel', fold('move', 'Move this server to another computer or a hosting provider',
-    h('p', 'One file with the worlds, plugins, players and settings, for another computer or a hosting provider. The server here stays as it is.'),
+    h('p', 'One file with the worlds, plugins, players and settings. The server here stays as it is.'),
     h('div.row', h('button.primary', { id: 'save-server', disabled: off, title: server.state === 'stopped' ? '' : 'Stop the server first', onclick: (event) => act(event, async () => { const file = await call('saveMoveFile'); if (file) notice('ok', `Saved to ${file}`); }) }, 'Save as one file'),
       off && server.state !== 'stopped' && h('span.help', 'Stop the server first.')),
     h('p.help', 'Give this file only to people you trust. The bot token is not in it.'),

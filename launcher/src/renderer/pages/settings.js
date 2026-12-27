@@ -2,7 +2,7 @@
 
 /* Settings of the whole server that Minecraft or the launcher keeps. */
 
-/** Title, then each setting with its label and, where it helps, a sentence. */
+/** Title, then each setting with its label and, where it helps, a sentence behind a question mark. */
 const GROUPS = [
   ['General', {
     motd: ['Name of the server', 'Shown in the server list.'],
@@ -16,16 +16,16 @@ const GROUPS = [
     hardcore: ['Hardcore', 'Who dies can only watch from then on. Always the hardest difficulty.'],
     pvp: ['Players can hurt each other'],
     'allow-flight': ['Allow flying', 'Switch on when a plugin or mod lets players fly, so they are not kicked for it.'],
-    'spawn-protection': ['Protected blocks around the spawn', 'Only operators can build there. 0 switches it off.'],
+    'spawn-protection': ['Protected blocks around the spawn (0 is off)', 'Only operators can build there.'],
     'generate-structures': ['Villages, temples and other structures', 'Only in land that is made from now on.'],
   }],
   ['Players', {
-    'player-idle-timeout': ['Kick after minutes of doing nothing', '0 means never.'],
+    'player-idle-timeout': ['Minutes of doing nothing before a kick (0 is never)'],
     'hide-online-players': ['Hide who is on from the server list'],
   }],
   ['Speed', {
-    'view-distance': ['View distance', 'How many chunks players see. Lower it when the server is slow.'],
-    'simulation-distance': ['Simulation distance', 'How many chunks around players are alive. Lower it when the server is slow.'],
+    'view-distance': ['View distance in chunks', 'How far players see. Lower it when the server is slow.'],
+    'simulation-distance': ['Simulation distance in chunks', 'How far around players animals move and plants grow. Lower it when the server is slow.'],
   }],
 ];
 
@@ -38,15 +38,14 @@ function resourcePackPanel() {
     restart();
     return true;
   };
-  return h('div.panel', h('h2', 'Resource pack'),
-    h('p.help', 'Your own look or sounds. Each player’s game downloads it when joining, so it has to be on the web: paste the direct download link of the zip file, for example from a GitHub release or Dropbox.'),
+  return h('div.panel', h('h2', 'Resource pack', tip('Your own look or sounds. Each player’s game downloads it when joining, so paste the direct download link of a zip file on the web, for example from Dropbox.')),
     h('div.row', h('input', { id: 'pack', type: 'text', placeholder: 'https://…/pack.zip', value: url, oninput: (e) => { app.values.pack = e.target.value; } }),
       h('button', { id: 'pack-save', disabled: Boolean(busy), onclick: async (event) => {
         const ok = await changed(event, 'setResourcePack', app.values.pack ?? url, app.values.packRequired ?? resourcePack?.required ?? false);
         if (ok) { delete app.values.pack; render(); }
       } }, resourcePack ? 'Check again' : 'Use this pack'),
       resourcePack && h('button', { id: 'pack-remove', onclick: async (event) => { if (await changed(event, 'removeResourcePack')) { delete app.values.pack; render(); } } }, 'Remove')),
-    h('label.line', h('span', 'Required', h('span.help', ' Who says no to the pack can not join.')),
+    h('label.line', h('span', 'Required', tip('Who says no to the pack can not join.')),
       toggle({ id: 'pack-required', checked: app.values.packRequired ?? resourcePack?.required ?? false, label: 'Require the resource pack', onchange: async (e) => {
         app.values.packRequired = e.target.checked;
         if (resourcePack && await changed(null, 'requireResourcePack', e.target.checked)) delete app.values.packRequired;
@@ -89,31 +88,33 @@ function accountsPanel() {
     render();
   };
   return h('div.panel.form', { id: 'accounts' }, h('h2', 'Accounts and passwords'),
-    h('label.line', h('span', 'Only Microsoft accounts may join', h('span.help.block', MICROSOFT_HELP)),
+    h('label.line', h('span', 'Only Microsoft accounts can join (online mode)', tip(MICROSOFT_HELP)),
       toggle({ id: 'online-mode', checked, label: 'Only Microsoft accounts', onchange: (e) => setChecked(e.target.checked) })),
     !checked && !passwords && h('p.hint.warn', 'Anyone can join under anyone’s name, also under an operator’s, and use their things. ',
       h('button.link', { id: 'use-passwords', onclick: () => setPasswords(true) }, 'Switch on password login')),
-    h('label.line', h('span', 'Password login', h('span.help.block',
-      'Everyone types their own password in the chat when they join, in the lobby or in your world. Until then they can do nothing. Nobody else sees it.')),
+    h('label.line', h('span', 'Password login', tip('Everyone types their own password when they join. Until then they can do nothing.')),
     toggle({ id: 'password-login', checked: passwords, label: 'Password login', onchange: async (e) => {
       const on = e.target.checked;
       if (!on && !checked && !(await confirmFirst({ title: 'Switch password login off?', text: 'Anyone can then join under anyone’s name. The passwords are kept for when you switch it on again.', yes: 'Switch off', danger: true }))) { render(); return; }
       setPasswords(on);
     } })),
     passwords && [
-      h('p.help', 'Anyone who forgot their password needs a code. You make it on the ', h('button.link', { onclick: () => go('players') }, 'Players page'), '.'),
-      h('p.help', h('b', 'Who can see the passwords? '), 'Nobody can simply read them, not even you: only a scrambled form is saved, and they are kept out of the console and of Discord. But it is saved with the server, so a friend who runs the server too has it on their computer. They could try to guess short passwords, give anyone a new one, or change the server. So let only people you trust run it, and use a password that you use nowhere else.'),
+      h('p', checked ? 'Who forgot theirs needs a code. ' : 'Operators, and who forgot theirs, need a code first. ', h('button.link', { onclick: () => go('players') }, 'Make a code'),
+        !checked && tip('Without it, somebody else could take the name of an operator before they choose a password.')),
+      h('p.help', 'Use a password that you use nowhere else.', tip('Only a scrambled form is saved, so nobody can simply read them. But whoever else runs this server has that file and could guess short ones, so let only people you trust run it.')),
     ]);
 }
 
 function settingsPage() {
   const { id, name, settings, limits, memoryMb, restartAfterCrash, server, root, worlds, busy } = app.state;
   const edits = (app.values.edits ||= {});
+  const inARow = (rule) => rule.type === 'choice' && rule.options.length <= 4;
   const control = (key) => {
     const rule = limits[key];
     const value = edits[key] ?? settings[key];
     const change = (e) => { edits[key] = e.target.value; $('save').disabled = false; };
     if (rule.type === 'switch') return toggle({ id: key, checked: value === 'true', label: key, onchange: (e) => { edits[key] = String(e.target.checked); $('save').disabled = false; } });
+    if (inARow(rule)) return Object.assign(segment(key, key, value, rule.options.map((one) => [one, one[0].toUpperCase() + one.slice(1)]), (one) => { edits[key] = one; render(); }), { id: key });
     return rule.type === 'choice' ? select({ id: key, value, options: rule.options, onchange: change })
       : h('input', { id: key, type: rule.type === 'number' ? 'number' : 'text', value, min: rule.min, max: rule.type === 'number' ? rule.max : undefined, maxLength: rule.type === 'text' ? rule.max : undefined, oninput: change });
   };
@@ -127,21 +128,23 @@ function settingsPage() {
       render();
     },
   }, 'Save')),
-  worlds && h('p.hint', 'These settings count for the whole server. Each world has its own on the ', h('button.link', { onclick: () => go('worlds') }, 'Worlds page'), '.'),
   GROUPS.map(([title, labels]) => h('div.panel.form', h('h2', title),
     Object.entries(labels).filter(([key]) => key in settings && !(worlds && key === 'difficulty'))
-      .map(([key, [label, help]]) => (limits[key].type === 'switch'
-        ? h('label.line', h('span', label, help && h('span.help.block', help)), control(key))
-        : field(label, control(key), help))),
+      .map(([key, [label, help]]) => (limits[key].type === 'switch' ? h('label.line', h('span', label, help && tip(help)), control(key))
+        // A label around several buttons would press the first one.
+        : inARow(limits[key]) ? h('div.line', h('span', label, help && tip(help)), control(key))
+          : field([label, help && tip(help)], control(key)))),
+    title === 'The game' && worlds && h('div.line', h('span', 'Difficulty and rules of each world'), h('button', { onclick: () => go('worlds') }, 'Worlds')),
     title === 'Speed' && memoryField(edits.memoryMb ?? memoryMb, (value) => { edits.memoryMb = value; $('save').disabled = false; }, edits['max-players'] ?? settings['max-players']))),
   accountsPanel(),
   resourcePackPanel(),
-  h('div.panel.line', h('div', h('strong', 'Start again after a crash'), h('p.help', 'At most twice in 15 minutes.')),
+  h('div.panel.line', h('div', h('strong', 'Start again after a crash'), tip('At most twice in 15 minutes.')),
     toggle({ id: 'crash', checked: restartAfterCrash, label: 'Start again after a crash', onchange: (e) => act(null, () => call('saveSettings', { restartAfterCrash: e.target.checked })) })),
-  !app.phone && h('div.panel', h('h2', 'Files'), h('p.help', root), h('p.help', 'Add plugins on the ', h('button.link', { onclick: () => go('plugins') }, 'Plugins page'), '.'),
+  updatesPanels(),
+  !app.phone && h('header.head', h('h2', 'This server on your computer')),
+  !app.phone && h('div.panel', h('strong', 'Files'), h('p.path', raw(root)),
     h('div.row', h('button', { onclick: (event) => act(event, () => call('openFolder', 'server')) }, 'Open server folder'),
       h('button', { onclick: (event) => act(event, () => call('openFolder', 'plugins')) }, 'Open plugins folder'))),
-  !app.phone && h('div.panel.line', h('div', h('strong', 'Remove this server'), h('p.help', 'Only from the list, or with all its files. You choose in the next step.')),
-    h('button', { id: 'forget', disabled: server.state !== 'stopped' || Boolean(busy), title: server.state === 'stopped' ? '' : 'Stop the server first', onclick: (event) => removeServer({ id, name }, event) }, 'Remove')),
-  updatesPanels());
+  !app.phone && h('div.panel.line', h('strong', 'Remove this server'),
+    h('button', { id: 'forget', disabled: server.state !== 'stopped' || Boolean(busy), title: server.state === 'stopped' ? '' : 'Stop the server first', onclick: (event) => removeServer({ id, name }, event) }, 'Remove…')));
 }

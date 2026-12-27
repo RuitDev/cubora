@@ -22,8 +22,10 @@ const DEFAULTS = {
   bot: null, // { id, name }
   pendingCommands: [], // console lines for the next start
   pendingSettings: {}, // Cubora settings changed while the server was off
+  pendingForBot: {}, // the same for parts of the bot, once there is one
   pendingWorlds: [], // { type, name } to make at the next start
   pendingGames: false, // the lobby still gets its minigame arenas
+  pendingArenas: '', // only these of them; '' is all
   pendingImports: [], // { id, from } worlds the user brought, waiting for their place
   owner: null, // the Minecraft name of who set the server up
   pendingNoLobby: false, // one world that is not survival: players join straight into it

@@ -1457,7 +1457,22 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
      * Starts a world from the beginning: a new map or the same one untouched, and nobody has items there. The old map
      * is unloaded and stays on the disk.
      */
-    private Answer renew(WorldBook.Entry e, boolean same, CommandSender by) {
+    /** Whether a seed changes anything: flat land, islands and single blocks are always alike. */
+    private static boolean seeded(WorldKind kind) {
+        return kind.dimensions && kind != WorldKind.MANHUNT;
+    }
+
+    /** A seed as Minecraft reads it: a number, or any words. */
+    static long seed(String text) {
+        try {
+            return Long.parseLong(text.trim());
+        } catch (NumberFormatException e) {
+            return text.trim().hashCode();
+        }
+    }
+
+    /** @param seed of the new map, or null for one by chance */
+    private Answer renew(WorldBook.Entry e, boolean same, Long seed, CommandSender by) {
         if (e.removed()) return Answer.failed("That world is removed. /worlds restore " + e.id() + " opens it again.");
         if (e.kind() == WorldKind.MANHUNT) return Answer.failed("Every round of Manhunt gets a new map by itself.");
         if (e.kind() == WorldKind.PLOTS && !plots.unclaimed()) return Answer.failed("Somebody has a plot there, so the plots can't be started over. /plot delete gives a single one back.");
@@ -1479,7 +1494,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             WorldBook.Entry now = new WorldBook.Entry(e.id(), e.name(), e.kind(), e.kind() == WorldKind.PLOTS ? ModeWorlds.nextPlots() : PREFIX + e.id() + "_" + n, false);
             if (by instanceof Player) Msg.info(by, "Making the world. The server pauses for 5 to 20 seconds.");
             closing.run();
-            String problem = e.kind() == WorldKind.PLOTS ? plots.remake(by.getName()) : load(now, same ? old.getSeed() : null) ? null : "";
+            String problem = e.kind() == WorldKind.PLOTS ? plots.remake(by.getName()) : load(now, same ? (Long) old.getSeed() : seed) ? null : "";
             if (problem != null) return Answer.failed("The world could not be created (see the server log).");
             for (int i = 0; i < e.worlds().size(); i++) copyRules(Bukkit.getWorld(e.worlds().get(i)), Bukkit.getWorld(now.worlds().get(i)));
             save(now);
@@ -1647,7 +1662,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         else {
             Msg.info(sender, "/worlds shows the worlds, /worlds go <world> takes you there.");
             if (sender.hasPermission(ADMIN)) {
-                Msg.info(sender, "Staff: /worlds create <kind> [id] [name] | info <world> | set <world> <feature or rule> <value> | rename <world> <name> | remove <world> | restore <world> | renew <world> new|same | plain <world> | build <world|lobby> <file> | add <mode> | transfer <player> <from> <to> | setspawn | look <world> look|icon|about <value|reset> | figure <shop|orders> [reset]");
+                Msg.info(sender, "Staff: /worlds create <kind> [id] [name] | info <world> | set <world> <feature or rule> <value> | rename <world> <name> | remove <world> | restore <world> | renew <world> new [seed]|same | plain <world> | build <world|lobby> <file> | add <mode> | transfer <player> <from> <to> | setspawn | look <world> look|icon|about <value|reset> | figure <shop|orders> [reset]");
             }
         }
         return true;
@@ -1676,8 +1691,9 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
                 yield Answer.done("The world is called " + name + " now.");
             }
             case "remove" -> remove(e, by);
-            case "renew" -> args.length == 3 && (args[2].equalsIgnoreCase("new") || args[2].equalsIgnoreCase("same")) ? renew(e, args[2].equalsIgnoreCase("same"), by)
-                    : Answer.failed("Usage: /worlds renew <world> new|same. New makes another map, same the one from the beginning.");
+            case "renew" -> args.length == 3 && (args[2].equalsIgnoreCase("new") || args[2].equalsIgnoreCase("same")) ? renew(e, args[2].equalsIgnoreCase("same"), null, by)
+                    : args.length > 3 && args[2].equalsIgnoreCase("new") && seeded(e.kind()) ? renew(e, false, seed(Lookup.rest(args, 3)), by)
+                    : Answer.failed("Usage: /worlds renew <world> new [seed] | same. New makes another map, same the one from the beginning.");
             case "plain" -> e.removed() ? Answer.failed("That world is removed. /worlds restore " + e.id() + " opens it again.") : plain(e, by.getName());
             default -> restore(e, by.getName());
         };
@@ -1795,6 +1811,8 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         }
         o.put("rules", rules);
         o.put("renew", (e.kind() != WorldKind.PLOTS || plots.unclaimed()) && e.kind() != WorldKind.MANHUNT);
+        o.put("seeded", seeded(e.kind()));
+        if (seeded(e.kind()) && over != null) o.put("seed", Long.toString(over.getSeed())); // a text: JavaScript rounds long numbers
         o.put("plain", e.kind().needs == null && !e.kind().creative);
         o.put("build", e.kind().many() && e.kind() != WorldKind.MANHUNT);
         return o;

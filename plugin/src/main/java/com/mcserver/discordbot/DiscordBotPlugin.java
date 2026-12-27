@@ -250,7 +250,7 @@ public class DiscordBotPlugin extends JavaPlugin {
         }
 
         if (!config.hasToken()) {
-            getLogger().severe("No Discord bot token set in config.yml or in the environment variable CUBORA_TOKEN - the Discord bot will not start (gameplay features still work).");
+            getLogger().info("No Discord bot token is set, so there is no Discord bot. Everything in the game works without it.");
             return;
         }
 

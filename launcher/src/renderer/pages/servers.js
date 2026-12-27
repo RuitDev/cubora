@@ -69,21 +69,15 @@ async function removeServer({ id, name }, event) {
 
 function addPage() {
   const first = !app.state.servers.length;
-  return h('section.welcome',
-    first && h('img.logo', { src: 'logo.svg', alt: '' }),
+  const way = (id, picture, title, text, onclick) => h('button.choice', { id, onclick }, pixelIcon(picture), h('strong', title), h('span', text));
+  return h('section.welcome.start',
+    h('img.logo', { src: 'logo.svg', alt: '' }),
     h('h1', first ? 'Run your own Minecraft server with friends' : 'Add a server'),
-    h('div.choices.three',
-      h('button.choice', { id: 'choose-own', onclick: () => startSetup() },
-        h('strong', 'Make a new server'),
-        h('span', 'It runs on this computer. The launcher downloads and sets up everything. Free.')),
-      h('button.choice', { id: 'choose-import', onclick: () => go('bring') },
-        h('strong', 'Bring in a server you have'),
-        h('span', 'From a folder, another computer or a hosting provider, with its worlds and plugins.')),
-      h('button.choice', { id: 'choose-friend', onclick: () => go('friend') },
-        h('strong', 'Something from a friend'),
-        h('span', 'Make a server like theirs from a code, or run one server together in turns.'))),
-    h('p', h('button.link', { id: 'choose-host', onclick: () => go('hosting') }, 'I want to use a hosting provider'), h('span.help', ' You then only need the plugin.')),
+    h('div.choices.two',
+      way('choose-own', 'create', 'New server', 'On this computer, free.', () => startSetup()),
+      way('choose-import', 'folder', 'I already have a server', 'Bring in its worlds and plugins.', () => go('bring')),
+      way('choose-friend', 'friend', 'From a friend', 'Copy their setup, or run one together.', () => go('friend')),
+      way('choose-host', 'hosting', 'Hosting provider', 'Your server runs somewhere else.', () => go('hosting'))),
     !first && h('div.row', h('button', { id: 'back', onclick: () => go(startPage()) }, 'Back')),
-    h('p.small', 'Cubora is open source. ', link('project', 'Look at the project'), ' · ', h('button.link', { id: 'launcher-themes', onclick: () => go('launcher') }, 'Themes')),
-    h('p.small', 'Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.'));
+    h('p.small.foot', link('project', 'Cubora is open source'), h('span', ' · '), h('span', 'Not an official Minecraft product')));
 }

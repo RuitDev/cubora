@@ -40,22 +40,22 @@ On a school or work computer, ask whoever looks after it.
 
 ## Set up a server
 
-1. Choose **Make a new server**.
-2. Choose **One survival world**, which is normal survival, or **Lobby with game modes** such as Skyblock, Lifesteal or creative. Players arrive in the lobby and choose where to go.
-3. Add what you like. A new server is plain Minecraft until you switch on a group, such as Basics (homes, warps) or Money, or single features. Everything can be changed later.
-4. Enter your Minecraft name, the one you play with. You become the operator.
-5. Connect a Discord bot, or skip it. The app shows how to make one.
-6. Choose the folder and memory, read and accept the Minecraft EULA, press **Install**, then **Start**.
+1. Choose **New server**.
+2. Choose **One world**, or **Several worlds** with a lobby where players choose. Then press a category (Survival, Skyblock, Creative, Minigames) and the modes you want in it. **Your own mode** starts from one of them and adds challenges and features.
+3. **Server basics:** who can join, phones and consoles, keep inventory, moderation and the difficulty.
+4. **Customize survival:** whether the Nether, the End and each gear is open, opens on a later day or stays locked, and the extras, such as homes, a shop or land claims. Everything can be changed later.
+5. Make a Discord bot, or skip it. Once the bot is invited, one button builds the whole Discord server.
+6. Enter a name for the server, the Minecraft version and your Minecraft name (you become the operator), accept the Minecraft EULA and press **Install**. The server starts by itself. Folder, memory and seed are under **More options**.
 
 Extra worlds are made at the first start, which then takes some minutes.
 
 **The Owner rank:** with **Ranks** switched on (the `groups` feature), the player who runs the server is shown as `[Owner]` in the player list and in chat. It only shows who you are; what you may do comes from being operator. The server knows you by `/settings set groups.owner <your name>`, which you can also type yourself in the console, without the `/`. `/group take <name> owner` takes it away again.
 
-The menu has **Home** on top, then three parts that fold open and closed: **Game** (Worlds, Features, Plugins), **Friends** (Players, How friends join, Share, Discord bot) and **Server** (Console, Backups, Server settings with the updates). The starter kit opens from the Features page.
+The menu has **Home** on top, then three parts that fold open and closed: **Game** (Worlds, Features, Plugins, Own sounds, Discord bot), **Friends** (Players, How friends join, Share) and **Server** (Console, Backups, Server settings with the updates, Phone control). The starter kit opens from the Features page.
 
-While the server is on, **What each world costs** on the home page shows for every world the players, loaded chunks, creatures and items, and who has the most around them. The percentages are an estimate, as Minecraft does not measure worlds or players.
+While players are on, **What each world costs** on the Worlds page shows for every world the players, loaded chunks, creatures and items, and who has the most around them. The percentages are an estimate, as Minecraft does not measure worlds or players.
 
-After the setup, the **Players** page decides who may join and who is an operator. **Features** and **Server settings** count for the whole server. The **Worlds** page has what belongs to one world: time, weather, rules and which features work there. You also add worlds there.
+After the setup, the **Players** page decides who may join and who is an operator. **Features** and **Server settings** count for the whole server. The **Worlds** page has what belongs to one world: time, weather, rules and which features work there. You also add worlds there, and **Start over** gives a world a new map, by chance or from a seed you paste. The old map stays on your disk.
 
 On the same computer you join with the address `localhost`.
 
@@ -67,7 +67,7 @@ Press **Get an address** on the Home page. It comes from [playit.gg](https://pla
 2. Press **Continue**, then **Add Agent**. The agent is this computer.
 3. Go back to the launcher. Whatever playit.gg shows after that, you do not need it.
 
-Then the address is on the Home page after **IP:**. Press it to copy it, and send it to your friends. They choose Multiplayer, Add Server in Minecraft and paste it.
+Then the address is on the Home page under **How to join**. Press it to copy it, and send it to your friends. They choose Multiplayer, Add Server in Minecraft and paste it.
 
 - You sign in only once. The address stays the same, and another server gets its own with one click.
 - It works while the server is on. You need no router settings, and your friends do not see your home address.
@@ -211,7 +211,7 @@ If the phone says that the launcher does not answer: is the computer on and awak
 ## Good to know
 
 - The server and the bot are on while the launcher is open. Closing it saves and stops the server. The computer does not fall asleep while the server runs.
-- **Discord bot** builds the Discord server (you see everything first, and old channels go only if you tick them), writes as the bot, and changes its name, pictures and what it is playing.
+- **Discord bot** builds the Discord server (one button deletes the old channels and makes everything new, after asking; **Build the server** lets you choose the parts and keep channels), writes as the bot, and changes its name, pictures and what it is playing.
 - **Features > Your Discord** has the channels, roles, welcome, log, AutoMod and more of each Discord server of the bot. The server has to be on, and the bot connected.
 - Changes on the Features page work at once while the server runs. While it is off they wait for the next start.
 - The bot token is stored encrypted by Windows, macOS or the key ring of your Linux desktop. Without a key ring it is in a file only your user can read. It never goes into the server folder or a backup.

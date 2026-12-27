@@ -131,6 +131,32 @@ test('the setup becomes work for the first start, from plain vanilla', () => {
   assert.throws(() => server.plan({ ...options, worlds: [{ kind: 'x' }] }), /Unknown kind/);
 });
 
+test('days, plots, minigames and a seed from the setup reach the server', () => {
+  const launcher = launcherIn(temporary());
+  const server = launcher.adopt(launcher.store.add({}));
+  const options = { root: temporary(), version: '1.21.11', name: 'Mine', maxPlayers: 5, difficulty: 'easy', whitelist: true, memoryMb: 2048, eula: true };
+  const plan = server.plan({ ...options, seed: '  my §seed ', games: ['duels'], plotLimit: 25, worlds: [{ kind: 'plots' }], rules: { days: { nether: 3, end: 0, elytra: 0, iron: 999 } } });
+  const { pendingSettings: set } = plan;
+  assert.deepEqual([set['unlocks.enabled'], set['unlocks.nether-day'], set['unlocks.elytra-day'], set['unlocks.iron-day']], ['on', '3', '0', '1']);
+  assert.deepEqual([set['mainrules.end'], set['unlocks.end-day']], ['off', '1'], 'a closed End is one switch, not two');
+  assert.equal(set['plots.limit'], '25');
+  assert.equal(plan.pendingArenas, 'duel,sumo');
+  assert.equal(plan.settings['level-seed'], 'my seed');
+  assert.equal(server.plan({ ...options, rules: { days: {} } }).pendingSettings['unlocks.enabled'], undefined);
+});
+
+test('what was chosen for the bot waits until there is one', async () => {
+  const launcher = launcherIn(temporary());
+  const server = launcher.adopt(launcher.store.add({ pendingSettings: { 'automod.enabled': 'off', 'homes.enabled': 'on' } }));
+  const typed = [];
+  server.server.ask = async (lines) => { typed.push(...lines); return []; };
+  for (const step of ['makeWaitingWorlds', 'setUpWorlds', 'readFeatures', 'readWorlds']) server[step] = async () => {};
+  await server.afterStart();
+  assert.deepEqual(typed, ['settings set homes.enabled on']);
+  server.keepToken({ token: 't', bot: { id: '1', name: 'Bot' } });
+  assert.deepEqual(server.store.data.pendingSettings, { 'automod.enabled': 'off' });
+});
+
 test('every server gets a folder of its own', () => {
   const launcher = launcherIn(temporary());
   assert.equal(path.basename(launcher.suggestRoot('Árvíz: ../tükör')), 'Arviz tukor');
