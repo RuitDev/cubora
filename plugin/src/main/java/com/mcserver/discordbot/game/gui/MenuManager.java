@@ -267,6 +267,12 @@ public final class MenuManager implements Listener {
         show(player, page, stack);
     }
 
+    /** Like {@link #push}, but a chain that begins here is one of chests. */
+    public static void pushItems(Player player, Page page) {
+        if (isOpen(player)) push(player, page);
+        else openItems(player, page);
+    }
+
     /** Re-renders the page being shown (after its data changed). Does nothing when no chain exists. */
     public static void refresh(Player player) {
         NavStack<Page> stack = STACKS.get(player.getUniqueId());

@@ -84,7 +84,7 @@ public final class MenusModule implements CommandExecutor, TabCompleter {
             Msg.err(p, "You can't open that menu.");
             return null;
         }
-        MenuManager.push(p, player -> {
+        MenuManager.pushItems(p, player -> {
             MenuDef now = file.get(id);
             return !on || now == null || !may(player, now) ? null : render(player, now);
         });
