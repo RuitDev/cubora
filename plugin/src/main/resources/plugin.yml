@@ -886,6 +886,9 @@ permissions:
       cubora.backpack.large: true
       cubora.workstations: true
       cubora.panel: true
+      cubora.orders: true
+      cubora.orders.admin: true
+      cubora.veinminer: true
       cubora.combatlog.bypass: true
       cubora.profiles: true
       cubora.worldrules: true
