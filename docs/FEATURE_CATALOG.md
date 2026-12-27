@@ -17,89 +17,76 @@ What you keep when you die, whether the Nether and the End are open, and gear th
 
 ## Basics
 
-What most groups of friends want: homes, a spawn, teleporting, private messages, parties and statistics.
+What most groups of friends want.
 
 | Feature | What it does | Module |
 |---|---|---|
 | Homes | Save a place as your home and go back to it: /home. | `homes` |
 | Spawn | One meeting point for everyone: /spawn. | `spawn` |
 | Teleport to friends | Ask a friend to let you come to them: /tpa. | `tpa` |
-| Private messages | Message, reply, ignore and nicknames: /msg. | `social` |
-| Parties | Play together in a small group with its own chat: /party. | `parties` |
-| Statistics | Play time, kills and more: /stats. | `stats` |
-
-## Free rewards
-
-Kits, a daily reward, quests and crates: what players get for free.
-
-| Feature | What it does | Module |
-|---|---|---|
-| Starter kits | A set of items for new players, or to claim now and then: /kit. | `kits` |
-| Daily reward | Money for coming back every day: /daily. Needs Money. | `rewards` |
-| Daily quests | A few new tasks every day: /quests. Needs Money. | `quests` |
-| Crates | Open them with keys. The odds are always shown: /crate. Needs Money. | `crates` |
-
-## Travel and items
-
-Warps, random teleport, a bigger ender chest and workstations.
-
-| Feature | What it does | Module |
-|---|---|---|
-| Warps | Places you choose that everyone can go to: /warp. | `warps` |
+| Land Claims | Claim land so others can not build there: /claim. | `claims` |
+| Starter Kit | Items for everyone who joins the first time, and kits to claim now and then: /kit. | `kits` |
+| Vein Miner | Sneak to mine a whole ore vein or tree at once. | `veinminer` |
 | Random teleport | Start somewhere new, far from the others: /rtp. | `rtp` |
+| Warps | Places you choose that everyone can go to: /warp. | `warps` |
 | Double ender chest | An ender chest with twice the room: /enderchest. | `backpacks` |
 | Workstation commands | Craft, smith and repair anywhere: /craft, /anvil, /smithing. | `workstations` |
 
-## Chat and friends
-
-Friend lists, mail, teams and a nicer chat.
-
-| Feature | What it does | Module |
-|---|---|---|
-| Friends | A friend list that tells you who is on: /friend. | `friends` |
-| Mail | Leave a message for someone who is not on: /mail. | `mail` |
-| Teams | Lasting groups with a home, a bank and levels: /team. | `clans` |
-| Nicer chat | Ranks and colours in front of names. | `chat` |
-| On-screen panel | A panel at the side of the screen with the name, rank, money and world: /panel. | `panel` |
-| Player list and server list | Your own text in the player list and the server list. | `visuals` |
-| Announcements | Messages of yours that appear in chat from time to time. | `announcements` |
-| Roleplay | For servers that act out a story: everyone plays a character with its own name, talk is only heard nearby, and /roll throws dice. | `roleplay` |
-
-## Money and trading
+## Economy
 
 Earn money, trade with each other and open shops.
 
 | Feature | What it does | Module |
 |---|---|---|
-| Money | Everyone has a balance and can pay others: /balance. | `economy` |
+| Economy (money) | Everyone has a balance and can pay others: /balance. | `economy` |
+| Server shop | Buy and sell items at fixed prices: /shop. Needs Economy (money). | `shop` |
+| Buy orders | Say what you want to buy, others deliver it: /order. Needs Economy (money). | `orders` |
+| Auction house | Sell to the highest bidder: /ah. Needs Economy (money). | `auction` |
 | Trading | Swap items safely with another player: /trade. | `trade` |
-| Server shop | Buy and sell items at fixed prices: /shop. Needs Money. | `shop` |
-| Buy orders | Say what you want to buy, others deliver it: /order. Needs Money. | `orders` |
-| Jobs | Earn money by mining, farming or fishing: /jobs. Needs Money. | `jobs` |
-| Chest shops | Players sell from their own chests with a sign. Needs Money. | `chestshops` |
-| Auction house | Sell to the highest bidder: /ah. Needs Money. | `auction` |
-| Bank | Savings with a little interest: /bank. Needs Money. | `bank` |
-| Banknotes | Turn money into paper you can hand over. Needs Money. | `banknotes` |
-| Bounties | Put a price on someone’s head. Needs Money. | `bounties` |
+| Jobs | Earn money by mining, farming or fishing: /jobs. Needs Economy (money). | `jobs` |
+| Chest shops | Players sell from their own chests with a sign. Needs Economy (money). | `chestshops` |
+| Bank | Savings with a little interest: /bank. Needs Economy (money). | `bank` |
+| Banknotes | Turn money into paper you can hand over. Needs Economy (money). | `banknotes` |
+| Bounties | Put a price on someone’s head. Needs Economy (money). | `bounties` |
 
-## Long-term goals
+## Rewards
 
-Achievements and seasons to work towards.
+What players get for playing.
 
 | Feature | What it does | Module |
 |---|---|---|
-| Achievements | Goals to reach once: /achievements. Needs Money. | `achievements` |
-| Seasons | A reward track that starts again each season: /season. Needs Money. | `seasons` |
+| Daily reward | Money for coming back every day: /daily. Needs Economy (money). | `rewards` |
+| Daily quests | A few new tasks every day: /quests. Needs Economy (money). | `quests` |
+| Crates | Open them with keys. The odds are always shown: /crate. Needs Economy (money). | `crates` |
+| Achievements | Goals to reach once: /achievements. Needs Economy (money). | `achievements` |
+| Seasons | A reward track that starts again each season: /season. Needs Economy (money). | `seasons` |
 
-## Protection
+## Friends and chat
 
-Keep builds and items safe.
+Messages, teams and a nicer chat.
 
 | Feature | What it does | Module |
 |---|---|---|
-| Old combat (1.8) | Fight like in Minecraft 1.8: no waiting between hits, old knockback, sword blocking. | `oldcombat` |
+| Private messages | Message, reply, ignore and nicknames: /msg. | `social` |
+| Friends | A friend list that tells you who is on: /friend. | `friends` |
+| Parties | Play together in a small group with its own chat: /party. | `parties` |
+| Teams | Lasting groups with a home, a bank and levels: /team. | `clans` |
+| Mail | Leave a message for someone who is not on: /mail. | `mail` |
+| Nicer chat | Ranks and colours in front of names. | `chat` |
+| On-screen panel | A panel at the side of the screen with the name, rank, money and world: /panel. | `panel` |
+| Statistics | Play time, kills and more: /stats. | `stats` |
+| Player list and server list | Your own text in the player list and the server list. | `visuals` |
+| Announcements | Messages of yours that appear in chat from time to time. | `announcements` |
+| Roleplay | For servers that act out a story: everyone plays a character with its own name, talk is only heard nearby, and /roll throws dice. | `roleplay` |
+
+## Fair play
+
+Keep builds, items and fights fair.
+
+| Feature | What it does | Module |
+|---|---|---|
 | Combat log protection | Leaving in the middle of a fight counts as dying. | `combatlog` |
-| Land claims | Claim land so others can not build there: /claim. | `claims` |
+| Old combat (1.8) | Fight like in Minecraft 1.8: no waiting between hits, old knockback, sword blocking. | `oldcombat` |
 | Block history | See who broke what, and undo it. | `blocklog` |
 | Spawn protection | Only operators build around the spawn. | `protection` |
 | World rules | Fighting, hunger, explosions and lost items, set for each world. | `worldrules` |
@@ -108,16 +95,16 @@ Keep builds and items safe.
 | Password login | Everyone types their own password when they join. The first time /register, then /login. For servers with online mode off. | `login` |
 | Skins | With online mode off, everyone gets the skin of the Minecraft account with their name. | `skins` |
 
-## Harder survival
+## Game modes
 
-Lifesteal or hardcore lives in your survival world.
+The modes themselves. Add them as worlds on the Worlds page.
 
 | Feature | What it does | Module |
 |---|---|---|
 | Lifesteal | Every kill takes a heart. Lose the last one and you are out. | `hearts` |
 | Hardcore lives | Three lives, then you can only watch. | `hardcore` |
-| Land claim | Survival in teams that fight over land and power: /landclaim. | `factions` |
-| Creative plots | A world where everyone builds on their own plot: /plot. | `plots` |
+| Land wars | Teams fight over land and power: /landclaim. | `factions` |
+| Creative Plots | A world where everyone builds on their own plot: /plot. | `plots` |
 | Challenges | Something is different in a world: drops x100, super luck, tiny players and more: /challenge. | `twists` |
 | One Block | A single block in the sky that comes back each time you break it: one island for all, or one for each player. | `oneblock` |
 | Manhunt | One runs, the others hunt: /manhunt. | `manhunt` |
@@ -125,29 +112,21 @@ Lifesteal or hardcore lives in your survival world.
 | Prison mines | Mines that refill, and ranks to climb: /mine. | `mines` |
 | Lobby | A village where players choose where to go: /hub. | `hub` |
 
-## Games and events
+## Games and fun
 
-Minigames, events and harmless pranks.
+Minigames, events, pranks and your own sounds.
 
 | Feature | What it does | Module |
 |---|---|---|
 | Minigames | Duels, bridge, spleef, TNT run and more: /arena, /duels. | `arenas` |
+| Hide among the sheep | Look like a sheep and don't get found: /sheep. | `sheep` |
 | Events | Tournaments, treasure hunts and bosses: /gameevent. | `gameevents` |
+| Own sounds | Players hear sounds you recorded, such as your own oink. Record them from the Worlds page. | `sounds` |
 | Troll commands | Harmless pranks for operators: scary sounds, fake lag, chicken rain: /troll. | `troll` |
 
-## Challenges
+## Staff
 
-The wild ideas from videos: hide among the sheep, and sounds you recorded yourself.
-
-| Feature | What it does | Module |
-|---|---|---|
-| Vein miner | Sneak to mine a whole ore vein or tree at once. | `veinminer` |
-| Hide among the sheep | Look like a sheep and don't get found: /sheep. | `sheep` |
-| Own sounds | Players hear sounds you recorded, such as your own oink. Record them from the Worlds page. | `sounds` |
-
-## Running the server
-
-Tools for you and your helpers. Useful once strangers play too.
+Tools for you and your helpers.
 
 | Feature | What it does | Module |
 |---|---|---|
@@ -175,7 +154,7 @@ Your own commands and menus, and other plugins.
 | Reward bundles | Sets of rewards for commands, menus and automations. | `bundles` |
 | Languages | Cubora speaks the language of each player’s game. | `language` |
 | Bedrock players | For players who join with Geyser from a phone or console. | `bedrock` |
-| Vault | Other plugins can use Cubora’s money. Needs Money. | `vault` |
+| Vault | Other plugins can use Cubora’s money. Needs Economy (money). | `vault` |
 | PlaceholderAPI | Shares texts with other plugins. | `placeholders` |
 | LuckPerms | Uses the groups of LuckPerms. | `luckperms` |
 | WorldEdit | Uses its selections for mines and arenas. | `worldedit` |

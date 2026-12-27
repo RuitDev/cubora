@@ -1,34 +1,14 @@
 # Changelog
 
-## Unreleased
+## [1.0.0-beta.11] - 2026-12-27
 
+A new setup, new menus, Crystal SMP and Parkour, and a Discord server that builds itself. Still a **beta**: keep backups.
+
+### Updating from beta 10
+- Let the launcher update itself on the Launcher page. Then update the server's plugin on the Updates page, with the server off.
 - The project moved to **github.com/RuitDev/cubora**. The page for phones moved too, so a phone that uses it has to be connected again after updating.
-### Discord
-- After you invite the bot, one button builds the whole Discord server. The old channels are deleted and made new instead of renamed. The bot shows the list and asks once before it deletes anything, and the new channels are made first.
-- The bot now writes one welcome message instead of two: how to join, and where to go.
-- "Start here" has a welcome channel, a live server status and the links to Cubora.
-### Joining
-- **Password login asks at every join**, also on servers that only let Microsoft accounts in (before, nobody was asked there). `login.everyone` off brings the old way back.
-- **A calm arrival:** no questions or windows pop up any more. Mail, daily reward, deliveries, friend requests and the like come in one line, 15 seconds after joining or logging in.
-### Menus
-- Choosing an item is now a tidy chest with glass and category tabs: the shop, buy orders, the auction house and the game modes in the lobby. Everything else is a button screen with pictures and few words.
-- Shop: click an item to buy 1, 16, 64 or any amount, or to sell. Seven categories, with crystal gear first. Sell everything asks first.
-- Orders and the auction house: search, sort and choose any item from a list, and sell by clicking what you carry.
-- `/worlds`, `/challenge`, `/games`, `/duels` and the setup are new screens.
+- Password login now asks at every join. If you had it on, tell your friends.
 
-### Game modes
-- New: **Crystal SMP**, with money, shop, orders, auction house, bounties, homes, `/tpa`, `/rtp` and teams.
-- New: **Parkour** as a game mode with a world of its own.
-- New: game modes of your own. `/worlds`, New game mode: choose what it is like, a name, a picture and what it has.
-- Duels: more kits, among them sword, axe and shield, crystal, potion and bow, beside Bridge and Fireball. `/games` shows every minigame that is switched on.
-- Nothing starts by itself any more: a new Challenges world is quiet until somebody picks one.
-- Walking into the Manhunt world puts you in the waiting area.
-- New worlds start on open, even ground instead of treetops and gorges.
-- Names: Land Claims, Team Land Claims (was Land claim) and Creative Plots. The "Crystal SMP" server profile is gone, since it is a game mode now.
-
-### Lobby
-- Fewer figures: one for each game mode you have, and one for the minigames.
-- `/hub figures` switches each figure on or off.
 ### Launcher
 - The setup is five short steps. Modes are in four categories (Survival, Skyblock, Creative, Minigames), and you can make a mode of your own.
 - The Nether, the End, iron, diamond, netherite and the elytra can each be open, open on a later day, or stay locked.
@@ -38,11 +18,44 @@
 - Own sounds has its own place in the menu. Features of a world are short buttons by category.
 - Far fewer explanations on every page; what is left is behind a small question mark.
 - Fixed: the Worlds page on the phone did not open while the server was on. Switching moderation off in the setup no longer warns when there is no bot.
+- The folder of a new server is named after it. The setup says so when your own name is still missing and the whitelist would keep you out.
+- Without a second language there is no language question at the first start.
+
+### Joining
+- **Password login asks at every join**, also on servers that only let Microsoft accounts in (before, nobody was asked there). `login.everyone` off brings the old way back.
+- **A calm arrival:** no questions or windows pop up any more. Mail, daily reward, deliveries, friend requests and the like come in one line, 15 seconds after joining or logging in.
+
+### Game modes
+- New: **Crystal SMP**, with money, shop, orders, auction house, bounties, homes, `/tpa`, `/rtp` and teams.
+- New: **Parkour** as a game mode with a world of its own.
+- New: game modes of your own. `/worlds`, New game mode: choose what it is like, a name, a picture and what it has.
+- Duels: more kits, among them sword, axe and shield, crystal, potion and bow, beside Bridge and Fireball. `/games` shows every minigame that is switched on.
+- Nothing starts by itself any more: a new Challenges world is quiet until somebody picks one.
+- Walking into the Manhunt world puts you in the waiting area.
+- New worlds start on open, even ground instead of treetops, gorges and frozen seas.
+- Names: Land Claims, Team Land Claims (was Land claim) and Creative Plots. The "Crystal SMP" server profile is gone, since it is a game mode now.
+- One Block says what to do when you arrive, and is no longer called Skyblock in the lobby.
+
+### Lobby
+- Fewer figures: one for each game mode you have, and one for the minigames.
+- `/hub figures` switches each figure on or off.
+
+### Menus
+- Choosing an item is now a tidy chest with glass and category tabs: the shop, buy orders, the auction house and the game modes in the lobby. Everything else is a button screen with pictures and few words.
+- Shop: click an item to buy 1, 16, 64 or any amount, or to sell. Seven categories, with crystal gear first. Sell everything asks first.
+- Orders and the auction house: search, sort and choose any item from a list, and sell by clicking what you carry.
+- `/worlds`, `/challenge`, `/games`, `/duels` and the setup are new screens.
 
 ### Creative Plots
 - Plots of one player that lie next to each other are joined by themselves; the road between them becomes part of the plot.
 - New setting `plots.limit`: how many plots the world has in all (0 is no limit).
 - `/worlds renew <world> new <seed>` starts a world over from a seed.
+- Whoever has no plot yet is told on the screen how to get one.
+
+### Discord
+- After you invite the bot, one button builds the whole Discord server. The old channels are deleted and made new instead of renamed. The bot shows the list and asks once before it deletes anything, and the new channels are made first.
+- The bot now writes one welcome message instead of two: how to join, and where to go.
+- "Start here" has a welcome channel, a live server status and the links to Cubora.
 
 ## [1.0.0-beta.10] - 2026-12-27
 
