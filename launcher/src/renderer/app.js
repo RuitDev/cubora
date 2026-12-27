@@ -13,8 +13,8 @@ const PAGES = {
   friend: { draw: friendPage },
   setup: { draw: setupPage },
   hosting: { draw: hostingPage },
-  home: { draw: homePage, name: 'Home', open: () => { readStats(); readShared(); readWidget(); lookForUpdates(); checkAddress(); } },
-  worlds: { draw: worldsPage, name: 'Worlds', group: 'game', open: readWorlds },
+  home: { draw: homePage, name: 'Home', open: () => { app.values.homeCode = false; readStats(); readShared(); lookForUpdates(); checkAddress(); } },
+  worlds: { draw: worldsPage, name: 'Worlds', group: 'game', open: () => { readWorlds(); readStats(); } },
   features: { draw: featuresPage, name: 'Features', group: 'game', open: readSettings },
   plugins: { draw: pluginsPage, name: 'Plugins', group: 'game', open: readPlugins },
   // Not in the menu: each is opened from the page named under "under".
@@ -30,7 +30,7 @@ const PAGES = {
   phone: { draw: phonePage, name: 'Phone control', group: 'server', open: readPhone },
   developer: { draw: developerPage, name: 'Developer', group: 'server', open: readDeveloper },
   // Also there without an open server.
-  launcher: { draw: launcherPage, name: 'Launcher', anywhere: true, open: readAutostart },
+  launcher: { draw: launcherPage, name: 'Launcher', anywhere: true, open: () => { readAutostart(); readWidget(); } },
 };
 
 /** The folding parts of the menu, in this order. */
@@ -103,10 +103,25 @@ function drawNav() {
   if (focused) $(focused)?.focus({ preventScroll: true });
 }
 
+/** The favourite colour takes the place of the green of the theme. */
+function paintAccent(accent) {
+  const { style } = document.documentElement;
+  const light = accent && [1, 3, 5].reduce((sum, at, i) => sum + parseInt(accent.slice(at, at + 2), 16) * [0.299, 0.587, 0.114][i], 0) > 140;
+  const colours = accent && {
+    '--grass': accent, '--grass-deep': `color-mix(in srgb, ${accent} 45%, #000)`, '--primary-text': light ? '#0b1206' : '#ffffff',
+    '--primary-hover': `color-mix(in srgb, ${accent} 80%, #fff)`, '--selected': `color-mix(in srgb, ${accent} 16%, var(--ground))`,
+  };
+  for (const name of ['--grass', '--grass-deep', '--primary-text', '--primary-hover', '--selected']) {
+    if (colours) style.setProperty(name, colours[name]);
+    else style.removeProperty(name);
+  }
+}
+
 /** Draws everything again. Focus, cursor and scroll position stay, unless it is a new page. */
 function render(fresh = false) {
   if (!app.state) return;
   document.documentElement.dataset.theme = app.state.app.theme;
+  paintAccent(app.state.app.accent);
   // Until a language is chosen, that is the only page.
   if (!app.state.app.language) app.page = 'language';
   document.documentElement.lang = (app.state.app.language || 'en').replace('_', '-');
@@ -165,11 +180,11 @@ window.cubora.on('state', (state) => {
 });
 window.cubora.on('widget', (info) => {
   app.values.widget = info;
-  if (app.page === 'home') render();
+  if (app.page === 'launcher') render();
 });
 window.cubora.on('phone', (info) => {
   app.values.phone = info;
-  if (app.page === 'phone') render();
+  if (['phone', 'home'].includes(app.page)) render();
 });
 window.cubora.on('record', (id) => { if (app.state?.sounds) recordAsked(id); });
 window.cubora.on('live-key', () => { if (app.state?.sounds) liveKeyPressed(); });
@@ -188,7 +203,7 @@ window.cubora.on('progress', (progress) => {
 });
 window.cubora.on('notice', ({ kind, text }) => notice(kind, text));
 
-setInterval(() => { if (app.page === 'home' && app.state?.server?.state === 'running') readStats(); }, 5000);
+setInterval(() => { if (['home', 'worlds'].includes(app.page) && app.state?.server?.state === 'running') readStats(); }, 5000);
 
 setInterval(() => {
   if ($('uptime')) $('uptime').textContent = t(duration(Date.now() - app.state.server.startedAt));

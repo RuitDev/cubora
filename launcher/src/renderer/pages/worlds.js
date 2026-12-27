@@ -24,6 +24,7 @@ function worldsPage() {
     server.state !== 'running'
       ? h('div.panel', h('p', server.state === 'stopped' ? 'Start the server to change its worlds.' : 'One moment…'), h('div.row', server.state === 'stopped' && powerButtons()), server.state === 'stopped' && !worlds && startOverRow())
       : inLobby ? lobbyPanel(worlds) : world ? worldPanels(world) : [plainWorldPanels(), !app.phone && h('div.panel', h('h2', 'Own sounds'), h('p.help', 'Be the pig: record the sounds of the game yourselves.'), soundsButton())],
+    server.state === 'running' && loadPanel(),
     removedWorldsPanel());
 }
 

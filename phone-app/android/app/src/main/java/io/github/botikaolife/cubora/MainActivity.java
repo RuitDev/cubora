@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -49,6 +50,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new Files());
         web.setOnApplyWindowInsetsListener(this::besideBars);
         setContentView(web);
+        hideNavigation();
         // Made again by Android, or opened from the recent apps: the invitation in there was dealt with long ago.
         boolean again = state != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
         web.loadUrl(again ? PAGE : address(getIntent()));
@@ -75,6 +77,25 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         String address = address(intent);
         if (!address.equals(PAGE)) web.loadUrl(address);
+    }
+
+    /** The phone's own buttons at the bottom stay out of the way; a swipe from the edge brings them back. */
+    @SuppressWarnings("deprecation") // the old way is for Android 10 and older
+    private void hideNavigation() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController bars = getWindow().getInsetsController();
+            if (bars == null) return;
+            bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            bars.hide(WindowInsets.Type.navigationBars());
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) hideNavigation();
     }
 
     /** Keeps the page clear of the status bar, the navigation bar and the keyboard. */
