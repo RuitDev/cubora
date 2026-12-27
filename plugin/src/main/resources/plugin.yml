@@ -8,6 +8,9 @@ website: https://github.com/botikaolife/cubora
 softdepend: [Vault, PlaceholderAPI, LuckPerms, floodgate, Geyser-Spigot, WorldEdit, FastAsyncWorldEdit, WorldGuard]
 description: Cubora - features and a Discord bot for your Minecraft server
 commands:
+  menuclick:
+    description: "What the buttons of a Cubora menu run; no use typed by hand"
+    usage: "/menuclick"
   help:
     description: "Cubora command help"
     usage: "/help [topic|chat]"
