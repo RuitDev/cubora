@@ -1,0 +1,101 @@
+console settings set worlds.enabled on
+wait 2
+console worlds create lobby
+until 200 Cubora worlds (done|failed)
+console worlds create creative
+until 120 Cubora worlds (done|failed)
+console worlds create skyblock
+until 120 Cubora worlds (done|failed)
+console worlds create fun
+until 120 Cubora worlds (done|failed)
+console worlds create lifesteal
+until 120 Cubora worlds (done|failed)
+console settings set economy.enabled on
+console settings set shop.enabled on
+console settings set orders.enabled on
+console settings set arenas.enabled on
+console settings set login.enabled off
+wait 3
+console hub games
+wait 10
+until 60 Cubora is ready: players can join
+wait 20
+join
+shot 01-joined
+console op Viewer
+wait 1
+shot 02-lobby
+right
+wait 1
+shot 03-compass
+key Escape
+chat /duels
+wait 1
+shot 04-duels
+key Escape
+chat /arena menu
+wait 1
+shot 05-games
+key Escape
+chat /settings
+wait 1
+shot 06-settings
+key Escape
+chat /worlds go survival
+wait 6
+shot 07-survival
+console eco give Viewer 5000
+wait 1
+chat /shop
+wait 1
+shot 08-shop
+click 640 330
+wait 1
+shot 09-shop-category
+key Escape
+chat /orders
+wait 1
+shot 10-orders
+key Escape
+chat /order new
+wait 1
+shot 11-new-order
+key Escape
+chat /help
+wait 1
+shot 12-help
+key Escape
+chat /worlds go fun
+wait 8
+shot 13-challenges
+chat /twist
+wait 1
+shot 14-twist
+key Escape
+chat /menu
+wait 1
+shot 15-menu
+key Escape
+chat /troll
+wait 1
+shot 16-troll
+key Escape
+chat /profile
+wait 1
+shot 17-profile
+key Escape
+chat /friend
+wait 1
+shot 18-friend
+key Escape
+chat /party
+wait 1
+shot 19-party
+key Escape
+chat /setup
+wait 1
+shot 20-setup
+key Escape
+chat /kit
+wait 1
+shot 21-kit
