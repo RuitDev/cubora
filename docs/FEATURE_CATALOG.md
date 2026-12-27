@@ -96,7 +96,7 @@ Keep builds and items safe.
 
 | Feature | What it does | Module |
 |---|---|---|
-| Old combat (1.8) | Fight like in Minecraft 1.8: no waiting between hits, fast clicking counts. | `oldcombat` |
+| Old combat (1.8) | Fight like in Minecraft 1.8: no waiting between hits, old knockback, sword blocking. | `oldcombat` |
 | Combat log protection | Leaving in the middle of a fight counts as dying. | `combatlog` |
 | Land claims | Claim land so others can not build there: /claim. | `claims` |
 | Block history | See who broke what, and undo it. | `blocklog` |
@@ -130,7 +130,7 @@ Minigames, events and harmless pranks.
 
 | Feature | What it does | Module |
 |---|---|---|
-| Minigames | Duels, spleef, TNT run and more in arenas: /arena. | `arenas` |
+| Minigames | Duels, bridge, spleef, TNT run and more: /arena, /duels. | `arenas` |
 | Events | Tournaments, treasure hunts and bosses: /gameevent. | `gameevents` |
 | Troll commands | Harmless pranks for operators: scary sounds, fake lag, chicken rain: /troll. | `troll` |
 

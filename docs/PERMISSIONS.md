@@ -26,7 +26,7 @@ to everyone, whatever they may do.
 |---|---|---|
 | `cubora.achievements` | See achievements | `/achievements` |
 | `cubora.appeal` | Use /appeal | `/appeal` |
-| `cubora.arenas` | Play in arenas and duel other players | `/arena` `/duel` |
+| `cubora.arenas` | Play in arenas and duel other players | `/arena` `/duel` `/duels` |
 | `cubora.auction` | Browse the auction house | `/ah` |
 | `cubora.auction.buy` | Buy and bid on the auction house |  |
 | `cubora.auction.sell` | List items on the auction house |  |
@@ -59,7 +59,7 @@ to everyone, whatever they may do.
 | `cubora.hearts.withdraw` | Turn a heart into an item |  |
 | `cubora.help` | Use /help | `/help` |
 | `cubora.homes` | Use /sethome /home /homes /delhome /renamehome | `/sethome` `/home` `/homes` `/delhome` `/renamehome` |
-| `cubora.hub` | Go to the hub and use its figures and parkour | `/hub` |
+| `cubora.hub` | Go to the hub and use its figures and parkour | `/hub` `/parkour` |
 | `cubora.islands` | Have an island | `/island` `/skillissue` |
 | `cubora.jobs` | Have jobs and earn from them | `/jobs` |
 | `cubora.kit` | Use /kit and /kits | `/kit` `/kits` |
