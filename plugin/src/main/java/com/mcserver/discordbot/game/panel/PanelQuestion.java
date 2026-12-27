@@ -52,11 +52,18 @@ public final class PanelQuestion implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
-        java.util.UUID who = e.getPlayer().getUniqueId();
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            Player p = Bukkit.getPlayer(who); // a new object if they joined again meanwhile
-            if (p != null) Screens.question(p, () -> p.hasPermission("cubora.settings") && open(), () -> ask(p));
-        }, AFTER_TICKS);
+        later(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onWorld(org.bukkit.event.player.PlayerChangedWorldEvent e) {
+        later(e.getPlayer());
+    }
+
+    /** Not in the lobby: there somebody chooses what to play first. */
+    private void later(Player who) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> Screens.question(who, () -> who.hasPermission("cubora.settings") && open()
+                && !who.getWorld().getName().equals(com.mcserver.discordbot.game.mode.ModeWorlds.hub()), () -> ask(who)), AFTER_TICKS);
     }
 
     private void ask(Player p) {

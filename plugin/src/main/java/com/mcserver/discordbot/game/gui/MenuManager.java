@@ -166,7 +166,7 @@ public final class MenuManager implements Listener {
             Menu menu = new Menu(title, Layout.rows(entries.size()));
             int[] slots = Layout.slots(entries.size());
             for (int i = 0; i < slots.length; i++) menu.set(slots[i], entries.get(i).item(), entries.get(i).onClick());
-            frame(menu, Material.LIME_STAINED_GLASS_PANE);
+            frame(menu, Material.BLACK_STAINED_GLASS_PANE);
             return menu;
         };
     }
@@ -271,6 +271,12 @@ public final class MenuManager implements Listener {
     public static void pushItems(Player player, Page page) {
         if (isOpen(player)) push(player, page);
         else openItems(player, page);
+    }
+
+    /** The page the player looks at, to open it again later. Null when there is none. */
+    public static Page current(Player player) {
+        NavStack<Page> stack = STACKS.get(player.getUniqueId());
+        return stack == null ? null : stack.current();
     }
 
     /** Re-renders the page being shown (after its data changed). Does nothing when no chain exists. */
@@ -435,7 +441,9 @@ public final class MenuManager implements Listener {
         event.setCancelled(true); // nothing moves in or out of a menu, whichever inventory was clicked
         if (event.getClickedInventory() != top) return;
         Consumer<InventoryClickEvent> handler = menu.handlers.get(event.getSlot());
-        if (handler != null) handler.accept(event);
+        if (handler == null) return;
+        if (event.getWhoClicked() instanceof Player p) p.playSound(p.getLocation(), "ui.button.click", 0.3f, 1f);
+        handler.accept(event);
     }
 
     @EventHandler(priority = EventPriority.HIGH)

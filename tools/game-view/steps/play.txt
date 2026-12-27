@@ -1,0 +1,75 @@
+console settings set hub.enabled on
+wait 2
+console worlds create lobby
+until 120 The hub is ready
+console worlds create crystal
+until 120 Crystal SMP is ready
+console worlds create fun
+until 120 Challenges is ready
+console worlds create oneblock
+until 120 One Block is ready
+console worlds create plots
+until 120 Creative Plots is ready
+console worlds create parkour
+until 120 Parkour is ready
+wait 5
+join
+console op Viewer
+console settings set login.enabled off
+wait 6
+shot 01-lobby
+chat /hub menu
+shot 02-modes
+move 640 300
+shot 03-modes-tooltip
+key Escape
+chat /games
+shot 04-games
+key Escape
+chat /hub figures
+shot 05-figures
+key Escape
+chat /worlds go crystal
+wait 6
+shot 06-crystal
+key Escape
+console money give Viewer 100000
+wait 1
+chat /shop
+shot 07-shop
+click 640 285
+wait 1
+shot 08-buy
+click 640 330
+wait 1
+shot 09-bought
+key Escape
+console give Viewer diamond 40
+chat /orders
+shot 10-orders
+key Escape
+chat /order new
+shot 11-pick
+click 460 285
+wait 1
+shot 12-order-form
+key Escape
+chat /order new diamond 128 5
+wait 1
+shot 13-my-orders
+key Escape
+chat /ah
+shot 14-auction
+key Escape
+chat /worlds
+shot 15-worlds
+key Escape
+chat /worlds go fun
+wait 5
+shot 16-challenges-arrive
+key Escape
+chat /challenge
+shot 17-challenge
+click 640 260
+wait 1
+shot 18-challenge-group

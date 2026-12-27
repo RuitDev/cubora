@@ -725,8 +725,8 @@ public final class GameplayModule {
                 (world, module) -> worlds.off(world.getName(), module), parkourCommand::open, com.mcserver.discordbot.game.hub.EndlessParkour::running,
                 p -> p.hasPermission(com.mcserver.discordbot.game.hub.HubModule.ADMIN) && running("hub") && hub.ready());
         arenas.menu(minigames::open);
+        hub.minigames(minigames::any, minigames::playing);
         bind("games", null, minigames);
-        twists.sheep(sheep, () -> running("sheep"));
         com.mcserver.discordbot.game.troll.TrollModule troll = new com.mcserver.discordbot.game.troll.TrollModule(plugin, settings, audit, p -> {
             if (matchKeeper.busy(p) || hunts.test(p) || sheep.playing(p)) return "In a match.";
             if (hub.onParkour(p.getUniqueId())) return "On the parkour.";

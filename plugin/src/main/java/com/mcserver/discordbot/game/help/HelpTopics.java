@@ -73,7 +73,7 @@ public final class HelpTopics {
                     of("sounds", "sounds"),
                     of("gameevents", "gameevent"),
                     of("menus", "menu"))),
-            new Topic("land", "Land claims", "GRASS_BLOCK",
+            new Topic("land", "Land Claims", "GRASS_BLOCK",
                     of("claims", "claim", "unclaim", "trust", "untrust", "claims", "claimflag")),
             new Topic("modes", "Game modes", "NETHER_STAR", join(
                     of("hearts", "hearts"),

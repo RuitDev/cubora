@@ -205,12 +205,22 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
-        UUID who = e.getPlayer().getUniqueId();
+        later(e.getPlayer());
+    }
+
+    @EventHandler
+    public void onWorld(org.bukkit.event.player.PlayerChangedWorldEvent e) {
+        later(e.getPlayer());
+    }
+
+    private void later(Player who) {
         if (!open()) return;
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            Player p = Bukkit.getPlayer(who);
-            if (p != null) Screens.question(p, () -> p.hasPermission(CHANGE) && open() && !com.mcserver.discordbot.game.login.LoginModule.waiting(p), () -> ask(p));
-        }, ASK_AFTER_TICKS);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> Screens.question(who, () -> who.hasPermission(CHANGE) && open() && playing(who) && !com.mcserver.discordbot.game.login.LoginModule.waiting(who), () -> ask(who)), ASK_AFTER_TICKS);
+    }
+
+    /** Not in the lobby, and not where nobody can die. */
+    private static boolean playing(Player p) {
+        return p.getGameMode() == org.bukkit.GameMode.SURVIVAL && !p.getWorld().getName().equals(com.mcserver.discordbot.game.mode.ModeWorlds.hub());
     }
 
     private void ask(Player p) {

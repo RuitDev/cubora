@@ -3,8 +3,8 @@ package com.mcserver.discordbot.game.orders;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.economy.EconomyService;
-import com.mcserver.discordbot.game.gui.ChatPrompt;
 import com.mcserver.discordbot.game.gui.Dialogs;
+import com.mcserver.discordbot.game.gui.ItemPicker;
 import com.mcserver.discordbot.game.gui.Items;
 import com.mcserver.discordbot.game.gui.MenuManager;
 import com.mcserver.discordbot.game.prefs.Prefs;
@@ -24,12 +24,14 @@ import org.bukkit.plugin.Plugin;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
  * The {@code orders} module: players say what they want to buy and for how much, others deliver it.
@@ -66,11 +68,6 @@ public final class OrdersModule implements CommandExecutor, TabCompleter {
         return Money.format(cents, config.currencySymbol());
     }
 
-    private static String pretty(String material) {
-        String s = material.toLowerCase(Locale.ROOT).replace('_', ' ');
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
-    }
-
     /** Asked at every click: a menu can outlive a switch or a permission. */
     private boolean allowed(Player player) {
         if (settings.isModuleEnabled("orders") && player.hasPermission(PERM)) return true;
@@ -86,41 +83,72 @@ public final class OrdersModule implements CommandExecutor, TabCompleter {
             return true;
         }
         if (!allowed(player)) return true;
-        if (args.length == 0) browse(player, "", false);
-        else if (args[0].equalsIgnoreCase("mine")) browse(player, "", true);
+        if (args.length == 0) browse(player, View.ALL);
+        else if (args[0].equalsIgnoreCase("mine")) browse(player, View.MINE);
         else if (args[0].equalsIgnoreCase("new")) {
             if (args.length == 4) create(player, args[1], args[2], args[3]);
-            else askItem(player);
-        } else browse(player, String.join(" ", args[0].equalsIgnoreCase("search") ? java.util.Arrays.copyOfRange(args, 1, args.length) : args), false);
+            else pick(player);
+        } else browse(player, View.ALL.search(String.join(" ", args[0].equalsIgnoreCase("search") ? java.util.Arrays.copyOfRange(args, 1, args.length) : args)));
         return true;
     }
 
-    private void browse(Player player, String search, boolean mine) {
-        String wanted = search.trim().toUpperCase(Locale.ROOT).replace(' ', '_');
+    /** In which order the orders are listed. */
+    private enum Sort {
+        PRICE("Best price", Comparator.comparingLong(OrderStore.Order::price).reversed()),
+        WORTH("Most money left", Comparator.comparingLong((OrderStore.Order o) -> o.price() * o.left()).reversed()),
+        NEWEST("Newest", Comparator.comparingLong(OrderStore.Order::id).reversed());
+
+        final String label;
+        final Comparator<OrderStore.Order> order;
+
+        Sort(String label, Comparator<OrderStore.Order> order) {
+            this.label = label;
+            this.order = order;
+        }
+
+        Sort next() {
+            return values()[(ordinal() + 1) % values().length];
+        }
+    }
+
+    /** What part of the orders somebody looks at. */
+    private record View(String search, boolean mine, Sort sort) {
+        static final View ALL = new View("", false, Sort.PRICE);
+        static final View MINE = new View("", true, Sort.PRICE);
+
+        View search(String text) {
+            return new View(text.trim(), false, sort);
+        }
+    }
+
+    private void browse(Player player, View view) {
+        if (!allowed(player)) return;
+        String wanted = view.search().toUpperCase(Locale.ROOT).replace(' ', '_');
         Tasks.db(plugin, db, () -> store.open(1000), orders -> {
             if (orders == null || !player.isOnline()) return;
             List<MenuManager.Entry> entries = new ArrayList<>();
-            for (OrderStore.Order o : orders) {
+            for (OrderStore.Order o : orders.stream().sorted(view.sort().order).toList()) {
                 boolean own = o.owner().equals(player.getUniqueId());
-                if (mine ? !own : !wanted.isEmpty() && !o.material().contains(wanted)) continue;
+                if (view.mine() ? !own : !wanted.isEmpty() && !o.material().contains(wanted)) continue;
                 Material material = Material.matchMaterial(o.material());
                 if (material == null) continue;
-                entries.add(new MenuManager.Entry(Items.make(material, 1, "§f" + pretty(o.material()), List.of(
+                entries.add(new MenuManager.Entry(Items.make(material, Math.min(o.left(), material.getMaxStackSize()), "§f" + ItemPicker.name(material), List.of(
                         "§a" + fmt(o.price()) + " §7each",
-                        "§7Delivered §f" + o.filled() + " §7of §f" + o.wanted(),
-                        "§7Ordered by §f" + o.ownerName(),
-                        own ? "§eClick to manage" : "§eClick to deliver")), click -> choose(player, o)));
+                        "§f" + o.filled() + "§7/§f" + o.wanted() + " §7delivered",
+                        "§7By §f" + o.ownerName())), click -> choose(player, o, view)));
             }
-            String title = mine ? "Your orders" : wanted.isEmpty() ? "Orders" : "Orders: " + search.trim();
+            String title = view.mine() ? "Your orders" : view.search().isEmpty() ? "Orders" : "Orders: " + view.search();
             MenuManager.openItems(player, MenuManager.paged(title, () -> entries, menu -> {
+                if (entries.isEmpty()) {
+                    menu.set(22, Items.make(Material.WRITABLE_BOOK, wanted.isEmpty() ? "§aMake the first order" : "§7Nobody wants that right now", "§7Say what you need and what you pay"), e -> pick(player));
+                }
                 int bottom = menu.bottomRow();
-                menu.set(bottom + 1, Items.make(Material.OAK_SIGN, "§eSearch"), e -> {
-                    if (allowed(player)) ChatPrompt.ask(player, "Which item are you looking for?", text -> browse(player, text, false));
-                });
-                menu.set(bottom + 2, Items.make(Material.WRITABLE_BOOK, "§aNew order"), e -> askItem(player));
-                menu.set(bottom + 6, mine ? Items.make(Material.BOOK, "§eAll orders") : Items.make(Material.CHEST, "§eYour orders"),
-                        e -> browse(player, "", !mine));
-                menu.set(bottom + 7, Items.make(Material.HOPPER, "§eCollect", "§7Items delivered to you (/collect)"), e -> {
+                menu.set(bottom + 1, Items.make(Material.OAK_SIGN, "§eSearch"), e -> search(player, view));
+                menu.set(bottom + 2, Items.make(Material.COMPARATOR, "§eSort", "§f" + view.sort().label), e -> browse(player, new View(view.search(), view.mine(), view.sort().next())));
+                menu.set(bottom + 4, Items.make(Material.WRITABLE_BOOK, "§aNew order"), e -> pick(player));
+                menu.set(bottom + 6, view.mine() || !wanted.isEmpty() ? Items.make(Material.BOOK, "§eAll orders") : Items.make(Material.PLAYER_HEAD, "§eYour orders"),
+                        e -> browse(player, view.mine() || !wanted.isEmpty() ? View.ALL : View.MINE));
+                menu.set(bottom + 7, Items.make(Material.CHEST, "§eCollect", "§7What others brought you"), e -> {
                     MenuManager.close(player);
                     player.performCommand("collect");
                 });
@@ -128,27 +156,41 @@ public final class OrdersModule implements CommandExecutor, TabCompleter {
         });
     }
 
-    private void choose(Player player, OrderStore.Order o) {
+    private void search(Player player, View view) {
+        Dialogs.screen("Search orders").field("name", "Item", view.search())
+                .submit("Search", Material.OAK_SIGN, (p, values) -> {
+                    Dialogs.keep(p);
+                    browse(p, view.search(values.getOrDefault("name", "")));
+                })
+                .back(p -> {
+                    Dialogs.keep(p);
+                    browse(p, view);
+                }).open(player);
+    }
+
+    private void choose(Player player, OrderStore.Order o, View view) {
         if (!allowed(player)) return;
         boolean own = o.owner().equals(player.getUniqueId());
-        Dialogs.Screen screen = Dialogs.screen(pretty(o.material()) + " - " + fmt(o.price()) + " each")
-                .text("Delivered " + o.filled() + " of " + o.wanted() + ", ordered by " + o.ownerName());
         Material material = Material.matchMaterial(o.material());
         if (material == null) return;
+        Dialogs.Screen screen = Dialogs.screen(ItemPicker.name(material)).item(new ItemStack(material))
+                .text("§a" + fmt(o.price()) + " §7each, §f" + o.filled() + "§7/§f" + o.wanted() + " §7delivered")
+                .text("§7Ordered by §f" + o.ownerName());
         if (!own) {
             int have = Math.min(o.left(), count(player, material));
             if (have > 0) {
                 screen.button("Deliver " + have + " for " + fmt(o.price() * have), material, p -> fill(p, o.id(), material, have));
                 int stack = Math.min(have, material.getMaxStackSize());
                 if (stack < have) screen.button("Deliver " + stack + " for " + fmt(o.price() * stack), material, p -> fill(p, o.id(), material, stack));
-            } else {
-                screen.text("You have no " + pretty(o.material()) + " with you.");
-            }
+            } else screen.text("§cYou carry none of it.");
         }
         if (own || player.hasPermission(PERM_ADMIN)) {
-            screen.button("Cancel the order, " + fmt(o.price() * o.left()) + " goes back", Material.BARRIER, p -> cancel(p, o.id(), own));
+            screen.button("Cancel, " + fmt(o.price() * o.left()) + " goes back", Material.BARRIER, p -> cancel(p, o.id(), own));
         }
-        screen.back(p -> browse(p, "", own)).open(player);
+        screen.back(p -> {
+            Dialogs.keep(p);
+            browse(p, view);
+        }).open(player);
     }
 
     private static boolean plain(ItemStack stack, Material material) {
@@ -205,11 +247,11 @@ public final class OrdersModule implements CommandExecutor, TabCompleter {
                 return;
             }
             economy.refreshNow(seller);
-            Msg.ok(player, "Delivered " + used + " " + pretty(material.name()) + " for " + fmt(r.money()) + ".");
+            Msg.ok(player, "Delivered " + used + " " + ItemPicker.name(material) + " for " + fmt(r.money()) + ".");
             OrderStore.Order order = (OrderStore.Order) out[0];
             Player owner = order == null ? null : Bukkit.getPlayer(order.owner());
             if (owner != null && Prefs.on(owner.getUniqueId(), Prefs.ORDER_ALERTS)) {
-                Msg.ok(owner, player.getName() + " delivered " + used + " " + pretty(material.name()) + " to your order. /collect");
+                Msg.ok(owner, player.getName() + " delivered " + used + " " + ItemPicker.name(material) + " to your order. /collect");
                 Prefs.ding(owner);
             }
         });
@@ -233,18 +275,37 @@ public final class OrdersModule implements CommandExecutor, TabCompleter {
         });
     }
 
-    private void askItem(Player player) {
+    private void pick(Player player) {
         if (!allowed(player)) return;
-        ChatPrompt.ask(player, "What do you want to buy? For example: diamond", item ->
-                ChatPrompt.ask(player, "How many?", amount ->
-                        ChatPrompt.ask(player, "How much do you pay for each one?", price -> create(player, item, amount, price))));
+        ItemPicker.open(player, "What do you need?", (p, material) -> form(p, material, "64", "", null), p -> browse(p, View.ALL));
     }
 
-    private void create(Player player, String item, String amountText, String priceText) {
+    private void form(Player player, Material material, String amount, String price, String wrong) {
+        if (!allowed(player)) return;
+        Dialogs.Screen screen = Dialogs.screen("New order").item(new ItemStack(material))
+                .text("§f" + ItemPicker.name(material)).text("The money is set aside until the order is delivered.");
+        if (wrong != null) screen.text("§c" + wrong);
+        screen.field("amount", "How many", amount).field("price", "Price for each", price)
+                .submit("Order", Material.LIME_DYE, (p, values) -> {
+                    String many = values.getOrDefault("amount", "");
+                    String pay = values.getOrDefault("price", "");
+                    Dialogs.keep(p);
+                    create(p, material.name(), many, pay, no -> form(p, material, many, pay, no));
+                })
+                .back(this::pick).open(player);
+    }
+
+    /** Typed as one command. */
+    private void create(Player player, String item, String amount, String price) {
+        create(player, item, amount, price, no -> Msg.err(player, no));
+    }
+
+    /** @param refused hears why there is no order */
+    private void create(Player player, String item, String amountText, String priceText, Consumer<String> refused) {
         if (!allowed(player)) return;
         Material material = Material.matchMaterial(item.trim().replace(' ', '_'));
         if (material == null || !material.isItem() || material.isAir()) {
-            Msg.err(player, "There is no item called " + item + ".");
+            refused.accept("There is no item called " + item + ".");
             return;
         }
         int amount;
@@ -255,7 +316,7 @@ public final class OrdersModule implements CommandExecutor, TabCompleter {
         }
         OptionalLong price = Money.parse(priceText.trim());
         if (amount < 1 || amount > 100_000 || price.isEmpty() || price.getAsLong() <= 0) {
-            Msg.err(player, "Give an amount from 1 to 100000 and a price above 0.");
+            refused.accept("Give an amount from 1 to 100000 and a price above 0.");
             return;
         }
         UUID id = player.getUniqueId();
@@ -266,13 +327,14 @@ public final class OrdersModule implements CommandExecutor, TabCompleter {
         String name = player.getName();
         Tasks.db(plugin, db, () -> store.create(id, name, material.name(), wanted, price.getAsLong(), max, now), r -> {
             busy.remove(id);
-            if (r == null) Msg.err(player, "The order could not be made (database error).");
-            else if (r.status() == OrderStore.Status.LIMIT) Msg.err(player, "You already have " + max + " open orders.");
-            else if (r.status() == OrderStore.Status.INSUFFICIENT_FUNDS) Msg.err(player, "That costs " + fmt(r.money()) + ", which you don't have.");
-            else if (!r.ok()) Msg.err(player, "That order is too large.");
+            if (r == null) refused.accept("The order could not be made (database error).");
+            else if (r.status() == OrderStore.Status.LIMIT) refused.accept("You already have " + max + " open orders.");
+            else if (r.status() == OrderStore.Status.INSUFFICIENT_FUNDS) refused.accept("That costs " + fmt(r.money()) + ", which you don't have.");
+            else if (!r.ok()) refused.accept("That order is too large.");
             else {
                 economy.refreshNow(id);
-                Msg.ok(player, "Ordered " + wanted + " " + pretty(material.name()) + ". " + fmt(r.money()) + " is held until it is delivered.");
+                Msg.ok(player, "Ordered " + wanted + " " + ItemPicker.name(material) + ". " + fmt(r.money()) + " is set aside until it is delivered.");
+                browse(player, View.MINE);
             }
         });
     }

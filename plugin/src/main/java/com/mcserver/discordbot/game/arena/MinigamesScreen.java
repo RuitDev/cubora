@@ -24,6 +24,8 @@ public final class MinigamesScreen implements CommandExecutor {
     /** One button. */
     private record Game(String name, String about, Material icon, int playing, int waiting, Consumer<Player> play) { }
 
+    private static final String COURSE = "Parkour";
+
     private final ArenasModule arenas;
     private final SheepModule sheep;
     private final Predicate<String> running;
@@ -55,6 +57,16 @@ public final class MinigamesScreen implements CommandExecutor {
         return !games(p).isEmpty();
     }
 
+    /** Whether there is more to play than the parkour, which has a place of its own in the lobby. */
+    public boolean any() {
+        return games(null).stream().anyMatch(g -> !g.name().equals(COURSE));
+    }
+
+    /** How many play something or wait for it. */
+    public int playing() {
+        return games(null).stream().filter(g -> !g.name().equals(COURSE)).mapToInt(g -> g.playing() + g.waiting()).sum();
+    }
+
     private static boolean may(Player p, String permission) {
         return p == null || p.hasPermission(permission);
     }
@@ -68,7 +80,7 @@ public final class MinigamesScreen implements CommandExecutor {
                     arenas.playing(GameKind.DUEL) + duels.playing(), duels.waiting() + arenas.waiting(GameKind.DUEL), v -> duels.open(v, null, this::open)));
         }
         if (parkour.getAsBoolean() && may(p, "cubora.hub")) {
-            out.add(new Game("Parkour", "Jump from block to block, alone or against a friend.", Material.FEATHER, jumping.getAsInt(), 0, v -> v.performCommand("parkour")));
+            out.add(new Game(COURSE, "Jump from block to block, alone or against a friend.", Material.FEATHER, jumping.getAsInt(), 0, v -> v.performCommand("parkour")));
         }
         if (fights && duels.practises()) {
             out.add(new Game("Bridge practice", "Build across as fast as you can, on your own.", Material.OAK_PLANKS, 0, 0, v -> v.performCommand("duels practice")));

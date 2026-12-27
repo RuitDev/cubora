@@ -44,6 +44,15 @@ public final class Twists {
             ShuffleTwist.INFO,
             VoicesTwist.INFO);
 
+    /** What the screen shows under one button. */
+    record Group(String name, String icon, Set<String> ids) { }
+
+    static final List<Group> GROUPS = List.of(
+            new Group("Size", "SLIME_BALL", Set.of("tiny", "tiny-real", "giant", "grow", "grow-minutes")),
+            new Group("Items and drops", "DIAMOND", Set.of("random-drops", "stack-drops", "many-drops", "super-luck", "start-gift", "random-item", "item-hunt", "craft-bomb", "shuffle")),
+            new Group("Blocks", "GRASS_BLOCK", Set.of("break-all", "copy-world", "block-gone", "crumble", "lava-floor", "one-block", "rising-lava", "letters", "say-it", "midas-touch")),
+            new Group("Players and mobs", "ZOMBIE_HEAD", Set.of("swap", "shared-health", "level-hearts", "random-effect", "faster", "keep-moving", "mob-double", VoicesTwist.ID)));
+
     /** Twists that change the same thing, so a world can only have one of each set. */
     private static final List<Set<String>> EITHER = List.of(Set.of("tiny", "tiny-real", "giant", "grow", "grow-minutes"), Set.of("random-drops", "stack-drops", "many-drops"), Set.of("lava-floor", "one-block"), Set.of("break-all", "copy-world"), Set.of("letters", "say-it", "block-gone", "crumble"),
             Set.of("swap", "shared-health"), Set.of("rising-lava", "shared-health"), Set.of("level-hearts", "shared-health"));
