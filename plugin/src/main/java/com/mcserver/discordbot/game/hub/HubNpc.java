@@ -16,5 +16,9 @@ public record HubNpc(String id, String look, HubAction action, String name, Stri
     HubNpc name(String now) { return new HubNpc(id, look, action, now, about, place, pad, hidden); }
     HubNpc about(String now) { return new HubNpc(id, look, action, name, now, place, pad, hidden); }
     HubNpc place(SavedLocation now) { return new HubNpc(id, look, action, name, about, now, -1, false); }
+    /** A figure the hub placed itself whose mode is off: kept, not shown, without a house. */
+    HubNpc rest() { return new HubNpc(id, look, action, name, about, place, RESTING, hidden); }
+    HubNpc house(SavedLocation now, int number) { return new HubNpc(id, look, action, name, about, now, number, hidden); }
+    static final int RESTING = -2;
     HubNpc hide() { return new HubNpc(id, look, action, name, about, place, -1, true); }
 }

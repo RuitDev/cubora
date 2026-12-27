@@ -557,6 +557,13 @@ public final class GameplayModule {
         com.mcserver.discordbot.game.oneblock.OneBlockModule oneBlock = new com.mcserver.discordbot.game.oneblock.OneBlockModule(plugin, settings, worlds);
         worlds.oneBlockSpawn(oneBlock::spawn);
         modules.bind("oneblock", listenerModule("oneblock", oneBlock, oneBlock::start, oneBlock::stop));
+        // One command for both games in the sky; it says itself which of them are switched on.
+        PluginCommand skyblock = plugin.getCommand("skyblock");
+        if (skyblock != null) {
+            com.mcserver.discordbot.game.island.SkyblockCommand both = new com.mcserver.discordbot.game.island.SkyblockCommand(plugin, worlds, islands, this::running);
+            skyblock.setExecutor(both);
+            skyblock.setTabCompleter(both);
+        }
 
         mines = new MinesModule(plugin, db, config, settings, new MineStore(db, economyStore), teleports, directory, audit, outside);
         modules.bind("mines", listenerModule("mines", mines, mines::start, mines::stop));
@@ -641,7 +648,7 @@ public final class GameplayModule {
         combatlog.exempt(matchKeeper::busy);
         arenas.parties(u -> running("parties") ? parties.of(u) : null);
         modules.bind("arenas", listenerModule("arenas", arenas.listeners(), arenas::start, arenas::stop));
-        for (String name : List.of("arena", "duel")) bind(name, "arenas", arenas);
+        for (String name : List.of("arena", "duel", "duels")) bind(name, "arenas", arenas);
         java.util.function.Function<Player, String> stays = p -> {
             if (keeper.busy(p)) return "Leave the creative world first.";
             if (hunts.test(p)) return "Not during a Manhunt. /manhunt leave takes you out.";
@@ -665,6 +672,7 @@ public final class GameplayModule {
         door.start();
         modules.bind("hub", listenerModule("hub", hub.listeners(), hub::start, hub::stop));
         bind("hub", "hub", hub);
+        bind("parkour", "hub", new com.mcserver.discordbot.game.parkour.ParkourCommand(plugin, settings, hub));
         com.mcserver.discordbot.game.sheep.SheepModule sheep = new com.mcserver.discordbot.game.sheep.SheepModule(plugin, settings, audit, p -> {
             if (matchKeeper.busy(p) || hunts.test(p)) return "Not during a match.";
             if (hub.onParkour(p.getUniqueId())) return "Not from the parkour.";
@@ -674,6 +682,7 @@ public final class GameplayModule {
         });
         modules.bind("sheep", listenerModule("sheep", sheep, sheep::start, sheep::stop));
         bind("sheep", "sheep", sheep);
+        twists.sheep(sheep, () -> running("sheep"));
         com.mcserver.discordbot.game.troll.TrollModule troll = new com.mcserver.discordbot.game.troll.TrollModule(plugin, settings, audit, p -> {
             if (matchKeeper.busy(p) || hunts.test(p) || sheep.playing(p)) return "In a match.";
             if (hub.onParkour(p.getUniqueId())) return "On the parkour.";

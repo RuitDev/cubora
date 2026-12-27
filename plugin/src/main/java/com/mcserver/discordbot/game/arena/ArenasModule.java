@@ -4,6 +4,7 @@ import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.SavedLocation;
 import com.mcserver.discordbot.game.audit.AuditLog;
+import com.mcserver.discordbot.game.combat.OldCombatModule;
 import com.mcserver.discordbot.game.group.AskLimits;
 import com.mcserver.discordbot.game.group.Clickable;
 import com.mcserver.discordbot.game.gui.Items;
@@ -93,6 +94,9 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
     private Function<UUID, Object> partyOf = u -> null;
     private BukkitTask ticker;
     private BukkitTask clock;
+    private final Duels menuDuels;
+    /** 1.8 fighting for whoever picked it in /duels. */
+    private final OldCombatModule oldFighting;
 
     /** @param busyElsewhere why a player can't join a match right now (a fight, a trade, creative items ...), or null */
     public ArenasModule(Plugin plugin, Database db, GameConfig config, SettingsService settings, ArenaStore store, PlayerKeeper keeper, PlayRewards rewards,
@@ -109,10 +113,12 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         this.audit = audit;
         this.blocks = new BlockJobs(plugin);
         this.busyElsewhere = busyElsewhere;
+        this.menuDuels = new Duels(plugin, this, settings);
+        this.oldFighting = OldCombatModule.forMatches(plugin, settings);
     }
 
     public List<Listener> listeners() {
-        return List.of(new ArenaListener(this));
+        return List.of(new ArenaListener(this), new DuelListener(menuDuels), oldFighting);
     }
 
     /** Called on the main thread for every match that was played to its end. */
@@ -140,7 +146,9 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         for (long id : store.dirty()) if (arenas.get(id) != null && arenas.get(id).floor != null) repair(arenas.get(id));
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Match m : List.copyOf(matches.values())) m.tick();
+            menuDuels.tick();
         }, 1, 1);
+        oldFighting.start();
         clock = Bukkit.getScheduler().runTaskTimer(plugin, this::second, 20, 20);
     }
 
@@ -151,6 +159,8 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         clock = null;
         for (Match m : List.copyOf(matches.values())) m.callOff("arenas were switched off");
         matches.clear();
+        menuDuels.stop();
+        oldFighting.stop();
         keeper.releaseAll();
         blocks.stop();
         queue.clear();
@@ -195,7 +205,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
 
     boolean allowsCommand(String word) {
         String name = word.startsWith("cubora:") ? word.substring("cubora:".length()) : word;
-        if (name.equals("arena") || name.equals("arenas") || name.equals("minigame")) return true;
+        if (name.equals("duels") || name.equals("arena") || name.equals("arenas") || name.equals("minigame")) return true;
         for (String s : settings.get("arenas.commands").split(",")) if (s.strip().equalsIgnoreCase(name)) return true;
         return false;
     }
@@ -214,6 +224,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         unqueue(p.getUniqueId());
         Match m = matchOf(p.getUniqueId());
         if (m != null) m.forget(p);
+        menuDuels.gone(p);
     }
 
     private boolean on(GameKind game) {
@@ -261,6 +272,19 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
      * called off.
      */
     public Match play(Arena a, List<Player> players, Long eventId, Consumer<Match.Result> done) {
+        return play(a, players, eventId, done, null);
+    }
+
+    /** A duel from /duels: with a kit of its own, and {@code over} runs when it has ended. */
+    void fight(Arena a, List<Player> players, Consumer<Player> outfit, Runnable over) {
+        play(a, players, null, result -> over.run(), outfit);
+    }
+
+    boolean reserved(Arena a) {
+        return reserved.contains(a.id);
+    }
+
+    private Match play(Arena a, List<Player> players, Long eventId, Consumer<Match.Result> done, Consumer<Player> outfit) {
         for (Player p : players) unqueue(p.getUniqueId());
         starting.remove(a.id);
         Match match = new Match(a, Bukkit.getWorld(a.world), eventId, keeper, new Match.Rules((int) settings.getInt("arenas.countdown-seconds"),
@@ -272,6 +296,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
             if (done != null) done.accept(result);
         });
         matches.put(a.id, match);
+        match.outfit = outfit;
         if (a.game.breaksFloor()) db.async(() -> store.dirty(a.id, true));
         match.prepare(players);
         return match;
@@ -424,6 +449,11 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (command.getName().equals("duel")) {
             if (sender instanceof Player p) duel(p, args);
+            else Msg.err(sender, "Only players can duel.");
+            return true;
+        }
+        if (command.getName().equals("duels")) {
+            if (sender instanceof Player p) menuDuels.command(p, args);
             else Msg.err(sender, "Only players can duel.");
             return true;
         }
@@ -977,6 +1007,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        if (command.getName().equals("duels")) return menuDuels.complete(args);
         Set<String> out = new LinkedHashSet<>();
         boolean staff = sender.hasPermission(ADMIN);
         List<String> games = Arrays.stream(GameKind.values()).map(GameKind::id).toList();

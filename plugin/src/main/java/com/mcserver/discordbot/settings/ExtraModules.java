@@ -38,10 +38,14 @@ public final class ExtraModules {
         bool(r, "hub.protect", true, "Nobody can change the ready-made hub, except staff in creative mode or with /hub edit.");
         bool(r, "hub.compass", true, "Players in the hub have a compass that opens the list of game modes, and a feather that starts the parkour.");
         bool(r, "hub.double-jump", true, "In the hub, pressing jump twice throws you forward.");
-        integer(r, "hub.speed", 2, 0, 3, "How fast players run in the hub (0 = as usual). It ends when they leave.");
+        integer(r, "hub.speed", 3, 0, 3, "How fast players run in the hub (0 = as usual). It ends when they leave.");
+        integer(r, "hub.jump", 3, 0, 3, "How high players jump in the hub (0 = as usual). It ends when they leave.");
+        r.define(SettingDefinition.string("hub.season", "hub", "auto", 10, null, "Decorations in the ready-made hub: auto (by the date), spring, summer, autumn, winter or off."));
         bool(r, "hub.launch-pads", true, "An iron plate on an emerald block throws players far through the air. The ready-made hub has four.");
         bool(r, "hub.parkour", true, "The endless parkour, where new blocks appear as you jump.");
         bool(r, "hub.parkour-announce", true, "Everyone at the hub hears about a new parkour record.");
+        bool(r, "hub.parkour-invite", true, "Players invite each other to race on the endless parkour: /parkour invite <name>.");
+        integer(r, "hub.parkour-race-jumps", 30, 0, 1000, "Jumps that win a parkour race (0 = whoever falls last).");
         r.define(SettingDefinition.string("hub.welcome", "hub", "&b&lWelcome!", 100, null, "The floating text in front of arriving players, with & colours."));
         r.suggests("worlds", "hub");
 
@@ -51,7 +55,6 @@ public final class ExtraModules {
         integer(r, "twists.tiny-times", 10, 2, 16, "How many times smaller tiny players are.");
         integer(r, "twists.giant-times", 10, 2, 16, "How many times bigger giant players are.");
         integer(r, "twists.swap-minutes", 5, 1, 60, "Minutes until players swap places in Death Swap.");
-        integer(r, "twists.swap-countdown", 10, 3, 60, "Seconds a challenge counts down after somebody started it.");
         bool(r, "twists.swap-anyone", true, "Every player may choose, start and stop challenges. Off: only staff.");
         integer(r, "twists.lava-seconds", 6, 1, 60, "Seconds the rising lava takes for each block.");
         integer(r, "twists.drops-times", 100, 2, 1000, "How many times as much blocks and creatures drop with Drops x100.");
@@ -62,6 +65,8 @@ public final class ExtraModules {
         integer(r, "manhunt.rejoin-minutes", 5, 0, 60, "Minutes a runner who lost the connection has to come back.");
         integer(r, "manhunt.minutes", 0, 0, 600, "Minutes the runners have to stay alive to win, also without the dragon (0 = no limit).");
         bool(r, "manhunt.compass", true, "Hunters get a compass that points at the nearest runner.");
+        bool(r, "manhunt.runner-glowing", true, "Runners glow, so hunters see them through walls.");
+        bool(r, "manhunt.anyone-starts", true, "Every waiting player may start the round with the item in their hotbar. Off: only staff.");
         bool(r, "manhunt.announce", true, "Everyone hears when somebody wants to play.");
         bool(r, "manhunt.keep-maps", false, "Keeps the map of a round on the disk when the next one gets a new map. Otherwise it is deleted.");
         r.requires("manhunt", "worlds");
@@ -109,6 +114,13 @@ public final class ExtraModules {
         module(r, "oldcombat", "Old combat", "Fighting as in Minecraft 1.8: weapons are ready at once, so fast clicking counts.");
         bool(r, "oldcombat.sweeping", false, "Swords also hurt everyone beside the target, as in newer versions.");
         bool(r, "oldcombat.damage", true, "Swords and axes hit as hard as in 1.8. Off: today's damage, which makes axes very strong.");
+        bool(r, "oldcombat.knockback", true, "Players are knocked back as in 1.8, further by a sprinting hit (w-tap to get it again).");
+        bool(r, "oldcombat.crits", true, "Falling hits are critical also while sprinting.");
+        bool(r, "oldcombat.sword-blocking", true, "Holding right click with a sword halves the hits you take (the sword does not visibly move).");
+        bool(r, "oldcombat.projectile-knockback", true, "Fishing hooks, snowballs and eggs push players.");
+        bool(r, "oldcombat.regen", true, "A full stomach heals half a heart every 4 seconds, without the quick healing of today.");
+        bool(r, "oldcombat.golden-apples", true, "The enchanted golden apple works as in 1.8.");
+        bool(r, "oldcombat.no-offhand", true, "No second hand and no shields.");
 
         r.register(new ModuleDefinition("mainrules", "Keep inventory, Nether and End", "What you keep when you die, and whether the Nether and the End are open.", ModuleSide.MINECRAFT, true,
                 "gameplay.mainrules.enabled"));

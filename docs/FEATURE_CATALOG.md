@@ -115,7 +115,7 @@ Lifesteal or hardcore lives in your survival world.
 |---|---|---|
 | Lifesteal | Every kill takes a heart. Lose the last one and you are out. | `hearts` |
 | Hardcore lives | Three lives, then you can only watch. | `hardcore` |
-| Factions | Groups fight over land and power: /faction. | `factions` |
+| Land claim | Survival in teams that fight over land and power: /landclaim. | `factions` |
 | Creative plots | A world where everyone builds on their own plot: /plot. | `plots` |
 | Challenges | Something is different in a world: drops x100, super luck, tiny players and more: /challenge. | `twists` |
 | One Block | A single block in the sky that comes back each time you break it: one island for all, or one for each player. | `oneblock` |

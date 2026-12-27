@@ -9,7 +9,7 @@ Every connection is a module of its own, off at first, and none of the other plu
 | `luckperms` | LuckPerms | Groups count as Cubora ranks; prefixes and suffixes in chat |
 | `bedrock` | Floodgate or Geyser | Knows Bedrock players and tells them what to type where others click in chat |
 | `worldedit` | WorldEdit or FastAsyncWorldEdit | A selection becomes the box of an arena or a mine |
-| `regions` | WorldGuard | Claims, factions and random teleports stay out of regions |
+| `regions` | WorldGuard | Claims, land claim teams and random teleports stay out of regions |
 
 Switch one on with `/settings set vault.enabled on`.
 
@@ -61,7 +61,7 @@ Select two corners with the wand, then `/arena edit <name> selection` or `/mine 
 
 ## WorldGuard
 
-- Nobody claims a chunk with a region in it, with `/claim` or as a faction, unless they are a member of every region there (`regions.claims`).
+- Nobody claims a chunk with a region in it, with `/claim` or as a land claim team, unless they are a member of every region there (`regions.claims`).
 - Random teleports never end in a region (`regions.random-teleport`).
 - WorldGuard goes on protecting its regions by itself. Another protection plugin can do the same through the [API](API.md).
 

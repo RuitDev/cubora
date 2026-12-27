@@ -151,8 +151,8 @@ public final class PersonalData {
             ghost("mc_islands", "Islands").mc("owner_uuid").only("deleted_at IS NOT NULL"),
             delete("mc_island_members", "Island membership").mc("uuid"),
             delete("mc_prison_ranks", "Mine rank").mc("uuid"),
-            delete("mc_faction_members", "Faction membership").mc("uuid"),
-            delete("mc_faction_power", "Faction power").mc("uuid"),
+            delete("mc_faction_members", "Land claim team membership").mc("uuid"),
+            delete("mc_faction_power", "Land claim power").mc("uuid"),
             delete("mc_characters", "Characters").mc("uuid"),
             // Other people
             delete("mc_friends", "Friends").mc("a_uuid").mc("b_uuid"),
@@ -299,7 +299,7 @@ public final class PersonalData {
         String id = p.id();
         List<String> out = new ArrayList<>();
         check(db, out, "leads a clan (/clan leader or /clan disband)", "SELECT 1 FROM mc_clan_members WHERE uuid = ? AND role = 'LEADER'", id);
-        check(db, out, "leads a faction (/faction leader or /faction disband)", "SELECT 1 FROM mc_faction_members WHERE uuid = ? AND role = 'LEADER'", id);
+        check(db, out, "leads a land claim team (/landclaim leader or /landclaim disband)", "SELECT 1 FROM mc_faction_members WHERE uuid = ? AND role = 'LEADER'", id);
         check(db, out, "owns an island (/island delete)", "SELECT 1 FROM mc_islands WHERE owner_uuid = ? AND deleted_at IS NULL", id);
         check(db, out, "has a running auction or bid", "SELECT 1 FROM mc_auctions WHERE status = 'ACTIVE' AND (seller_uuid = ? OR bidder_uuid = ?)", id, id);
         check(db, out, "has an open bounty, set by them or on them", "SELECT 1 FROM mc_bounties WHERE status = 'OPEN' AND (setter_uuid = ? OR target_uuid = ?)", id, id);

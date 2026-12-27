@@ -134,14 +134,39 @@ public final class SheepModule implements Listener, CommandExecutor, TabComplete
         return round != null && round.disguises.containsKey(p.getUniqueId());
     }
 
-    // ---- the round
+    // ---- what the screen of /challenge asks
 
-    private void begin(Player by, int seekers) {
+    public boolean roundRunning() {
+        return round != null;
+    }
+
+    public boolean joined(Player p) {
+        return joined.contains(p.getUniqueId());
+    }
+
+    public int joinedCount() {
+        return joined.size();
+    }
+
+    /** Why this player can't start a round here now, or null. */
+    public String startProblem(Player by) {
+        if (round != null) return "A round is running. /sheep stop ends it.";
+        return ready(by).size() < 2 ? "It takes two players who did /sheep join and are in this world." : null;
+    }
+
+    private List<UUID> ready(Player by) {
         List<UUID> in = new ArrayList<>();
         for (UUID u : joined) {
             Player p = Bukkit.getPlayer(u);
             if (p != null && !p.isDead() && p.getWorld() == by.getWorld() && p.getGameMode() != GameMode.SPECTATOR && busy.apply(p) == null) in.add(u);
         }
+        return in;
+    }
+
+    // ---- the round
+
+    private void begin(Player by, int seekers) {
+        List<UUID> in = ready(by);
         if (in.size() < 2) {
             Msg.err(by, "It takes two players who did /sheep join and are in this world.");
             return;

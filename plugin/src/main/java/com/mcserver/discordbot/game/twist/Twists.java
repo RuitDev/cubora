@@ -38,10 +38,15 @@ public final class Twists {
             GrowTwist.INFO,
             FasterTwist.INFO,
             LevelHeartsTwist.INFO,
+            CrumbleTwist.INFO,
+            KeepMovingTwist.INFO,
+            MidasTwist.INFO,
+            ShuffleTwist.INFO,
             VoicesTwist.INFO);
 
     /** Twists that change the same thing, so a world can only have one of each set. */
-    private static final List<Set<String>> EITHER = List.of(Set.of("tiny", "tiny-real", "giant", "grow", "grow-minutes"), Set.of("random-drops", "stack-drops", "many-drops"), Set.of("lava-floor", "one-block"), Set.of("break-all", "copy-world"), Set.of("letters", "say-it", "block-gone"));
+    private static final List<Set<String>> EITHER = List.of(Set.of("tiny", "tiny-real", "giant", "grow", "grow-minutes"), Set.of("random-drops", "stack-drops", "many-drops"), Set.of("lava-floor", "one-block"), Set.of("break-all", "copy-world"), Set.of("letters", "say-it", "block-gone", "crumble"),
+            Set.of("swap", "shared-health"), Set.of("rising-lava", "shared-health"), Set.of("level-hearts", "shared-health"));
 
     /** Twists that are gone. A world that was given one keeps its other twists. */
     private static final Set<String> RETIRED = Set.of("gravity", "exploding-mobs", "surprise-mobs", "mixed-mobs");
@@ -115,6 +120,26 @@ public final class Twists {
         List<String> now = new ArrayList<>(picked(choice));
         if (!now.remove(id)) now.add(id);
         return now.isEmpty() ? OFF : read(String.join(",", now));
+    }
+
+    /** How many challenges the screen puts together. */
+    static final int TOGETHER = 2;
+
+    /**
+     * A click on the screen of {@code /challenge}: ticks or unticks one challenge. What doesn't go with the new one is
+     * taken off, and with two ticked already the later of them makes room.
+     */
+    static String pick(String choice, String id) {
+        List<String> now = new ArrayList<>(picked(choice));
+        if (!now.remove(id)) {
+            if (!id.equals(VOICES)) {
+                now.removeIf(other -> clash(other, id));
+                List<String> played = now.stream().filter(other -> !other.equals(VOICES)).toList();
+                for (int i = played.size() - 1; i >= TOGETHER - 1; i--) now.remove(played.get(i));
+            }
+            now.add(id);
+        }
+        return now.isEmpty() ? OFF : String.join(",", now);
     }
 
     public static String label(String choice) {

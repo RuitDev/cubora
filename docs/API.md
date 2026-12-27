@@ -40,7 +40,7 @@ All are ordinary Bukkit events in `com.mcserver.discordbot.api.event`, sent on t
 
 | Event | When |
 |---|---|
-| `CuboraClaimEvent` | Before a player or faction claims a chunk. Can be cancelled |
+| `CuboraClaimEvent` | Before a player or land claim team claims a chunk. Can be cancelled |
 | `CuboraLinkEvent` | A Discord account was linked or unlinked |
 | `CuboraPunishmentEvent` | A ban, kick, mute or warning was given, in Minecraft or from Discord |
 | `CuboraAchievementEvent` | Someone unlocked an achievement |

@@ -143,7 +143,7 @@ Mix several in one world, or let chance draw a new one every 20 minutes ([guide]
 ### Game modes and worlds
 
 - **Several worlds on one server,** each with its own rules, features and items ([guide](docs/WORLDS.md))
-- **Game modes:** Survival, Lifesteal, Hardcore, Skyblock, One Block, Creative, building plots, Prison mines, Factions, Roleplay
+- **Game modes:** Survival, Lifesteal, Hardcore, Skyblock, One Block, Creative, building plots, Prison mines, Land claim, Roleplay
 - **A lobby:** a ready-built village with figures that take you to each game mode, and an endless parkour. Or bring your own build
 - **Ready-made server types** that switch on what fits together, or your own mix
 

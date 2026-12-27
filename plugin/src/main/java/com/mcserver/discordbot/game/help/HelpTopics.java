@@ -21,7 +21,7 @@ public final class HelpTopics {
             new Topic("teleport", "Teleport", "ENDER_PEARL", join(
                     of("warps", "warp", "warps", "setwarp", "delwarp"),
                     of("spawn", "spawn", "setspawn"),
-                    of("hub", "hub"),
+                    of("hub", "hub", "parkour"),
                     of("worlds", "worlds"),
                     of("tpa", "tpa", "tpahere", "tpaccept", "tpdeny", "tpcancel"),
                     of(null, "back"),
@@ -63,7 +63,7 @@ public final class HelpTopics {
                     of("privacy", "mydata"),
                     of("login", "password", "login"))),
             new Topic("play", "Games and events", "FIREWORK_ROCKET", join(
-                    of("arenas", "arena", "duel"),
+                    of("arenas", "arena", "duel", "duels"),
                     of("manhunt", "manhunt"),
                     of("twists", "twist"),
                     of("sheep", "sheep"),
@@ -77,7 +77,7 @@ public final class HelpTopics {
                     of("hearts", "hearts"),
                     of("hardcore", "lives"),
                     of("plots", "plot"),
-                    of("islands", "island", "skillissue"),
+                    of("islands", "skyblock", "island", "skillissue"),
                     of("mines", "mine", "rankup", "prestige"),
                     of("factions", "faction"),
                     of("roleplay", "character", "ooc", "emote", "roll"))),

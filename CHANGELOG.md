@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Fighting, duels, parkour and Manhunt
+- Old combat now fights like 1.8: knockback with sprint hits, sword blocking, critical hits while sprinting, slow healing, the old enchanted golden apple, pushing rods, snowballs and eggs, Sharpness damage, and no off-hand or shields. Each part has its own switch.
+- New `/duels` menu: 1v1 duels with a choice of four kits and 1.8 or modern combat, bridge duels, and bridge practice.
+- New `/parkour`: the endless parkour, alone or as a race with `/parkour invite <player>`.
+- Manhunt: joining takes you to a waiting area with hotbar items to start, vote for the runner or leave. Runners glow (`manhunt.runner-glowing`).
+
+### Challenges, Skyblock and Land claim
+- `/challenge` is one screen: tick a challenge or two, pick the world, press Start, or Stop while it runs. Start says what is missing. Challenges begin without a countdown, and the setting `twists.swap-countdown` is gone.
+- Hide among the sheep is on that screen too.
+- New challenges: Crumbling floor, Never stop moving, Midas touch and Shuffled pockets.
+- Faction mode is now called Land claim, with `/landclaim`. `/faction` still works.
+- New `/skyblock` for One Block and Skyblock: choose one or both, and switch any time.
+
+### Lobby and worlds
+- Lobby figures stand on the floor, on a red mark with a pale rim. The village is built again once; a copy of the old one is kept.
+- A figure is only there while its mode is switched on. Skyblock and One Block share one figure, and Factions is shown as "Land claim".
+- Seasonal decorations (`hub.season`), and Speed III and Jump Boost III in the lobby (`hub.speed`, `hub.jump`).
+- `/hub mob <figure> <mob>` chooses the mob of a figure.
+- `/worlds add <mode>` makes another world of a mode, and its figure opens a menu to choose. `/worlds transfer` moves a player's items between them.
+
+
 ## [1.0.0-beta.8] - 2026-12-26
 
 Fixes for sharing and sign-in, new challenges, and clearer setup. Still a **beta**: keep backups.
