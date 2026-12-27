@@ -55,6 +55,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.time.Instant;
+import java.util.UUID;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -93,7 +94,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     private static final String ASKED = "asked";
     private static final int SPAWN_SEARCH = 64;
     private static final int[][] WAYS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
-    private static final List<String> STAFF = List.of("create", "set", "rename", "remove", "restore", "renew", "plain", "build", "json");
+    private static final List<String> STAFF = List.of("create", "add", "transfer", "set", "rename", "remove", "restore", "renew", "plain", "build", "json", "setspawn", "figure");
 
     /** What the hub needs to know of a world for its figure. */
     public record Door(String id, String name, String about, String look, String icon, String kind, String world) { }
@@ -119,6 +120,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     private final TeleportService teleports;
     private final AuditLog audit;
     private final WorldBook book;
+    private final SpawnFigures spawnFigures;
     private final Confirm confirm = new Confirm();
     private final Builds builds;
     private final ModeTags tags = new ModeTags();
@@ -149,6 +151,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         this.audit = audit;
         this.builds = new Builds(plugin);
         this.book = new WorldBook(settings.registry()::requirements);
+        this.spawnFigures = new SpawnFigures(plugin, book);
         keeper.rules(this::itemsOf, w -> running ? book.itemsOf(book.of(w)) : WorldBook.MAIN, this::startMode);
         modules.onStateChange((module, state) -> {
             // Switched on for the whole server while it is off in every world: then it is meant to work again.
@@ -162,6 +165,11 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     public void players(Function<Player, String> busy, Predicate<Player> inMatch) {
         this.busy = busy;
         this.inMatch = inMatch;
+    }
+
+    /** @param rule whether a command works in a world, for the figures at its spawn */
+    public void figureCommands(java.util.function.BiPredicate<String, String> rule) {
+        spawnFigures.usable((world, command) -> settings.getBoolean("worlds.spawn-figures") && rule.test(world, command));
     }
 
     public void hub(HubModule hub) {
@@ -184,6 +192,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             applyRules(e);
         }
         running = true;
+        spawnFigures.start();
         // Whatever kept a change of items from happening (death, a match, the database), it is made up for soon.
         sweeper = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Player p : Bukkit.getOnlinePlayers()) keeper.check(p);
@@ -194,6 +203,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
 
     public void stop() {
         running = false;
+        spawnFigures.stop();
         if (sweeper != null) sweeper.cancel();
         sweeper = null;
         confirm.clear();
@@ -387,6 +397,12 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     public List<Door> doors() {
         if (!several()) return List.of();
         return book.open().stream().map(e -> new Door(e.id(), e.name(), e.kind().about, e.kind().look, e.kind().icon, e.kind().id(), e.world())).toList();
+    }
+
+    /** Whether the module the kind of this world needs is running and on there. */
+    public boolean works(String id) {
+        WorldBook.Entry e = book.get(id);
+        return e != null && !e.removed() && (e.kind().needs == null || modules.state(e.kind().needs) == ModuleManager.State.RUNNING && !book.offIn(e, e.kind().needs));
     }
 
     public int online(String id) {
@@ -920,7 +936,8 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
                 return;
             }
             Location to = last[0] == null || last[0].place() == null ? null : last[0].place().toLocation();
-            if (to != null && book.of(to.getWorld().getName()) != e) to = null;
+            // Where the world has its small lobby, everyone comes in there.
+            if (to != null && (book.of(to.getWorld().getName()) != e || spawnFigures.lobby(e))) to = null;
             Location goal = to;
             if (goal == null) arrive(p, e, null);
             else goal.getWorld().getChunkAtAsync(goal).thenAccept(c -> Tasks.sync(plugin, () -> arrive(p, e, SafeLocation.adjust(goal))));
@@ -1157,6 +1174,80 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         }
         closing.run();
         return created(by, e, kind == WorldKind.PLOTS ? plots.makeWorld(by.getName()) : islands.makeWorld(by.getName()));
+    }
+
+    /** Another world of a kind, with the next free number: its own map and its own items. */
+    private Answer add(CommandSender by, String[] args) {
+        WorldKind kind = args.length == 2 ? WorldKind.find(args[1]) : null;
+        List<String> possible = java.util.Arrays.stream(WorldKind.values()).filter(k -> !k.single()).map(WorldKind::id).toList();
+        if (kind == null || kind.single()) return Answer.failed("Usage: /worlds add <" + String.join("|", possible) + ">");
+        String id = kind.id();
+        int n = 1;
+        while (book.get(id) != null || ModeWorlds.folderExists(PREFIX + id) || kind == WorldKind.SURVIVAL && n == 1) id = kind.id() + ++n;
+        return create(by, new String[] {"create", kind.id(), id, n == 1 ? kind.label : kind.label + " " + n});
+    }
+
+    /**
+     * Swaps what a player has in two worlds of one kind, so nothing is ever lost or doubled: the items of the first go to
+     * the second, and what was there goes to the first. The player must be online and in neither. Null when the answer
+     * comes later.
+     */
+    private Answer transfer(CommandSender by, String[] args) {
+        if (args.length != 4) return Answer.failed("Usage: /worlds transfer <player> <from> <to>");
+        Player p = Bukkit.getPlayerExact(args[1]);
+        if (p == null) return Answer.failed("That player has to be online.");
+        WorldBook.Entry from = book.get(args[2]);
+        WorldBook.Entry to = book.get(args[3]);
+        if (from == null || to == null || from.removed() || to.removed()) return Answer.failed("There is no world with that id. See /worlds list.");
+        if (from == to || from.kind() != to.kind() || from.kind().ownItems()) return Answer.failed("Items can only move between two worlds of the same mode, and not where items are free.");
+        if (!settings.getBoolean("worlds.separate-items")) return Answer.failed("The worlds share their items, so there is nothing to move.");
+        String a = book.itemsOf(from);
+        String b = book.itemsOf(to);
+        String carries = keeper.carries(p);
+        String here = itemsOf(p);
+        if (keeper.pending(p) || carries.equals(a) || carries.equals(b) || here.equals(a) || here.equals(b)) {
+            return Answer.failed(p.getName() + " has to leave both worlds first, for example to the lobby.");
+        }
+        String empty;
+        try {
+            empty = new com.mcserver.discordbot.game.mode.KeptState(new org.bukkit.inventory.ItemStack[0], 0, 0, 20, 5, 20, GameMode.SURVIVAL, List.of()).encode();
+        } catch (java.io.IOException e) {
+            return Answer.failed("The items could not be moved (see the server log).");
+        }
+        String actor = by.getName();
+        UUID player = p.getUniqueId();
+        String name = p.getName();
+        Tasks.db(plugin, db, () -> store.exchange(player, a, b, empty, Instant.now().getEpochSecond()), moved -> {
+            if (moved == null) answer(by, Answer.failed("The items could not be moved (see the server log)."));
+            else if (!moved) answer(by, Answer.failed(name + " has nothing stored in " + from.name() + "."));
+            else {
+                audit.record(actor, "worlds.transfer", player.toString(), from.id() + " > " + to.id());
+                answer(by, Answer.done("The items of " + name + " from " + from.name() + " are in " + to.name() + " now; what they had there is in " + from.name() + "."));
+            }
+        });
+        return null;
+    }
+
+    /** The spawn of the world a staff member stands in, or the place of a figure there. */
+    private Answer spot(CommandSender by, String sub, String[] args) {
+        String figure = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
+        boolean reset = args.length == 3 && args[2].equalsIgnoreCase("reset");
+        if (sub.equals("figure") && (!SpawnFigures.COMMANDS.contains(figure) || args.length > 2 && !reset)) {
+            return Answer.failed("Usage: /worlds figure <" + String.join("|", SpawnFigures.COMMANDS) + "> [reset]");
+        }
+        if (!(by instanceof Player p)) return Answer.failed("Only players can do that: it uses the place where you stand.");
+        WorldBook.Entry e = running ? book.of(p.getWorld().getName()) : null;
+        if (e == null || !p.getWorld().getName().equals(e.world())) return Answer.failed("Stand in the overworld of a game world.");
+        audit.record(by.getName(), "worlds." + sub, e.id(), figure);
+        if (sub.equals("setspawn")) {
+            p.getWorld().setSpawnLocation(p.getLocation());
+            return Answer.done("Players arrive here in " + e.name() + " now.");
+        }
+        String key = SpawnFigures.PLACE + figure;
+        String value = reset ? "" : com.mcserver.discordbot.game.util.Places.write(com.mcserver.discordbot.game.SavedLocation.of(p.getLocation()));
+        book.rule(e.id(), key, value);
+        db.async(() -> store.rule(e.id(), key, value));
+        return Answer.done(reset ? "The figure is at its usual place again." : "The figure stands here now.");
     }
 
     /** The maps are there, or could not be made. */
@@ -1422,7 +1513,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         else {
             Msg.info(sender, "/worlds shows the worlds, /worlds go <world> takes you there.");
             if (sender.hasPermission(ADMIN)) {
-                Msg.info(sender, "Staff: /worlds create <kind> [id] [name] | info <world> | set <world> <feature or rule> <value> | rename <world> <name> | remove <world> | restore <world> | renew <world> new|same | plain <world> | build <world|lobby> <file>");
+                Msg.info(sender, "Staff: /worlds create <kind> [id] [name] | info <world> | set <world> <feature or rule> <value> | rename <world> <name> | remove <world> | restore <world> | renew <world> new|same | plain <world> | build <world|lobby> <file> | add <mode> | transfer <player> <from> <to> | setspawn | figure <shop|orders> [reset]");
             }
         }
         return true;
@@ -1430,6 +1521,9 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
 
     private Answer staff(CommandSender by, String sub, String[] args) {
         if (sub.equals("create")) return create(by, args);
+        if (sub.equals("add")) return add(by, args);
+        if (sub.equals("transfer")) return transfer(by, args);
+        if (sub.equals("setspawn") || sub.equals("figure")) return spot(by, sub, args);
         WorldBook.Entry e = args.length < 2 ? null : book.get(args[1]);
         if (e == null) return Answer.failed(args.length < 2 ? "Name a world. See /worlds list." : "There is no world called " + args[1] + ". See /worlds list.");
         return switch (sub) {
@@ -1571,7 +1665,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         List<String> ids = book.all().stream().filter(e -> staff || !e.removed()).map(WorldBook.Entry::id).toList();
         if (args.length == 1) {
             List<String> out = new ArrayList<>(List.of("list", "go"));
-            if (staff) out.addAll(List.of("create", "info", "set", "rename", "remove", "restore", "renew", "plain", "build"));
+            if (staff) out.addAll(List.of("setspawn", "figure", "create", "add", "transfer", "info", "set", "rename", "remove", "restore", "renew", "plain", "build"));
             return Lookup.matching(out, args);
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
@@ -1579,6 +1673,16 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             List<String> out = new ArrayList<>(WorldKind.ids());
             out.add(WorldBook.LOBBY);
             return Lookup.matching(out, args);
+        }
+        if (staff && sub.equals("setspawn")) return List.of();
+        if (staff && sub.equals("figure")) {
+            if (args.length == 2) return Lookup.matching(SpawnFigures.COMMANDS, args);
+            return args.length == 3 ? Lookup.matching(List.of("reset"), args) : List.of();
+        }
+        if (args.length == 2 && staff && sub.equals("add")) return Lookup.matching(java.util.Arrays.stream(WorldKind.values()).filter(k -> !k.single()).map(WorldKind::id).toList(), args);
+        if (staff && sub.equals("transfer")) {
+            if (args.length == 2) return Lookup.matching(Bukkit.getOnlinePlayers().stream().map(Player::getName).toList(), args);
+            return args.length <= 4 ? Lookup.matching(ids, args) : List.of();
         }
         if (args.length == 2 && staff && sub.equals("build")) {
             List<String> out = new ArrayList<>(ids);

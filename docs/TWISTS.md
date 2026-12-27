@@ -12,9 +12,13 @@ They need the module `worlds` ([WORLDS.md](WORLDS.md)), and making the world swi
 
 A Challenges world is an ordinary survival world where something is different. In commands and settings a challenge is also called a twist, and `/twist` is the same as `/challenge`.
 
-**Nothing happens until somebody starts it.** Whoever comes in reads what is chosen, and clicks **Start** or types `/challenge start`. After a countdown (`twists.swap-countdown`) it is morning, everyone is healthy, and the challenge explains itself in the chat. `/challenge stop` ends it, and so does a restart or five minutes without players. After the first death of a round at night a new day begins. Every player may choose and start (`twists.swap-anyone`; off: only staff).
+**`/challenge` opens one screen** for everything: tick a challenge, or two to combine them, see which world it is for, and press **Start**. It begins at once: it is morning, everyone is healthy, and the challenge explains itself in the chat. While it runs the same screen has **Stop**, and clicking another challenge switches right away. Start stays grey, with the reason on it, while something is missing: nothing chosen, nobody in the world in survival mode, or too few players. A third challenge takes the place of the second, and one that doesn't go with a ticked one (such as tiny and giant) takes its place.
 
-At first the choice is `random`: a new one is drawn every 20 minutes of play (`twists.random-minutes`), and `/challenge roll` draws at once. Whoever comes alone into such a world is asked what to play (`twists.pick-on-join`), and `/challenge pick` opens that list again. Staff can tick several at once in the menu of `/challenge` (two that don't go together, such as tiny and giant, replace each other). In that menu a right click on the tiny players switches between usual and tiny legs. `/worlds set <world> twist <challenge>` gives any world one, also from the console.
+**Nothing happens until somebody starts it.** Whoever comes in reads what is chosen, and clicks **Start** or types `/challenge start`. `/challenge stop` ends it, and so does a restart or five minutes without players. After the first death of a round at night a new day begins. Every player may choose and start (`twists.swap-anyone`; off: only staff).
+
+At first the choice is `random`: a new one is drawn every 20 minutes of play (`twists.random-minutes`), and `/challenge roll` draws at once. Whoever comes alone into such a world gets the screen (`twists.pick-on-join`). `/worlds set <world> twist <challenge>` gives any world a challenge, also from the console.
+
+Hide among the sheep (below) is on the screen too, as a game of its own with **Join**, **Start** and **Stop**.
 
 | Challenge | What happens |
 |---|---|
@@ -45,6 +49,10 @@ At first the choice is `random`: a new one is drawn every 20 minutes of play (`t
 | `grow` | Every 20 blocks you break, you grow. Dying makes you small again. Minecraft 1.20.5 or newer |
 | `faster` | Every minute you run faster and jump higher, for 15 minutes. Dying makes you slow again. Jumping higher needs Minecraft 1.20.5 |
 | `level-hearts` | You start with three hearts, and every XP level is one more, up to 40 |
+| `crumble` | Every block you step on breaks away half a second later and is back after 8 seconds. Chests and protected land stay |
+| `keep-moving` | Whoever stands still for more than two seconds gets hurt, after ten seconds to look around |
+| `midas-touch` | Earth, stone and sand you walk on turn into gold blocks for good, but not where land claims or spawn protection forbid it |
+| `shuffle` | Every 20 seconds everything in your pockets changes its place. Armor stays on |
 | `our-sounds` | The sounds recorded in the launcher are heard in this world only, and each friend with recordings of their own uses them when hurt, dying, eating or levelling up. Switches the module `sounds` on. Needs no start, and is never drawn at random |
 
 Minecraft itself allows 16 times bigger or smaller at most.
@@ -104,7 +112,7 @@ Please keep it kind to the server: no work on many blocks or creatures every tic
 
 ## Hide among the sheep
 
-Switch the module `sheep` on (`/settings set sheep.enabled on`). Players type `/sheep join`, then an operator stands on open, flat ground and types `/sheep start`, or `/sheep start 2` for two seekers. It takes at least two players.
+Switch the module `sheep` on (`/settings set sheep.enabled on`). It is on the screen of `/challenge`, or by command: players type `/sheep join`, then an operator stands on open, flat ground and types `/sheep start`, or `/sheep start 2` for two seekers. It takes at least two players.
 
 - Everyone but the seeker looks like a white sheep among 30 real ones, and walks at a sheep's pace.
 - Sneaking lets your sheep graze. F (swap hands) makes it baa.

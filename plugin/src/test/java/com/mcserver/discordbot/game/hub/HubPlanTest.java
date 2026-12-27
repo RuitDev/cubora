@@ -55,9 +55,9 @@ class HubPlanTest {
         for (HubPlan.Pad p : HubPlan.pads()) {
             int x = (int) Math.floor(p.x());
             int z = (int) Math.floor(p.z());
-            assertEquals(p.colour() + "_concrete", PLAN.at(x, HubPlan.PARKOUR_Y, z), "stands on a block");
+            assertEquals("red_nether_bricks", PLAN.at(x, HubPlan.PARKOUR_Y - 1, z), "stands on the floor");
             assertTrue(HubPlan.pads().stream().anyMatch(o -> o.z() == p.z() && o.x() - 0.5 == 0.5 - p.x()), p + " has no twin on the other side");
-            for (int y = HubPlan.PARKOUR_Y + 1; y <= HubPlan.PARKOUR_Y + 5; y++) assertNull(PLAN.at(x, y, z), p.toString());
+            for (int y = HubPlan.PARKOUR_Y; y <= HubPlan.PARKOUR_Y + 5; y++) assertNull(PLAN.at(x, y, z), p.toString());
             // Players can stand in front of it.
             int fx = x - (int) Math.round(Math.sin(Math.toRadians(p.yaw())) * 3);
             int fz = z + (int) Math.round(Math.cos(Math.toRadians(p.yaw())) * 3);

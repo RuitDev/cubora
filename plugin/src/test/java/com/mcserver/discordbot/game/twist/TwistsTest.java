@@ -53,6 +53,17 @@ class TwistsTest {
     }
 
     @Test
+    void theScreenCombinesTwoAtMost() {
+        assertEquals("tiny", Twists.pick("off", "tiny"));
+        assertEquals("tiny,swap", Twists.pick("tiny", "swap"));
+        assertEquals("tiny,midas-touch", Twists.pick("tiny,swap", "midas-touch"), "the later one makes room");
+        assertEquals("swap,giant", Twists.pick("tiny,swap", "giant"), "what clashes is taken off");
+        assertEquals("swap", Twists.pick("tiny,swap", "tiny"));
+        assertEquals("off", Twists.pick("swap", "swap"));
+        assertEquals("shared-health", Twists.pick("swap", "shared-health"));
+    }
+
+    @Test
     void theLauncherOffersTheSameTwists() throws IOException {
         String launcher = Files.readString(Path.of("../launcher/src/main/core/worlds.js"));
         for (Twist.Info t : Twists.ALL) assertTrue(launcher.contains("{ id: '" + t.id() + "', name: '" + t.name() + "'"), t.id() + " differs in launcher worlds.js");

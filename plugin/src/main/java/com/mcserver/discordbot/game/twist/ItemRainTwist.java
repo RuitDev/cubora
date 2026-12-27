@@ -15,17 +15,13 @@ final class ItemRainTwist extends Twist {
     private static final int SECONDS = 30;
 
     private final List<Material> items = RandomDropsTwist.items();
-    private int clock = SECONDS - 5;
+    private int clock = SECONDS - 1;
 
     @Override
     protected void second() {
         List<Player> players = stage.players();
         if (players.isEmpty()) return;
-        int left = SECONDS - ++clock;
-        if (left > 0) {
-            if (left <= 3) for (Player p : players) stage.hint(p, "§eNext item in " + left + "...");
-            return;
-        }
+        if (++clock < SECONDS) return;
         clock = 0;
         for (Player p : players) {
             Material m = stage.any(items);

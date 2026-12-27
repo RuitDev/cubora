@@ -45,7 +45,7 @@ public final class BuiltInProfiles {
             new Preset("creative", "Creative / Building", "Plots in creative mode with trust and reset, no PvP and no money. Create the plot world with /plot admin createworld.",
                     List.of("warps", "tpa", "chat", "chatfilter", "blocklog", "plots", "worldrules", "friends"),
                     Map.of("plots.creative", "true", "worldrules.pvp-off-worlds", "*", "worldrules.no-explosion-worlds", "*", "worldrules.no-hunger-worlds", "*")),
-            new Preset("factions", "Factions", "Factions with land and power, bounties, a shop and an auction house. Raiding is a separate switch, off at first.",
+            new Preset("factions", "Land claim", "Teams with land and power, bounties, a shop and an auction house. Raiding is a separate switch, off at first.",
                     List.of("homes", "warps", "tpa", "rtp", "economy", "trade", "shop", "auction", "bounties", "kits", "factions", "blocklog", "chatfilter", "friends", "parties"),
                     Map.of("factions.raids", "false")),
             new Preset("skyblock", "Skyblock", "Every team grows its own island, with challenges, upgrades, a shop and jobs. Create the island world with /island admin createworld.",

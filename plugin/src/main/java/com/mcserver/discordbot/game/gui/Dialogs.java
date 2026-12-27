@@ -217,7 +217,11 @@ public final class Dialogs implements CommandExecutor, Listener {
         for (String line : screen.body) lore.add("§7" + line);
         for (Button b : screen.buttons) {
             String name = "§f" + b.label + (b.state == null ? "" : ": " + (b.on ? "§a" : "§c") + b.state);
-            List<String> about = b.tooltip == null ? lore : List.of("§7" + b.tooltip);
+            List<String> about = lore;
+            if (b.tooltip != null) {
+                about = new ArrayList<>();
+                for (String line : b.tooltip.split("\n")) about.addAll(LoreWrap.wrap("§7" + Msg.tr(player, line), 38));
+            }
             ItemStack item = Items.make(b.icon == null ? Material.PAPER : b.icon, 1, name, about);
             entries.add(new MenuManager.Entry(item, click -> b.action.accept(player)));
         }

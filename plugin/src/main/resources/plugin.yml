@@ -548,6 +548,10 @@ commands:
     usage: "/plot [claim | auto | home | info | trust <player> | reset | help]"
     aliases: [plots]
     permission: cubora.plots
+  skyblock:
+    description: "Play OneBlock or Skyblock"
+    usage: "/skyblock [oneblock | island | choose]"
+    permission: cubora.skyblock
   island:
     description: "Your skyblock island"
     usage: "/island [create | home | invite <player> | upgrade | challenges | top | help]"
@@ -571,9 +575,9 @@ commands:
     usage: "/prestige"
     permission: cubora.mines
   faction:
-    description: "Factions: land, power, allies and enemies"
-    usage: "/faction [create <name> | join <faction> | claim | info | list | map | help]"
-    aliases: [f, factions]
+    description: "Land claim: teams with land, power, allies and enemies"
+    usage: "/landclaim [create <name> | join <team> | claim | info | list | map | help]"
+    aliases: [landclaim, f, factions]
     permission: cubora.factions
   character:
     description: "Your roleplay characters"
@@ -619,8 +623,12 @@ commands:
     permission: cubora.chestshops
   hub:
     description: "Go to the hub, where figures take you to the game modes; staff build it here"
-    usage: "/hub [back | menu | parkour | top | help]"
+    usage: "/hub [back | menu | parkour | top | help | npc ... | mob <figure> <mob>]"
     aliases: [lobby]
+    permission: cubora.hub
+  parkour:
+    description: "The endless parkour, alone or as a race against a friend"
+    usage: "/parkour [invite <player> | accept <player> | deny <player>]"
     permission: cubora.hub
   worlds:
     description: "Go to another world of this server; staff make worlds and choose what works in each"
@@ -629,7 +637,7 @@ commands:
     permission: cubora.worlds
   twist:
     description: "Start and choose the challenge of a world, such as tiny players or drops x100"
-    usage: "/challenge [start | stop | pick | list | set <challenge|random|off> [world] | roll [world]]"
+    usage: "/challenge [start | stop | list | set <challenge|random|off> [world] | roll [world]]"
     aliases: [challenge, challenges, twists]
     permission: cubora.twist
   manhunt:
@@ -663,6 +671,10 @@ commands:
   duel:
     description: "Challenge a player to a duel in a free arena"
     usage: "/duel <player> | accept [player] | deny [player]"
+    permission: cubora.arenas
+  duels:
+    description: "Menu for duels with a kit and combat style, bridge duels and bridge practice"
+    usage: "/duels [practice | leave | accept <player> | deny <player>]"
     permission: cubora.arenas
   gameevent:
     description: "Server events: tournaments, treasure hunts, goals, bosses and seasons"
@@ -891,6 +903,7 @@ permissions:
       cubora.plots: true
       cubora.plots.admin: true
       cubora.plots.bypass: true
+      cubora.skyblock: true
       cubora.islands: true
       cubora.islands.admin: true
       cubora.islands.bypass: true
@@ -1434,6 +1447,9 @@ permissions:
   cubora.plots.bypass:
     description: "Build on every plot"
     default: op
+  cubora.skyblock:
+    description: "Use /skyblock"
+    default: true
   cubora.islands:
     description: "Have an island"
     default: true
@@ -1450,13 +1466,13 @@ permissions:
     description: "Make and change mines, and set mine ranks"
     default: op
   cubora.factions:
-    description: "Join and run a faction"
+    description: "Join and run a land claim team"
     default: true
   cubora.factions.admin:
-    description: "Disband factions, take land and set power"
+    description: "Disband land claim teams, take land and set power"
     default: op
   cubora.factions.bypass:
-    description: "Build on every faction's land"
+    description: "Build on every land claim team's land"
     default: op
   cubora.roleplay:
     description: "Characters, /ooc, /emote and /roll"

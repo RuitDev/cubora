@@ -38,7 +38,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * What players have only in the ready-made hub: a compass that opens the list of game modes, a feather that starts the parkour, a double jump and speed.
+ * What players have only in the ready-made hub: a compass that opens the list of game modes, a feather that starts the parkour, a double jump, speed and jump boost.
  * All of it is taken back the moment they leave, and once more a little later in case something was missed. The double
  * jump borrows Minecraft's own flying, so a mark on the player says that it is lent. Main thread.
  */
@@ -47,6 +47,9 @@ public final class HubPerks implements Listener {
     private static final NamespacedKey JUMP = new NamespacedKey("cubora", "lobby_jump");
     private static final NamespacedKey COMPASS = new NamespacedKey("cubora", "lobby_compass");
     private static final NamespacedKey FEATHER = new NamespacedKey("cubora", "lobby_parkour");
+    /** Looked up by its key: the field for it has another name in newer versions. */
+    @SuppressWarnings("deprecation")
+    private static final PotionEffectType JUMP_BOOST = PotionEffectType.getByKey(NamespacedKey.minecraft("jump_boost"));
     /** The middle of the hotbar; with the feather both stand around it. */
     private static final int MIDDLE = 4;
     private static final int LEFT = 3;
@@ -94,8 +97,11 @@ public final class HubPerks implements Listener {
             if (free && settings.getBoolean("hub.double-jump")) lend(p);
             else ground(p);
             int speed = (int) settings.getInt("hub.speed");
-            if (!free || speed == 0) slow(p);
-            else if (left(p) < SPEED_LASTS / 2) p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, SPEED_LASTS, speed - 1, false, false, false));
+            if (!free || speed == 0) slow(p, PotionEffectType.SPEED);
+            else if (left(p, PotionEffectType.SPEED) < SPEED_LASTS / 2) p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, SPEED_LASTS, speed - 1, false, false, false));
+            int high = (int) settings.getInt("hub.jump");
+            if (!free || high == 0) unbounce(p);
+            else if (left(p, JUMP_BOOST) < SPEED_LASTS / 2) p.addPotionEffect(new PotionEffect(JUMP_BOOST, SPEED_LASTS, high - 1, false, false, false));
             if (!in || !settings.getBoolean("hub.compass")) take(p);
             else if (ownItems.test(p)) give(p);
         }
@@ -104,7 +110,8 @@ public final class HubPerks implements Listener {
     /** Takes everything back at once. */
     void off(Player p) {
         ground(p);
-        slow(p);
+        slow(p, PotionEffectType.SPEED);
+        unbounce(p);
         take(p);
     }
 
@@ -115,7 +122,8 @@ public final class HubPerks implements Listener {
     /** Before the parkour: the player keeps the compass. */
     void still(Player p) {
         ground(p);
-        slow(p);
+        slow(p, PotionEffectType.SPEED);
+        unbounce(p);
     }
 
     // ---- double jump
@@ -168,17 +176,21 @@ public final class HubPerks implements Listener {
         p.getWorld().playSound(p.getLocation(), "minecraft:entity.firework_rocket.large_blast", 0.8f, 1f);
     }
 
-    // ---- speed
+    // ---- speed and jumping
 
-    /** Ticks our speed still lasts, 0 without it. */
-    private static int left(Player p) {
-        PotionEffect now = p.getPotionEffect(PotionEffectType.SPEED);
+    /** Ticks our effect still lasts, 0 without it. */
+    private static int left(Player p, PotionEffectType type) {
+        PotionEffect now = p.getPotionEffect(type);
         return now == null ? 0 : now.getDuration();
     }
 
-    private static void slow(Player p) {
-        PotionEffect now = p.getPotionEffect(PotionEffectType.SPEED);
-        if (now != null && !now.hasParticles() && !now.hasIcon() && !now.isInfinite() && now.getDuration() <= SPEED_LASTS) p.removePotionEffect(PotionEffectType.SPEED);
+    private static void slow(Player p, PotionEffectType type) {
+        PotionEffect now = p.getPotionEffect(type);
+        if (now != null && !now.hasParticles() && !now.hasIcon() && !now.isInfinite() && now.getDuration() <= SPEED_LASTS) p.removePotionEffect(type);
+    }
+
+    private static void unbounce(Player p) {
+        slow(p, JUMP_BOOST);
     }
 
     // ---- compass

@@ -26,7 +26,7 @@ to everyone, whatever they may do.
 |---|---|---|
 | `cubora.achievements` | See achievements | `/achievements` |
 | `cubora.appeal` | Use /appeal | `/appeal` |
-| `cubora.arenas` | Play in arenas and duel other players | `/arena` `/duel` |
+| `cubora.arenas` | Play in arenas and duel other players | `/arena` `/duel` `/duels` |
 | `cubora.auction` | Browse the auction house | `/ah` |
 | `cubora.auction.buy` | Buy and bid on the auction house |  |
 | `cubora.auction.sell` | List items on the auction house |  |
@@ -50,7 +50,7 @@ to everyone, whatever they may do.
 | `cubora.crates.open` | Open crates |  |
 | `cubora.daily` | Claim the daily reward | `/daily` |
 | `cubora.events` | See Discord events in Minecraft and answer them | `/events` |
-| `cubora.factions` | Join and run a faction | `/faction` |
+| `cubora.factions` | Join and run a land claim team | `/faction` |
 | `cubora.friends` | Have friends with /friend | `/friend` |
 | `cubora.gameevents` | See and take part in server events | `/gameevent` |
 | `cubora.groups` | See your own permission groups | `/group` |
@@ -59,7 +59,7 @@ to everyone, whatever they may do.
 | `cubora.hearts.withdraw` | Turn a heart into an item |  |
 | `cubora.help` | Use /help | `/help` |
 | `cubora.homes` | Use /sethome /home /homes /delhome /renamehome | `/sethome` `/home` `/homes` `/delhome` `/renamehome` |
-| `cubora.hub` | Go to the hub and use its figures and parkour | `/hub` |
+| `cubora.hub` | Go to the hub and use its figures and parkour | `/hub` `/parkour` |
 | `cubora.islands` | Have an island | `/island` `/skillissue` |
 | `cubora.jobs` | Have jobs and earn from them | `/jobs` |
 | `cubora.kit` | Use /kit and /kits | `/kit` `/kits` |
@@ -89,6 +89,7 @@ to everyone, whatever they may do.
 | `cubora.sheep` | Play hide among the sheep | `/sheep` |
 | `cubora.shop` | Open and buy from the server shop | `/shop` |
 | `cubora.shop.sell` | Sell items to the server shop | `/sell` |
+| `cubora.skyblock` | Use /skyblock | `/skyblock` |
 | `cubora.social.ignore` | Use /ignore | `/ignore` |
 | `cubora.social.msg` | Send private messages and use /reply and /msgtoggle | `/msg` `/reply` `/msgtoggle` |
 | `cubora.spawn` | Use /spawn | `/spawn` |
@@ -161,8 +162,8 @@ to everyone, whatever they may do.
 | `cubora.datamove` | Bring in homes, warps and money from other plugins and export everyone's. Whoever has this can overwrite balances | `/datamove` |
 | `cubora.eco` | Use /eco | `/eco` |
 | `cubora.eco.log` | Use /ecolog | `/ecolog` |
-| `cubora.factions.admin` | Disband factions, take land and set power |  |
-| `cubora.factions.bypass` | Build on every faction's land |  |
+| `cubora.factions.admin` | Disband land claim teams, take land and set power |  |
+| `cubora.factions.bypass` | Build on every land claim team's land |  |
 | `cubora.freeze` | Use /freeze, and see every freeze staff start or end | `/freeze` |
 | `cubora.gameevents.admin` | Plan, start, end and call off server events and set their rewards |  |
 | `cubora.groups.admin` | Make permission groups and decide what they allow. Without operator rights only what they have themselves |  |
