@@ -29,7 +29,7 @@ SCREEN_CALLS = {r"\bDialogs\.screen\(": 0, r"\bDialogs\.confirm\(": 1, r"(?<!Com
                 r"\bTabs\.one\(": 0, r"\bnew ItemGroup\(": 0, r"\bItemPicker\.open\(": 1, r"\bnew Group\(": 0}
 
 # Texts that are put together where the tool can't see it.
-MORE = ["{1} is turned off on this server.", "{1} could not start, so this command is unavailable. Please tell a staff member.",
+MORE = ["{1}: turned off on this server.", "{1}: turned off on this server. /settings switches it on.", "{1} is turned off on this server.", "{1} could not start, so this command is unavailable. Please tell a staff member.",
         # Lines of the group and shop menus that are collected in a list first.
         "Click for more", "Officer", "In stock: {1}", "Room for: {1}", "You have {1}", "Click to teleport", "Shift-click to remove it", "Anyone can join",
         "Level {1}, {2} kills", "Members: {1} of {2}", "This server has its own sounds. Do you want to hear them?",

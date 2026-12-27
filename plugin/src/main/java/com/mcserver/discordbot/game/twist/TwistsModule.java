@@ -170,7 +170,8 @@ public final class TwistsModule implements Listener, CommandExecutor, TabComplet
         if (worlds.chaos(g.ground.id())) day(g);
         g.clock++;
         for (Player p : here) {
-            if (g.told.add(p.getUniqueId())) invite(p, g);
+            if (p.getUniqueId().equals(chooser)) g.told.add(chooser); // they chose it, no need to read it again
+            else if (g.told.add(p.getUniqueId())) invite(p, g);
             else if (g.clock % REMIND < 4) stage.hint(p, "§eChallenge: " + Twists.label(g.choice) + " §7· /challenge start");
         }
     }
@@ -347,8 +348,8 @@ public final class TwistsModule implements Listener, CommandExecutor, TabComplet
     private void meet(Show s) {
         for (Player p : s.stage.everyone()) {
             if (!s.inside.add(p.getUniqueId())) continue;
-            p.showTitle(Title.title(text(p, "§d" + s.info.name()), text(p, "§7" + s.info.about())));
-            if (!s.info.how().isEmpty()) Msg.info(p, s.info.how().get(0));
+            p.showTitle(Title.title(text(p, "§d" + s.info.name()), net.kyori.adventure.text.Component.empty()));
+            Msg.info(p, s.info.about());
             safely(s, () -> s.twist.enter(p));
         }
         for (UUID u : List.copyOf(s.inside)) {
@@ -504,6 +505,9 @@ public final class TwistsModule implements Listener, CommandExecutor, TabComplet
         if (mayStart(p) && g != null && g.phase == Phase.ON) over(g, p.getName() + " stopped the challenge.");
     }
 
+    /** Who picks on the screen right now. */
+    private UUID chooser;
+
     /** Chooses for a world. A running challenge is switched right away, if what comes can be played. @return why not, or null */
     String change(Player p, String world, String next) {
         if (!mayPick(p, world)) return "Only staff can change the challenge here.";
@@ -513,10 +517,11 @@ public final class TwistsModule implements Listener, CommandExecutor, TabComplet
             String no = problem(g.ground, next);
             if (no != null) return no;
         } else if (running) over(g, p.getName() + " stopped the challenge.");
-        worlds.twist(p, world, next);
+        String no = worlds.twist(world, next, p.getName());
+        if (no != null) return no;
+        chooser = p.getUniqueId();
         second(); // so that the screen can offer Start at once
-        Game now = games.get(world);
-        if (now != null) now.told.add(p.getUniqueId()); // they chose it, no need to read it again
+        chooser = null;
         return null;
     }
 

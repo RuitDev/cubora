@@ -83,7 +83,7 @@ public final class CommandOwners {
             return module.displayName() + " could not start, so this command is unavailable."
                     + (canManage ? " Check the server log, then try /settings set " + module.enabledKey() + " on." : " Please tell a staff member.");
         }
-        return module.displayName() + " is turned off on this server."
+        return module.displayName() + ": turned off on this server."
                 + (canManage ? " /settings switches it on." : "");
     }
 

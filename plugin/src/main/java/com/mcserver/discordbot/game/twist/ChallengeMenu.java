@@ -79,7 +79,7 @@ final class ChallengeMenu {
                 screen.button(chosen.isEmpty() ? g.name() : "§a" + Twists.label(String.join(",", chosen)), Material.valueOf(g.icon()), v -> group(v, world, g, null));
             }
         }
-        if (module.open(p).size() > 1) screen.button("World: " + module.nameOf(world), Material.COMPASS, this::where);
+        if (module.open(p).size() > 1 && !world.equals(worlds.at(p))) screen.button("World: " + module.nameOf(world), Material.COMPASS, this::where);
         if (!world.equals(worlds.at(p))) screen.button("Go there", Material.ENDER_PEARL, v -> worlds.go(v, world));
         screen.open(p);
     }

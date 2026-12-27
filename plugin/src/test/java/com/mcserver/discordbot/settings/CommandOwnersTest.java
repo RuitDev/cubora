@@ -66,7 +66,7 @@ class CommandOwnersTest {
         assertNull(owners.refusal("settings", ModuleManager.State.DISABLED, false));
 
         String player = owners.refusal("balance", ModuleManager.State.DISABLED, false);
-        assertEquals("Economy is turned off on this server.", player);
+        assertEquals("Economy: turned off on this server.", player);
 
         String admin = owners.refusal("bal", ModuleManager.State.DISABLED, true);
         assertTrue(admin.contains("/settings"), admin);

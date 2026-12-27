@@ -563,6 +563,14 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         answer(by, e == null || e.removed() ? Answer.failed("There is no world called " + id + ". See /worlds list.") : set(e, WorldRule.TWIST.id(), choice, by.getName()));
     }
 
+    /** The same from a screen, which shows the choice itself. @return why not, or null */
+    public String twist(String id, String choice, String by) {
+        WorldBook.Entry e = book.get(id);
+        if (e == null || e.removed()) return "There is no world called " + id + ". See /worlds list.";
+        Answer a = set(e, WorldRule.TWIST.id(), choice, by);
+        return a.ok() ? null : a.text();
+    }
+
     /** The id of the game world the player is in, or {@code lobby}. */
     public String at(Player p) {
         return book.idOf(p.getWorld().getName());

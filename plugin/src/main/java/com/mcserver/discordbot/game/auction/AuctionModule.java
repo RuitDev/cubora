@@ -177,11 +177,14 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
             Msg.err(player, "Hold the item you want to sell.");
             return;
         }
-        list(player, player.getInventory().getHeldItemSlot(), price.getAsLong(), hours, bidding);
+        list(player, player.getInventory().getHeldItemSlot(), price.getAsLong(), hours, bidding, false);
     }
 
-    /** @param slot where the item is in their inventory */
-    private void list(Player player, int slot, long cents, long hours, boolean bidding) {
+    /**
+     * @param slot where the item is in their inventory
+     * @param screen whether they came from the screens, and see the auction house next
+     */
+    private void list(Player player, int slot, long cents, long hours, boolean bidding, boolean screen) {
         ItemStack hand = player.getInventory().getItem(slot);
         if (hand == null || hand.getType().isAir()) return;
         UUID id = player.getUniqueId();
@@ -199,6 +202,7 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
             if (r == null || !r.ok()) {
                 if (player.isOnline()) Inventories.giveOrDrop(player, List.of(item));
                 else db.async(() -> deliveries.store().add(id, data, "Listing refused", now()));
+                if (screen && player.isOnline()) MenuManager.close(player);
                 if (r == null) Msg.err(player, "Could not list it (database error). Your item was given back.");
                 else if (r.status() == AuctionStore.Status.LIMIT) Msg.err(player, "You already have " + r.amount() + " listings. Your item was given back.");
                 else Msg.err(player, "You can't afford the " + fmt(fee) + " listing fee. Your item was given back.");
@@ -206,6 +210,7 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
             }
             Msg.ok(player, "Listed " + summary + " as #" + r.amount() + (bidding ? " with a starting bid of " : " for ") + fmt(cents)
                     + (fee > 0 ? " (fee " + fmt(fee) + ")" : "") + ".");
+            if (screen && player.isOnline()) browse(player);
         });
     }
 
@@ -290,7 +295,10 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
         long min = Math.max(1, settings.getInt("auction.min-price") * 100);
         if (price.isEmpty() || price.getAsLong() < min) price(player, slot, item, typed, "The price must be at least " + fmt(min) + ".");
         else if (!item.equals(player.getInventory().getItem(slot))) offer(player); // they moved it meanwhile
-        else list(player, slot, price.getAsLong(), Math.min(settings.getInt("auction.default-hours"), settings.getInt("auction.max-hours")), bidding);
+        else {
+            Dialogs.keep(player);
+            list(player, slot, price.getAsLong(), Math.min(settings.getInt("auction.default-hours"), settings.getInt("auction.max-hours")), bidding, true);
+        }
     }
 
     private boolean closed(Player player) {

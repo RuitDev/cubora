@@ -3436,6 +3436,8 @@
 "{1}/security ok <number> [note] ticks one off.": ""
 "{1}: it is not running": ""
 "{1}: the day it unlocks (1 = from the start, 0 = never).": ""
+"{1}: turned off on this server.": ""
+"{1}: turned off on this server. /settings switches it on.": ""
 "{1}: {2} is now {3}.": ""
 "{1}: {2} {3},{4},{5} to {6},{7},{8}, {9} blocks, {10} mined. Filling: {11}. Rank: {12}. Timer: {13} min.": ""
 "{1}: §f{2}§7 (change: privacy {3}{4})": ""
