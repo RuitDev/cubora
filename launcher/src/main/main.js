@@ -16,6 +16,7 @@ const paper = require('./core/paper');
 const sounds = require('./core/sounds');
 const selfUpdate = require('./core/self-update');
 const places = require('./core/places');
+const presence = require('./core/presence');
 const { Launcher } = require('./core/launcher');
 const { PhoneControl } = require('./core/phone');
 const { Widget } = require('./widget-window');
@@ -217,6 +218,7 @@ const actions = {
   suggestRoot: (name, from) => launcher.suggestRoot(String(name), from || null),
   pasteToken: async () => discord.pastedToken(await clipboard.readText()),
   prepareBot: (token) => launcher.prepareBot(token),
+  setupServers: () => launcher.setupServers(),
   dropSetupBot: () => launcher.dropSetupBot(),
   checkAddress: () => launcher.friends.check(),
   playitTunnels: () => launcher.friends.tunnels(),
@@ -588,6 +590,7 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
   app.whenReady().then(() => {
+    presence.start();
     // Otherwise Chromium downloads a dictionary from Google.
     session.defaultSession.setSpellCheckerLanguages([]);
     session.defaultSession.setSpellCheckerEnabled(false);

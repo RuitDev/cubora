@@ -47,11 +47,6 @@ public final class SkinRender {
      * not on right now or whose name was only typed, and the service knows such a player by name only.
      */
 
-    /** Full-body render, turned slightly to the right. */
-    public static String body(UUID uuid, String name) {
-        return BASE + "/body/" + who(uuid, name) + "/right";
-    }
-
     /** Flat face icon. {@code size} is clamped to 16-128 pixels. */
     public static String avatar(UUID uuid, String name, int size) {
         return BASE + "/avatar/" + who(uuid, name) + "/" + Math.max(16, Math.min(128, size));
