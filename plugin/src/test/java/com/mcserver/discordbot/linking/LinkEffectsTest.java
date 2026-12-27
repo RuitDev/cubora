@@ -14,7 +14,6 @@ class LinkEffectsTest {
     @Test
     void skinUrlsUseTheUuidAndClampTheSize() {
         UUID id = UUID.fromString("069a79f4-44e9-4726-a5be-fca90e38aaf5");
-        assertEquals("https://mc-heads.net/body/069a79f4-44e9-4726-a5be-fca90e38aaf5/right", SkinRender.body(id, "Notch"));
         assertTrue(SkinRender.avatar(id, "Notch", 9999).endsWith("/128"));
         assertTrue(SkinRender.avatar(id, "Notch", 1).endsWith("/16"));
     }
@@ -42,7 +41,6 @@ class LinkEffectsTest {
         String id = "1a4af718455d4aab528e7a61f86fa25e6a369d1768dcb13f7df319a713eb810b";
         assertTrue(SkinRender.remember(madeUp, new java.net.URL("http://textures.minecraft.net/texture/" + id)));
         assertEquals("https://mc-heads.net/avatar/" + id + "/128", SkinRender.avatar(madeUp, "Someone", 128));
-        assertEquals("https://mc-heads.net/body/" + id + "/right", SkinRender.body(madeUp, "Someone"));
         assertTrue(!SkinRender.remember(UUID.randomUUID(), null));
     }
 }

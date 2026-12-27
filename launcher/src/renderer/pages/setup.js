@@ -4,7 +4,7 @@
 
 const newDraft = () => ({
   step: 0, several: false, one: 'survival', picked: new Set(['survival']), described: 'survival', wantBot: null, language: 'en', world: null, onlineMode: true, passwords: true, bedrock: false, java: null, javaFor: null, found: null, setup: null, shared: null, me: '', name: 'My server', moderation: false, keepInventory: false, nether: 'open', netherDay: 3, end: 'open', endDay: 7, unlocks: false, features: new Set(), openCategory: null, root: null, rootFor: null, version: null,
-  maxPlayers: 10, difficulty: 'normal', whitelist: true, owner: '', memoryMb: null, token: '', bot: null, eula: false, versions: null, versionsError: null,
+  maxPlayers: 10, difficulty: 'normal', whitelist: true, owner: '', memoryMb: null, token: '', bot: null, discordGuilds: null, discordGuild: null, discordFresh: null, discordBuild: false, eula: false, versions: null, versionsError: null,
 });
 let draft = newDraft();
 
@@ -387,12 +387,52 @@ function memoryBlock() {
   return memoryField(draft.memoryMb, (value) => { draft.memoryMb = value; draft.memoryChosen = true; }, draft.maxPlayers, { version: draft.version, java: draft.java });
 }
 
+/** Which Discord server the bot builds, and what happens to the channels that are there. */
+function discordChoice() {
+  const guilds = draft.discordGuilds;
+  const look = h('div.row', h('button', {
+    type: 'button', id: 'discord-look',
+    onclick: (event) => act(event, async () => {
+      draft.discordGuilds = await call('setupServers');
+      if (!draft.discordGuilds.some((one) => one.id === draft.discordGuild)) draft.discordGuild = draft.discordGuilds.length === 1 ? draft.discordGuilds[0].id : null;
+      draft.discordBuild = false;
+      render();
+    }),
+  }, guilds ? 'Look again' : 'I have invited it'));
+  if (!guilds?.length) return h('div.form', guilds && h('p.help.bad', 'The bot is in no Discord server yet.'), look);
+  const fresh = (value, id, title, text) => h('button.choice', {
+    type: 'button', id, role: 'radio', 'aria-checked': String(draft.discordFresh === value), onclick: () => { draft.discordFresh = value; draft.discordBuild = false; render(); },
+  }, h('strong', title), h('span', text));
+  const name = guilds.find((one) => one.id === draft.discordGuild)?.name;
+  return h('div.form',
+    field('Which Discord server?', select({
+      id: 'discord-guild', value: draft.discordGuild || '', options: [...(draft.discordGuild ? [] : [['', 'Choose one…']]), ...guilds.map((one) => [one.id, one.name])],
+      onchange: (e) => { draft.discordGuild = e.target.value; draft.discordBuild = false; render(); },
+    })),
+    h('strong', 'How should it be built?'),
+    h('div.choices', { role: 'radiogroup', 'aria-label': 'How should it be built?' },
+      fresh(true, 'discord-fresh', 'Start fresh', 'Deletes the channels that are there now, with all their messages, for good.'),
+      fresh(false, 'discord-keep', 'Keep my channels', 'Only adds what is missing.')),
+    draft.discordBuild
+      ? h('p.good', `It will look great. ${name} is built when your Minecraft server starts.`)
+      : h('div.row', h('button.primary', {
+        type: 'button', id: 'discord-build', disabled: !name || draft.discordFresh === null,
+        onclick: async () => {
+          if (draft.discordFresh && !(await confirmFirst({ title: `Delete the channels of ${name}?`, danger: true, yes: 'Delete and build', text: 'Every channel that is not part of the new server is deleted for good, with all its messages.' }))) return;
+          draft.discordBuild = true;
+          render();
+        },
+      }, 'Build it')),
+    look);
+}
+
 function botStep() {
   if (draft.bot) {
     return h('div.form',
       h('p.good', `The token works: your bot is ${draft.bot.name}.`),
       h('p', 'Now invite it to your Discord server.'),
-      inviteBox((smaller) => call('inviteSetupBot', smaller)));
+      inviteBox((smaller) => call('inviteSetupBot', smaller)),
+      discordChoice());
   }
   const choice = (wanted, id, title, text) => h('button.choice', {
     type: 'button', id, role: 'radio', 'aria-checked': String(draft.wantBot === wanted), onclick: (event) => {
@@ -473,6 +513,7 @@ async function install(event) {
   const { world, onlineMode, passwords, bedrock, language, wantBot } = draft;
   const fresh = !(found || setup || shared);
   const options = {
+    discordBuild: draft.discordBuild ? { guild: draft.discordGuild, fresh: draft.discordFresh } : undefined,
     onlineMode, passwordLogin: passwords, bedrock, world: world?.folder,
     root, version, memoryMb, name, maxPlayers, difficulty, whitelist, owner, eula, from: found?.from, games: several && draft.picked.has('games'),
     moderation: fresh ? draft.moderation : undefined, closeMain: fresh && !hasSurvival(), noLobby: fresh && alone(),

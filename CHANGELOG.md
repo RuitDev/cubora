@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Discord: the setup asks which Discord server to build and whether to start fresh; with several servers none is chosen for you.
+- Discord: a channel is no longer taken for another one because of a shared word.
+- Discord: built servers have a #cubora channel with links; it is put back if deleted.
+- Discord: chat lines no longer say which world they came from (the setting is gone).
+- Discord: the "Account linked" message is short and shows only the head.
+- Launcher: ready for a "Playing Cubora" Discord status (needs the project's Discord application id).
+
 ### Launcher and phone app
 - **A shorter setup.** One world or several, chosen with small tiles. Then server basics with simple ticks, a step for the Nether, the End and gear (they can open on a later day), and a step for money, kits and the other basics.
 - **A cleaner Home page:** console with a command line, the addresses side by side, the phone QR code right there, and the numbers only once the server is ready.

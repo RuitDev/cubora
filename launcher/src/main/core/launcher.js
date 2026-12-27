@@ -462,6 +462,12 @@ class Launcher extends EventEmitter {
     return discord.inviteUrl(this.setupBot.bot.id, smaller);
   }
 
+  /** The Discord servers the bot of the setup is in. */
+  setupServers() {
+    if (!this.setupBot) throw new UserError('Check the token first.');
+    return discord.servers(this.setupBot.token);
+  }
+
   dropSetupBot() {
     this.setupBot = null;
   }
@@ -484,7 +490,7 @@ class Launcher extends EventEmitter {
     this.installing = server;
     try {
       if (state) await server.join(plan, { ...options.shared, state, ours });
-      else await server.install(plan, { bot: this.setupBot, ours });
+      else await server.install(plan, { bot: this.setupBot, discordBuild: this.setupBot && options.discordBuild, ours });
       this.setupBot = null;
       await fs.promises.rm(path.join(this.options.dataDir, 'incoming-world'), { recursive: true, force: true }).catch(() => {});
     } catch (error) {
