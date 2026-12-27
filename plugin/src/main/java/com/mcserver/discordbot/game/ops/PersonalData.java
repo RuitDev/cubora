@@ -125,6 +125,7 @@ public final class PersonalData {
             delete("mc_jobs", "Jobs").mc("uuid"),
             delete("mc_crate_keys", "Crate keys").mc("uuid"),
             delete("mc_backpacks", "Backpack").mc("uuid").hide("items"),
+            delete("mc_player_prefs", "What you switched off in /settings").mc("uuid"),
             delete("mc_deliveries", "Items waiting in /collect").mc("uuid").hide("item"),
             delete("mc_daily_claims", "Daily rewards").mc("uuid"),
             delete("mc_play_rewards", "Rewards from matches, events and bundles").mc("uuid").hide("reward"),
@@ -137,6 +138,7 @@ public final class PersonalData {
             keep("trade_escrow", "Items in an unfinished trade").mc("uuid").hide("items"),
             ghost("mc_banknotes", "Banknotes").mc("issuer_uuid").mc("redeemed_by"),
             ghost("mc_bounties", "Bounties").mc("target_uuid", "target_name").mc("setter_uuid", "setter_name").mc("closed_by"),
+            ghost("mc_orders", "Buy orders").mc("owner_uuid", "owner_name"),
             ghost("mc_auctions", "Auctions").mc("seller_uuid", "seller_name").mc("bidder_uuid", "bidder_name").mc("buyer_uuid").hide("item"),
             ghost("dc_payments", "Payments from Discord").mc("from_uuid").mc("to_uuid").dc("discord_id"),
             // Game modes
@@ -301,6 +303,7 @@ public final class PersonalData {
         check(db, out, "leads a clan (/clan leader or /clan disband)", "SELECT 1 FROM mc_clan_members WHERE uuid = ? AND role = 'LEADER'", id);
         check(db, out, "leads a faction (/faction leader or /faction disband)", "SELECT 1 FROM mc_faction_members WHERE uuid = ? AND role = 'LEADER'", id);
         check(db, out, "owns an island (/island delete)", "SELECT 1 FROM mc_islands WHERE owner_uuid = ? AND deleted_at IS NULL", id);
+        check(db, out, "has an open order (/order)", "SELECT 1 FROM mc_orders WHERE status = 'OPEN' AND owner_uuid = ?", id);
         check(db, out, "has a running auction or bid", "SELECT 1 FROM mc_auctions WHERE status = 'ACTIVE' AND (seller_uuid = ? OR bidder_uuid = ?)", id, id);
         check(db, out, "has an open bounty, set by them or on them", "SELECT 1 FROM mc_bounties WHERE status = 'OPEN' AND (setter_uuid = ? OR target_uuid = ?)", id, id);
         check(db, out, "has items from an unfinished trade (they get them back when they join)", "SELECT 1 FROM trade_escrow WHERE uuid = ?", id);

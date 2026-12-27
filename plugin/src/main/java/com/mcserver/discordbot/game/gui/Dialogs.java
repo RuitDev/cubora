@@ -58,6 +58,7 @@ public final class Dialogs implements CommandExecutor, Listener {
         private final List<String> body = new ArrayList<>();
         private final List<Button> buttons = new ArrayList<>();
         private Consumer<Player> back;
+        private String close = "Close";
         private int columns = 1;
 
         private Screen(String title) {
@@ -97,6 +98,12 @@ public final class Dialogs implements CommandExecutor, Listener {
             return this;
         }
 
+        /** What the bottom button reads when there is no screen to go back to. */
+        public Screen closeLabel(String label) {
+            close = label;
+            return this;
+        }
+
         public void open(Player player) {
             if (!show(player, this)) chest(player, this);
         }
@@ -119,11 +126,14 @@ public final class Dialogs implements CommandExecutor, Listener {
             Consumer<Component> quiet = answer -> { };
             CommandSender sender = (CommandSender) createSender.invoke(Bukkit.getServer(), quiet);
             MenuManager.close(player);
-            if (!Bukkit.dispatchCommand(sender, "minecraft:dialog show " + player.getUniqueId() + " " + json)) {
+            if (!Bukkit.dispatchCommand(sender, "minecraft:dialog show " + player.getName() + " " + json)) {
+                Bukkit.getLogger().warning("[Cubora] This server refused a menu screen; chest menus from here on.");
                 unsupported = true;
                 return false;
             }
         } catch (ReflectiveOperationException | RuntimeException e) {
+            Bukkit.getLogger().warning("[Cubora] No menu screens on this server, chest menus instead: "
+                    + (e.getCause() == null ? e : e.getCause()));
             unsupported = true; // Older than 1.21.6: chest menus from here on.
             return false;
         }
@@ -154,7 +164,7 @@ public final class Dialogs implements CommandExecutor, Listener {
         }
         if (buttons.isEmpty()) buttons.add(button(map("text", "OK"), width, key, actions, p -> { })); // a screen needs one
         root.put("actions", buttons);
-        root.put("exit_action", button(map("text", Msg.tr(player, screen.back == null ? "Close" : "Back")), 200, key, actions,
+        root.put("exit_action", button(map("text", Msg.tr(player, screen.back == null ? screen.close : "Back")), 200, key, actions,
                 screen.back == null ? p -> { } : screen.back));
         return Json.write(root);
     }

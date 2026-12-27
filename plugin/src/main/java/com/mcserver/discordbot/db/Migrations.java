@@ -1191,6 +1191,23 @@ final class Migrations {
                             + " discord_id TEXT NOT NULL,"
                             + " yes INTEGER NOT NULL,"
                             + " PRIMARY KEY (vote_id, discord_id))"
+            ),
+            // v28: buy orders (/order) and what players switched off for themselves (/settings)
+            List.of(
+                    "CREATE TABLE mc_orders ("
+                            + " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                            + " owner_uuid TEXT NOT NULL,"
+                            + " owner_name TEXT NOT NULL,"
+                            + " material TEXT NOT NULL,"
+                            + " wanted INTEGER NOT NULL,"
+                            + " filled INTEGER NOT NULL,"
+                            + " price_cents INTEGER NOT NULL,"
+                            + " status TEXT NOT NULL,"
+                            + " created_at INTEGER NOT NULL)",
+                    "CREATE TABLE mc_player_prefs ("
+                            + " uuid TEXT NOT NULL,"
+                            + " pref TEXT NOT NULL,"
+                            + " PRIMARY KEY (uuid, pref))"
             )
     );
 

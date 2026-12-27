@@ -37,6 +37,7 @@
     {"id":"economy","name":"Money","text":"Everyone has a balance and can pay others: /balance."},
     {"id":"trade","name":"Trading","text":"Swap items safely with another player: /trade."},
     {"id":"shop","name":"Server shop","text":"Buy and sell items at fixed prices: /shop.","needs":["economy"]},
+    {"id":"orders","name":"Buy orders","text":"Say what you want to buy, others deliver it: /order.","needs":["economy"]},
     {"id":"jobs","name":"Jobs","text":"Earn money by mining, farming or fishing: /jobs.","needs":["economy"]},
     {"id":"chestshops","name":"Chest shops","text":"Players sell from their own chests with a sign.","needs":["economy"]},
     {"id":"auction","name":"Auction house","text":"Sell to the highest bidder: /ah.","needs":["economy"]},
@@ -78,6 +79,7 @@
     {"id":"troll","name":"Troll commands","text":"Harmless pranks for operators: scary sounds, fake lag, chicken rain: /troll."}
   ]},
   {"id":"chaos","name":"Challenges","text":"The wild ideas from videos: hide among the sheep, and sounds you recorded yourself.", "features": [
+    {"id":"veinminer","name":"Vein miner","text":"Sneak to mine a whole ore vein or tree at once."},
     {"id":"sheep","name":"Hide among the sheep","text":"Look like a sheep and don't get found: /sheep."},
     {"id":"sounds","name":"Own sounds","text":"Players hear sounds you recorded, such as your own oink. Record them from the Worlds page."}
   ]},

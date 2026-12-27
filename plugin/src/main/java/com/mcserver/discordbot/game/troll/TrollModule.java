@@ -1,8 +1,7 @@
 package com.mcserver.discordbot.game.troll;
 
 import com.mcserver.discordbot.game.audit.AuditLog;
-import com.mcserver.discordbot.game.gui.Items;
-import com.mcserver.discordbot.game.gui.MenuManager;
+import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.util.Lookup;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.settings.SettingsService;
@@ -26,8 +25,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -144,7 +141,7 @@ public final class TrollModule implements Listener, CommandExecutor, TabComplete
     }
 
     private void usage(CommandSender sender) {
-        Msg.info(sender, "Usage: /troll <player> <sound|song|lag|boom|ban|spin|chickens|vanish|stop>");
+        Msg.info(sender, "Usage: /troll <player> <sound|song|lag|boom|ban|spin|chickens|vanish|lightning|cave|stop>");
     }
 
     private void play(CommandSender sender, Player target, Prank prank, String which) {
@@ -192,6 +189,8 @@ public final class TrollModule implements Listener, CommandExecutor, TabComplete
             case SPIN -> spin(target);
             case CHICKENS -> chickens(target);
             case VANISH -> vanish(target);
+            case LIGHTNING -> lightning(target);
+            case CAVE -> cave(target);
         }
         audit.record(sender.getName(), "troll." + prank.word(), target.getName(), "");
         Msg.ok(sender, "Pranked " + target.getName() + ": " + prank.word() + ".");
@@ -323,6 +322,23 @@ public final class TrollModule implements Listener, CommandExecutor, TabComplete
         }, settings.getInt("troll.vanish-seconds") * TICKS));
     }
 
+    /** Only the flash and the thunder: no fire, no damage. */
+    private void lightning(Player p) {
+        p.getWorld().strikeLightningEffect(p.getLocation().add(random.nextDouble() * 4 - 2, 0, random.nextDouble() * 4 - 2));
+    }
+
+    private void cave(Player p) {
+        UUID uuid = p.getUniqueId();
+        int[] left = {12};
+        running.put(uuid, Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!p.isOnline() || --left[0] < 0) {
+                cancel(uuid);
+                return;
+            }
+            p.playSound(p.getLocation(), "ambient.cave", SoundCategory.MASTER, 1f, 0.6f + random.nextFloat());
+        }, 0L, 12L));
+    }
+
     /** On the ground and on their own feet: the only time it is safe to move somebody. */
     @SuppressWarnings("deprecation") // isOnGround is what the client says; here that is good enough
     private static boolean standing(Player p) {
@@ -341,70 +357,61 @@ public final class TrollModule implements Listener, CommandExecutor, TabComplete
     // ---- menus: who, then what, then which one
 
     private void choosePlayer(Player staff) {
-        List<MenuManager.Entry> entries = new ArrayList<>();
+        Dialogs.Screen screen = Dialogs.screen("Troll whom?").columns(2);
         for (Player target : Bukkit.getOnlinePlayers()) {
             if (!staff.canSee(target)) continue;
             UUID id = target.getUniqueId();
-            ItemStack head = Items.make(Material.PLAYER_HEAD, 1, "§e" + target.getName(), List.of("§7Click to choose a prank"));
-            if (head.getItemMeta() instanceof SkullMeta skull) {
-                skull.setOwningPlayer(target);
-                head.setItemMeta(skull);
-            }
-            entries.add(new MenuManager.Entry(head, click -> {
+            screen.button(target.getName(), Material.PLAYER_HEAD, p -> {
                 Player now = Bukkit.getPlayer(id);
-                if (now != null) choosePrank(staff, now);
-                else staff.closeInventory();
-            }));
+                if (now != null) choosePrank(p, now);
+            });
         }
-        entries.add(stopEntry(staff));
-        MenuManager.openPaged(staff, "Troll whom?", entries, 0);
+        screen.button("Stop all pranks", Material.BARRIER, this::stopFor).open(staff);
     }
 
     private void choosePrank(Player staff, Player target) {
         UUID id = target.getUniqueId();
-        List<MenuManager.Entry> entries = new ArrayList<>();
+        Dialogs.Screen screen = Dialogs.screen("Troll " + target.getName()).columns(2);
         for (Prank prank : Prank.values()) {
             if (!settings.getBoolean(prank.key())) continue;
             boolean more = prank == Prank.SOUND || prank == Prank.SONG;
-            entries.add(new MenuManager.Entry(Items.make(Material.valueOf(prank.icon()), 1, "§e" + prank.word(),
-                    more ? List.of("§7" + prank.description(), "§eClick to choose which") : List.of("§7" + prank.description())), click -> {
-                Player now = Bukkit.getPlayer(id);
-                if (now == null) staff.closeInventory();
-                else if (more) chooseWhich(staff, now, prank);
-                else play(staff, now, prank, null); // the menu stays, for the next prank
-            }));
+            screen.button(Character.toUpperCase(prank.word().charAt(0)) + prank.word().substring(1), prank.description(),
+                    Material.valueOf(prank.icon()), p -> {
+                        Player now = Bukkit.getPlayer(id);
+                        if (now == null) return;
+                        if (more) chooseWhich(p, now, prank);
+                        else {
+                            play(p, now, prank, null);
+                            choosePrank(p, now); // the screen comes back, for the next prank
+                        }
+                    });
         }
-        entries.add(new MenuManager.Entry(Items.make(Material.ARROW, 1, "§7Somebody else", List.of()), click -> choosePlayer(staff)));
-        entries.add(stopEntry(staff));
-        MenuManager.openPaged(staff, "Troll " + target.getName(), entries, 0);
+        screen.button("Stop all pranks", Material.BARRIER, this::stopFor).back(this::choosePlayer).open(staff);
     }
 
     private void chooseWhich(Player staff, Player target, Prank prank) {
         UUID id = target.getUniqueId();
         List<String> names = prank == Prank.SOUND ? SOUND_NAMES : java.util.Arrays.stream(Tune.values()).map(Tune::word).toList();
-        List<MenuManager.Entry> entries = new ArrayList<>();
+        Dialogs.Screen screen = Dialogs.screen("Which " + prank.word() + "?").columns(3);
         for (String name : names) {
-            entries.add(new MenuManager.Entry(Items.make(prank == Prank.SOUND ? Material.NOTE_BLOCK : Material.JUKEBOX, 1, "§e" + name, List.of()), click -> {
+            screen.button(name, prank == Prank.SOUND ? Material.NOTE_BLOCK : Material.JUKEBOX, p -> {
                 Player now = Bukkit.getPlayer(id);
-                if (now != null) play(staff, now, prank, name);
-                else staff.closeInventory();
-            }));
+                if (now == null) return;
+                play(p, now, prank, name);
+                chooseWhich(p, now, prank);
+            });
         }
-        entries.add(new MenuManager.Entry(Items.make(Material.ARROW, 1, "§7Back", List.of()), click -> {
+        screen.back(p -> {
             Player now = Bukkit.getPlayer(id);
-            if (now != null) choosePrank(staff, now);
-            else choosePlayer(staff);
-        }));
-        MenuManager.openPaged(staff, "Which " + prank.word() + "?", entries, 0);
+            if (now != null) choosePrank(p, now);
+            else choosePlayer(p);
+        }).open(staff);
     }
 
-    private MenuManager.Entry stopEntry(Player staff) {
-        return new MenuManager.Entry(Items.make(Material.BARRIER, 1, "§cStop all pranks", List.of()), click -> {
-            staff.closeInventory();
-            if (!staff.hasPermission(USE)) return;
-            stopAll();
-            Msg.ok(staff, "All pranks stopped.");
-        });
+    private void stopFor(Player staff) {
+        if (!staff.hasPermission(USE)) return;
+        stopAll();
+        Msg.ok(staff, "All pranks stopped.");
     }
 
     // ---- events

@@ -6,7 +6,7 @@ import java.util.List;
 public final class ExtraModules {
 
     /** Ids in registration order. */
-    public static final List<String> IDS = List.of("groups", "chestshops", "worlds", "hub", "twists", "manhunt", "oneblock", "sheep", "troll", "sounds", "login", "skins", "oldcombat", "mainrules", "unlocks");
+    public static final List<String> IDS = List.of("groups", "chestshops", "worlds", "hub", "twists", "manhunt", "oneblock", "sheep", "troll", "sounds", "login", "skins", "oldcombat", "mainrules", "unlocks", "orders", "veinminer");
 
     private ExtraModules() { }
 
@@ -27,7 +27,7 @@ public final class ExtraModules {
         module(r, "worlds", "Worlds", "Several worlds on one server, each with its own features, rules and items: /worlds.");
         bool(r, "worlds.lobby", true, "The first extra world also switches on the hub and builds it.");
         bool(r, "worlds.separate-items", true, "Every world has its own items, ender chest, XP and health. Creative worlds always do.");
-        bool(r, "worlds.show-mode", true, "The player list shows who is in which world, and a title says where you arrive.");
+        bool(r, "worlds.show-mode", false, "The player list shows who is in which world, and a title says where you arrive.");
 
         bool(r, "worlds.tab-own-world", false, "The player list shows only who is in the same world. Off: everyone on the server.");
 
@@ -89,6 +89,8 @@ public final class ExtraModules {
         bool(r, "troll.ban", true, "A fake ban message, followed by \"just kidding\".");
         bool(r, "troll.spin", true, "Their view spins round for a moment.");
         bool(r, "troll.chickens", true, "Baby chickens rain on them and vanish again.");
+        bool(r, "troll.lightning", true, "Lightning strikes beside them: flash and thunder only, no fire and no damage.");
+        bool(r, "troll.cave", true, "Cave noises, again and again for a few seconds.");
         bool(r, "troll.vanish", true, "Their things disappear for a few seconds and come back. Nothing is lost.");
         integer(r, "troll.vanish-seconds", 5, 1, 30, "How long their things are gone.");
         integer(r, "troll.lag-seconds", 10, 2, 60, "How long fake lag lasts.");
@@ -121,6 +123,15 @@ public final class ExtraModules {
             integer(r, s.key(), s.usual, 0, 365, s.label + ": the day it unlocks (1 = from the start, 0 = never).");
         }
         bool(r, "unlocks.minecraft-days", false, "Count days of Minecraft (20 minutes each, only while the server runs) instead of real days.");
+
+        module(r, "orders", "Buy orders", "Players say what they want to buy and for how much, others deliver it: /order.");
+        integer(r, "orders.max-per-player", 5, 1, 100, "Open orders one player can have.");
+        r.requires("orders", "economy");
+
+        module(r, "veinminer", "Vein miner", "Sneak and break one ore or log, and the whole vein or trunk comes with it.");
+        bool(r, "veinminer.ores", true, "Ore veins, with a pickaxe.");
+        bool(r, "veinminer.trees", true, "Tree trunks, with an axe.");
+        integer(r, "veinminer.max-blocks", 64, 2, 256, "Most blocks broken at once.");
     }
 
     private static void module(ModuleRegistry r, String id, String name, String description) {

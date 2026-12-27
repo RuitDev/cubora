@@ -49,6 +49,10 @@ public final class TpaService implements Listener {
             Msg.err(sender, "You can't send a request while either of you is dead.");
             return;
         }
+        if (!com.mcserver.discordbot.game.prefs.Prefs.on(target.getUniqueId(), com.mcserver.discordbot.game.prefs.Prefs.TPA)) {
+            Msg.err(sender, target.getName() + " takes no teleport requests.");
+            return;
+        }
         // /tpa moves the sender, so the sender's own /tpa cooldown applies now. For /tpahere the target moves and
         // their cooldown is checked when they accept.
         if (type == TpaRegistry.Type.TPA && !teleports.checkCooldown(sender, "tpa")) return;

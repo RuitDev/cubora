@@ -77,10 +77,10 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
         for (AuctionStore.Settled s : done) {
             if (s.winner() != null) {
                 progression.add(s.seller(), Counters.AUCTION_SALES, 1);
-                progression.tell(s.seller(), "§a[Auction] Your " + s.summary() + " sold for " + fmt(s.price()) + ".");
-                progression.tell(s.winner(), "§a[Auction] You won " + s.summary() + ". Collect it with /collect.");
+                alert(s.seller(), "§a[Auction] Your " + s.summary() + " sold for " + fmt(s.price()) + ".");
+                alert(s.winner(), "§a[Auction] You won " + s.summary() + ". Collect it with /collect.");
             } else {
-                progression.tell(s.seller(), "§7[Auction] Your " + s.summary() + " did not sell. It is waiting in /collect.");
+                alert(s.seller(), "§7[Auction] Your " + s.summary() + " did not sell. It is waiting in /collect.");
             }
         }
     }
@@ -91,6 +91,11 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
 
     private String fmt(long cents) {
         return Money.format(cents, config.currencySymbol());
+    }
+
+    /** Says something about an auction, unless the player switched those off in /settings. Any thread. */
+    private void alert(java.util.UUID to, String message) {
+        if (com.mcserver.discordbot.game.prefs.Prefs.on(to, com.mcserver.discordbot.game.prefs.Prefs.AUCTION_ALERTS)) progression.tell(to, message);
     }
 
     @Override
@@ -259,7 +264,7 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
             AuctionStore.Result r = store.buy(listing, id, tax, now());
             if (r.ok() && l != null) {
                 progression.add(l.seller(), Counters.AUCTION_SALES, 1);
-                progression.tell(l.seller(), "§a[Auction] " + player.getName() + " bought your " + l.summary() + " for " + fmt(l.price()) + ".");
+                alert(l.seller(), "§a[Auction] " + player.getName() + " bought your " + l.summary() + " for " + fmt(l.price()) + ".");
             }
             return r;
         }, r -> {
@@ -292,7 +297,7 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
             AuctionStore.Listing before = store.find(listing);
             AuctionStore.Result r = store.bid(listing, id, player.getName(), amount, step, now(), 60);
             if (r.ok() && before != null && before.bidder() != null && !before.bidder().equals(id)) {
-                progression.tell(before.bidder(), "§e[Auction] You were outbid on " + before.summary() + " (#" + listing + "). Your "
+                alert(before.bidder(), "§e[Auction] You were outbid on " + before.summary() + " (#" + listing + "). Your "
                         + fmt(before.bid()) + " was refunded.");
             }
             return r;

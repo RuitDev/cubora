@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Menus, shop and orders
+- Menus are drawn as Minecraft's own button screens (1.21.6 and newer; older servers get a framed chest menu).
+- `/settings` is now for every player: switch public chat, alerts, sounds, teleport requests, payments, vein miner and the panel on or off. Operators reach the server's settings from there.
+- New: buy orders (`/order`), off until switched on.
+- New: vein miner (sneak and break an ore or log), off until switched on.
+- New "Crystal SMP" server profile. The shop of a new server has categories, with a Crystal gear one.
+- `/troll` has lightning and cave noises, and the launcher's Players page can troll too.
+- `/youtube`, `/tiktok`, `/instagram`, `/discord` and `/github` link to Cubora; the player list says "Made with Cubora".
+- The "link your Discord" question is a screen you can skip with one click.
+- The owner sees one rank in front of their name, not two.
+- The world's name is no longer shown on arrival unless you switch `worlds.show-mode` on.
+
 ## [1.0.0-beta.8] - 2026-12-26
 
 Fixes for sharing and sign-in, new challenges, and clearer setup. Still a **beta**: keep backups.

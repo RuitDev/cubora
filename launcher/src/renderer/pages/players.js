@@ -51,6 +51,28 @@ function showCode(name, code) {
   });
 }
 
+/** The pranks of /troll, as the plugin names them. */
+const TROLLS = [['lightning', 'Lightning'], ['cave', 'Cave noises'], ['sound', 'Scary sound'], ['song', 'Little song'], ['lag', 'Fake lag'],
+  ['boom', 'Fake explosion'], ['ban', 'Fake ban'], ['spin', 'Spin around'], ['chickens', 'Chicken rain'], ['vanish', 'Hide their things']];
+
+/** Harmless pranks on whoever is playing, sent as console commands. */
+function trollPanel() {
+  const { server, features } = app.state;
+  const module = features?.find((one) => one.id === 'troll');
+  if (!module) return null;
+  if (module.status !== 'on') {
+    return h('div.panel', h('div.line', h('div', h('h2', 'Troll your friends'), h('p.help', 'Harmless pranks: lightning, cave noises, chicken rain and more.')),
+      h('button', { id: 'troll-on', onclick: () => changeFeature('troll.enabled', true) }, 'Switch on')));
+  }
+  const names = server.players.map((player) => player.name);
+  const target = names.includes(app.values.trollWho) ? app.values.trollWho : names[0];
+  return h('div.panel', h('h2', 'Troll your friends'),
+    !target ? h('p.help', 'Nobody is playing right now.') : [
+      h('div.row', names.map((name) => h(`button.small${name === target ? '.primary' : ''}`, { onclick: () => { app.values.trollWho = name; render(); } }, name))),
+      h('div.row', TROLLS.map(([word, label]) => h('button.small', { id: `troll-${word}`, onclick: (event) => act(event, () => call('command', `troll ${target} ${word}`)) }, label)),
+        h('button.small', { onclick: (event) => act(event, () => call('command', 'troll stop')) }, 'Stop all'))]);
+}
+
 function playersPage() {
   const { server, whitelist, operators, banned, everyone, settings } = app.state;
   const closed = settings['white-list'] === 'true';
@@ -110,5 +132,6 @@ function playersPage() {
         onchange: (event) => act(null, () => call('saveSettings', { 'white-list': event.target.checked })) })),
     h('form.row', { onsubmit: add }, typedHead(), h('input', { id: 'friend', placeholder: "A friend's Minecraft name", maxLength: 17, value: app.values.friend || '', oninput: (e) => friendTyped(e.target.value) }), h('button', 'Add'))),
     passwords && h('p.hint', 'Everyone logs in with their own password. Operators need a code for their first one, and so does who forgot theirs: ', h('b', 'Password code'), server.state === 'running' ? '.' : ', once the server is on.'),
-    h('div.panel', ordered.length ? h('ul.people', ordered.map(row)) : h('p.help', 'Nobody yet. Add your friends by their Minecraft name.')));
+    h('div.panel', ordered.length ? h('ul.people', ordered.map(row)) : h('p.help', 'Nobody yet. Add your friends by their Minecraft name.')),
+    trollPanel());
 }

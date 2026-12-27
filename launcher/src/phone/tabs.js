@@ -54,7 +54,7 @@ function peopleTab() {
     !helper() && row({ id: 'all-players', picture: icon('shield'), name: 'Who may join', note: 'Whitelist, operators, bans', onclick: () => go('players') }));
 }
 
-const PRANKS = [['sound', 'Scary sound'], ['lag', 'Fake lag'], ['boom', 'Fake explosion'], ['ban', 'Fake ban'], ['spin', 'Spin'], ['chickens', 'Chicken rain'], ['vanish', 'Things gone'], ['song', 'Song'], ['stop', 'Stop']];
+const PRANKS = [['lightning', 'Lightning'], ['cave', 'Cave noises'], ['sound', 'Scary sound'], ['lag', 'Fake lag'], ['boom', 'Fake explosion'], ['ban', 'Fake ban'], ['spin', 'Spin'], ['chickens', 'Chicken rain'], ['vanish', 'Things gone'], ['song', 'Song'], ['stop', 'Stop']];
 
 function playerSheet(name) {
   const others = app.state.server.players.map((one) => one.name).filter((one) => one !== name);

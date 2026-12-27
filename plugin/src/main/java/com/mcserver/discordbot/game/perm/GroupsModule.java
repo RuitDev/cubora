@@ -110,6 +110,7 @@ public final class GroupsModule implements CommandExecutor, TabCompleter, Listen
     }
 
     public void start() {
+        running = this;
         book = store.load();
         aside = luckPerms();
         if (aside) plugin.getLogger().info("LuckPerms is installed, so Cubora's own permission groups grant nothing. Use LuckPerms for groups.");
@@ -119,6 +120,7 @@ public final class GroupsModule implements CommandExecutor, TabCompleter, Listen
     }
 
     public void stop() {
+        running = null;
         if (sweeper != null) sweeper.cancel();
         sweeper = null;
         for (UUID u : List.copyOf(badges.keySet())) {
@@ -193,6 +195,14 @@ public final class GroupsModule implements CommandExecutor, TabCompleter, Listen
         apply(p);
         Msg.ok(p, "You run this server, so you have the Owner rank now.");
     }
+
+    /** True while the player wears the owner's mark, which is the one rank shown then. Any thread. */
+    public static boolean ownerMarked(UUID u) {
+        GroupsModule now = running;
+        return now != null && now.label(u) != null;
+    }
+
+    private static volatile GroupsModule running;
 
     /** The owner's prefix as it is shown, or null for everyone else. Any thread. */
     private Component label(UUID u) {

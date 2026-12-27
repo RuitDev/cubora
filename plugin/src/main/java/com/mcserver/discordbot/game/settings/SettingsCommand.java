@@ -39,6 +39,13 @@ public final class SettingsCommand implements CommandExecutor, TabCompleter {
     private final Supplier<DiscordSettings> discord;
     private final SettingsMenus.Background background;
 
+    /** What a player who types plain {@code /settings} gets; managers reach the server's settings from there. */
+    private java.util.function.Consumer<Player> playerMenu;
+
+    public void playerMenu(java.util.function.Consumer<Player> open) {
+        playerMenu = open;
+    }
+
     /** @param discord gives null while the bot is not set up */
     public SettingsCommand(SettingsAdmin admin, SettingsMenus menus, Supplier<DiscordSettings> discord, SettingsMenus.Background background) {
         this.admin = admin;
@@ -49,6 +56,10 @@ public final class SettingsCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length == 0 && sender instanceof Player player && playerMenu != null) {
+            playerMenu.accept(player);
+            return true;
+        }
         if (!sender.hasPermission(SettingsMenus.PERMISSION)) {
             Msg.raw(sender, "§cYou don't have permission.");
             return true;

@@ -97,16 +97,35 @@ public final class ShopModule implements CommandExecutor, TabCompleter {
             Msg.err(sender, "The shop has nothing for sale yet.");
             return true;
         }
-        MenuManager.open(player, MenuManager.paged("Server shop", () -> entries(player)));
+        List<String> categories = categories();
+        if (categories.size() < 2) MenuManager.open(player, MenuManager.paged("Server shop", () -> entries(player, null)));
+        else MenuManager.open(player, MenuManager.framed("Server shop", () -> categoryEntries(player)));
         return true;
     }
 
-    private List<MenuManager.Entry> entries(Player player) {
+    private List<String> categories() {
+        return catalog().stream().map(ShopCatalog.Item::category).distinct().toList();
+    }
+
+    private List<MenuManager.Entry> categoryEntries(Player player) {
+        List<MenuManager.Entry> out = new ArrayList<>();
+        for (String category : categories()) {
+            String name = category.isEmpty() ? "Other" : category;
+            Material icon = Material.matchMaterial(catalog().stream().filter(i -> i.category().equals(category)).findFirst().orElseThrow().material());
+            out.add(new MenuManager.Entry(Items.make(icon, "§a" + name),
+                    e -> MenuManager.push(player, MenuManager.paged(name, () -> entries(player, category)))));
+        }
+        return out;
+    }
+
+    /** @param category null for everything */
+    private List<MenuManager.Entry> entries(Player player, String category) {
         long tax = settings.getInt("shop.sell-tax-percent");
         boolean buying = settings.getBoolean("shop.buy");
         boolean selling = settings.getBoolean("shop.sell");
         List<MenuManager.Entry> out = new ArrayList<>();
         for (ShopCatalog.Item item : catalog()) {
+            if (category != null && !item.category().equals(category)) continue;
             Material material = Material.matchMaterial(item.material());
             List<String> lore = new ArrayList<>();
             if (buying && item.buyable()) lore.add("§7Buy: §a" + fmt(item.buyCents()) + " §8(left-click 1, shift 64)");

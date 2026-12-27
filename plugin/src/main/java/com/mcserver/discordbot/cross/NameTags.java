@@ -140,6 +140,15 @@ public final class NameTags extends ListenerAdapter implements Listener {
             leaveTeam(player.getName());
             return;
         }
+        // The owner's mark is the higher rank: one is enough.
+        if (!tag.label().isEmpty() && com.mcserver.discordbot.game.perm.GroupsModule.ownerMarked(uuid)) {
+            tag = new Tag("", tag.rgb(), "", tag.inCall());
+            if (!tag.inCall()) {
+                shown.remove(uuid);
+                leaveTeam(player.getName());
+                return;
+            }
+        }
         shown.put(uuid, tag);
         // The display name, so a /nick stays.
         Component name = LegacyComponentSerializer.legacySection().deserialize(player.getDisplayName());
