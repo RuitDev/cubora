@@ -316,7 +316,7 @@ function addWorldPanel(adding) {
     kind && h('div.panel.form',
       own && h('div.field', h('span.label', 'Your world'), worldPicker(adding.world, (world) => change({ world }))),
       field('Name', h('input', { id: 'new-world-name', maxLength: 32, value: adding.name ?? kind.name, oninput: (e) => { adding.name = e.target.value; } })),
-      kind.id === 'fun' && h('div.field', h('span.label', 'What is different?', tip('With nothing chosen, a new one is drawn from time to time.')), twistChips(adding.twists || [], (twists) => change({ twists }))),
+      kind.id === 'fun' && h('div.field', h('span.label', 'What is different?', tip('With nothing chosen, players pick one in the game: /challenge.')), twistChips(adding.twists || [], (twists) => change({ twists }))),
       kind.category !== 'games' && h('div.field', h('span.label', 'Also in it'), extraChips(kind.id, adding.features || [], (features) => change({ features })))),
     h('div.row.end', h('button', { type: 'button', onclick: () => { app.values.addWorld = null; render(); } }, 'Cancel'),
       h('button.primary', { id: 'make-world', disabled: Boolean(busy) || !kind }, server.state === 'stopped' ? 'Make it at the next start' : 'Make the world')));
