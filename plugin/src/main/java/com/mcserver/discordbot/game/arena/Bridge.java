@@ -12,14 +12,17 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
+import org.bukkit.entity.Fireball;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.entity.TNTPrimed;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.util.BoundingBox;
+import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -30,7 +33,8 @@ import java.util.function.Consumer;
 
 /**
  * Two islands over nothing and the blocks to get across. In a duel a goal is standing on the other side's patch; alone
- * it is practice against the clock. Nobody dies: who falls or is beaten starts again on their island. Main thread only.
+ * it is practice against the clock. A fireball duel is played here too: a point for every time the other one falls.
+ * Nobody dies: who falls or is beaten starts again on their island. Main thread only.
  */
 final class Bridge {
 
@@ -45,6 +49,8 @@ final class Bridge {
     private final int x;
     private final boolean practice;
     private final int goals;
+    /** The kit of a fireball duel, null when this is about bridging. */
+    private final FireKit fire;
     /** The first is red at the low end, the second blue. */
     private final List<UUID> ids = new ArrayList<>();
     private final Set<UUID> inside = new HashSet<>();
@@ -56,7 +62,8 @@ final class Bridge {
     private long since;
     private int entering;
 
-    Bridge(Plugin plugin, PlayerKeeper keeper, World world, int x, boolean practice, int goals, List<Player> players, Consumer<Bridge> done) {
+    Bridge(Plugin plugin, PlayerKeeper keeper, World world, int x, boolean practice, int goals, FireKit fire, List<Player> players, Consumer<Bridge> done) {
+        this.fire = fire;
         this.plugin = plugin;
         this.keeper = keeper;
         this.world = world;
@@ -86,7 +93,8 @@ final class Bridge {
                     p.setGameMode(GameMode.SURVIVAL);
                     p.setAllowFlight(false);
                     respawn(p);
-                    Msg.info(p, practice ? "Build across to the gold. /duels leave ends the practice."
+                    if (fire != null) Msg.info(p, "Knock them off. First to " + goals + " wins. /duels leave ends it.");
+                    else Msg.info(p, practice ? "Build across to the gold. /duels leave ends the practice."
                             : "Build across and stand on their colour. First to " + goals + " wins. /duels leave ends it.");
                     since = System.currentTimeMillis();
                 } else if (ok) {
@@ -106,6 +114,7 @@ final class Bridge {
                     for (int y = Y - 2; y <= Y + 6; y++) world.getBlockAt(cx + dx, y, dz).setType(y == Y ? Material.SMOOTH_STONE : Material.AIR, false);
                 }
             }
+            if (fire != null) continue;
             // The patch at the far end of the island, seen from the middle.
             for (int dz = -1; dz <= 1; dz++) {
                 for (int dx = 2; dx <= 4; dx++) {
@@ -133,8 +142,13 @@ final class Bridge {
         p.setSaturation(5);
         p.setFireTicks(0);
         Material wool = end == 0 ? Material.RED_WOOL : Material.BLUE_WOOL;
-        if (!practice) p.getInventory().addItem(new ItemStack(Material.IRON_SWORD), new ItemStack(Material.BOW), new ItemStack(Material.SHEARS),
-                new ItemStack(Material.ARROW, 4));
+        if (fire != null) {
+            fire.give(p);
+            p.getInventory().addItem(new ItemStack(Material.SHEARS));
+        } else if (!practice) {
+            p.getInventory().addItem(new ItemStack(Material.IRON_SWORD), new ItemStack(Material.BOW), new ItemStack(Material.SHEARS),
+                    new ItemStack(Material.ARROW, 4));
+        }
         p.getInventory().addItem(new ItemStack(wool, 64), new ItemStack(wool, 64), new ItemStack(wool, 64));
         if (practice) return;
         Material[] pieces = {Material.LEATHER_BOOTS, Material.LEATHER_LEGGINGS, Material.LEATHER_CHESTPLATE, Material.LEATHER_HELMET};
@@ -149,15 +163,20 @@ final class Bridge {
     void tick() {
         if (over || entering > 0) return;
         ticks++;
+        if (fire != null && ticks % 60 == 0) {
+            for (Player p : here()) if (!p.getInventory().containsAtLeast(new ItemStack(Material.FIRE_CHARGE), fire.charges)) p.getInventory().addItem(new ItemStack(Material.FIRE_CHARGE));
+        }
         for (UUID u : ids) {
             Player p = Bukkit.getPlayer(u);
             if (p == null || !inside.contains(u)) continue;
             Location at = p.getLocation();
             if (at.getWorld() != world || at.getY() < Y - 10 || at.getX() < x - 20 || at.getX() > x + LENGTH + 20 || Math.abs(at.getZ()) > 20) {
                 if (practice) reset();
-                respawn(p);
+                beaten(p);
+                if (over) return;
                 continue;
             }
+            if (fire != null) continue;
             if (!onGoal(at, 1 - end(p))) continue;
             if (practice) {
                 Msg.ok(p, "Across in " + Match.seconds(System.currentTimeMillis() - since) + ".");
@@ -187,6 +206,18 @@ final class Bridge {
         return n == null ? "?" : n;
     }
 
+    /** Fell or out of health: in a fireball duel a point for the other one. */
+    void beaten(Player p) {
+        Player other = fire == null ? null : Bukkit.getPlayer(ids.get(1 - end(p)));
+        if (other == null) respawn(p);
+        else score(other);
+    }
+
+    /** True in a fireball duel. */
+    boolean blasting() {
+        return fire != null;
+    }
+
     private void score(Player by) {
         int end = end(by);
         score[end]++;
@@ -204,6 +235,44 @@ final class Bridge {
         if (over || b.getWorld() != world || b.getX() < x - 4 || b.getX() > x + LENGTH + 4 || b.getY() < Y - 4 || b.getY() > Y + 6 || Math.abs(b.getZ()) > 6) return false;
         // Not on the spots where players appear.
         return !(b.getY() > Y && b.getZ() == 0 && (b.getX() == x || b.getX() == x + LENGTH));
+    }
+
+    /** Throws the fire charge in their hand. */
+    void shoot(Player p) {
+        if (over || fire == null || entering > 0 || p.hasCooldown(Material.FIRE_CHARGE)) return;
+        ItemStack held = p.getInventory().getItemInMainHand();
+        held.setAmount(held.getAmount() - 1);
+        p.setCooldown(Material.FIRE_CHARGE, 10);
+        Fireball ball = p.launchProjectile(Fireball.class);
+        ball.setDirection(p.getLocation().getDirection());
+        ball.setYield(2);
+        ball.setIsIncendiary(false);
+    }
+
+    /** Lights a block of TNT from their hand instead of placing it. */
+    void light(Player p, Block at) {
+        ItemStack held = p.getInventory().getItemInMainHand();
+        if (held.getType() == Material.TNT) held.setAmount(held.getAmount() - 1);
+        world.spawn(at.getLocation().add(0.5, 0, 0.5), TNTPrimed.class, tnt -> {
+            tnt.setFuseTicks(40);
+            tnt.setSource(p);
+        });
+    }
+
+    /** Throws everyone near a blast away from it, the one who caused it too, so they can leap with it. */
+    void blast(Location from) {
+        List<Player> near = here();
+        // A tick later, over the game's own push.
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            for (Player p : near) {
+                if (over || !p.isOnline() || p.getWorld() != from.getWorld()) continue;
+                Vector away = p.getLocation().add(0, 1, 0).toVector().subtract(from.toVector());
+                double far = away.length();
+                if (far >= 5 || far < 0.01) continue;
+                double power = 1.6 * (1 - far / 6);
+                p.setVelocity(away.normalize().multiply(power).setY(Math.max(0.5, power * 0.8)));
+            }
+        });
     }
 
     void placed(Block b) {
@@ -236,7 +305,7 @@ final class Bridge {
         inside.clear();
         reset();
         BoundingBox box = new BoundingBox(x - 20, Y - 20, -20, x + LENGTH + 20, Y + 20, 20);
-        if (plugin.isEnabled()) world.getNearbyEntities(box, e -> e instanceof Item || e instanceof Projectile).forEach(org.bukkit.entity.Entity::remove);
+        if (plugin.isEnabled()) world.getNearbyEntities(box, e -> e instanceof Item || e instanceof Projectile || e instanceof TNTPrimed).forEach(org.bukkit.entity.Entity::remove);
         done.accept(this);
     }
 }

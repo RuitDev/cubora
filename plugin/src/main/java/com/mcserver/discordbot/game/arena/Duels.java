@@ -3,7 +3,6 @@ package com.mcserver.discordbot.game.arena;
 import com.mcserver.discordbot.game.combat.CombatStyle;
 import com.mcserver.discordbot.game.group.AskLimits;
 import com.mcserver.discordbot.game.group.Clickable;
-import com.mcserver.discordbot.game.gui.MenuManager;
 import com.mcserver.discordbot.game.mode.ModeWorlds;
 import com.mcserver.discordbot.game.util.Lookup;
 import com.mcserver.discordbot.game.util.Msg;
@@ -34,10 +33,11 @@ final class Duels {
     /** Far enough apart that nobody sees or reaches another match. */
     private static final int APART = 300;
 
-    /** What two players must agree on. {@code kit} is null for a bridge duel. */
-    private record Choice(DuelKit kit, boolean old) {
+    /** What two players must agree on. A bridge duel has neither kit, a fireball duel only {@code fire}. */
+    private record Choice(DuelKit kit, FireKit fire, boolean old) {
         String label() {
-            return (kit == null ? "Bridge duel" : kit.label + " duel") + ", " + (old ? "1.8" : "modern") + " combat";
+            String what = kit != null ? kit.label + " duel" : fire != null ? "Fireball duel (" + fire.label + ")" : "Bridge duel";
+            return what + ", " + (old ? "1.8" : "modern") + " combat";
         }
     }
 
@@ -91,6 +91,10 @@ final class Duels {
         return settings.getBoolean("arenas.bridge-practice");
     }
 
+    private boolean fireball() {
+        return settings.getBoolean("arenas.fireball-duel");
+    }
+
     void command(Player p, String[] args) {
         if (!p.hasPermission(ArenasModule.PLAY)) {
             Msg.err(p, "You don't have permission to play in arenas.");
@@ -99,9 +103,9 @@ final class Duels {
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
             case "" -> {
-                DuelScreen main = DuelScreen.main(duel(), bridgeDuel(), practice());
+                DuelScreen main = DuelScreen.main(duel(), bridgeDuel(), practice(), fireball());
                 if (main.options().isEmpty()) Msg.info(p, "Every kind of duel is switched off.");
-                else MenuManager.open(p, DuelDraw.page(main));
+                else DuelDraw.open(p, main);
             }
             case "leave" -> leave(p);
             case "practice" -> practise(p);
@@ -115,37 +119,42 @@ final class Duels {
         return args.length == 1 ? Lookup.matching(List.of("practice", "leave", "accept", "deny"), args) : List.of();
     }
 
-    /** {@code duel <kit> <old|modern>} or {@code bridge <old|modern>}, then for a challenge a name. */
+    /** {@code duel <kit>}, {@code fireball <kit>} or {@code bridge}, then {@code old|modern}, then for a challenge a name. */
     private void choose(Player p, String sub, String[] args) {
-        boolean bridge = args.length > 1 && args[1].equalsIgnoreCase("bridge");
-        if (args.length < 2 || !bridge && !args[1].equalsIgnoreCase("duel")) return;
-        if (bridge ? !bridgeDuel() : !duel()) {
+        String mode = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
+        if (!List.of("duel", "bridge", "fireball").contains(mode)) return;
+        if (!(mode.equals("duel") ? duel() : mode.equals("bridge") ? bridgeDuel() : fireball())) {
             Msg.err(p, "That is switched off.");
             return;
         }
         int next = 2;
         DuelKit kit = null;
-        if (!bridge) {
+        FireKit fire = null;
+        if (!mode.equals("bridge")) {
             if (args.length == next) {
-                if (sub.equals("pick")) MenuManager.push(p, DuelDraw.page(DuelScreen.kits()));
+                if (sub.equals("pick")) DuelDraw.open(p, mode.equals("duel") ? DuelScreen.kits() : DuelScreen.fireKits());
                 return;
             }
-            for (DuelKit k : DuelKit.values()) if (k.id().equalsIgnoreCase(args[next])) kit = k;
-            if (kit == null) return;
+            if (mode.equals("duel")) {
+                for (DuelKit k : DuelKit.values()) if (k.id().equalsIgnoreCase(args[next])) kit = k;
+            } else {
+                for (FireKit k : FireKit.values()) if (k.id().equalsIgnoreCase(args[next])) fire = k;
+            }
+            if (kit == null && fire == null) return;
             next++;
         }
-        String so = bridge ? "bridge" : "duel " + kit.id();
+        String so = kit != null ? "duel " + kit.id() : fire != null ? "fireball " + fire.id() : "bridge";
         if (args.length == next) {
-            if (sub.equals("pick")) MenuManager.push(p, DuelDraw.page(DuelScreen.styles(so)));
+            if (sub.equals("pick")) DuelDraw.open(p, DuelScreen.styles(so));
             return;
         }
-        Choice choice = new Choice(kit, args[next].equalsIgnoreCase("old"));
+        Choice choice = new Choice(kit, fire, args[next].equalsIgnoreCase("old"));
         so += " " + (choice.old() ? "old" : "modern");
         switch (sub) {
             case "pick" -> {
                 List<String> others = new ArrayList<>();
                 for (Player o : Bukkit.getOnlinePlayers()) if (o != p && p.canSee(o) && arenas.refusal(o) == null) others.add(o.getName());
-                MenuManager.push(p, DuelDraw.page(DuelScreen.opponents(so, others)));
+                DuelDraw.open(p, DuelScreen.opponents(so, others));
             }
             case "queue" -> queue(p, choice);
             default -> challenge(p, choice, args.length > next + 1 ? args[next + 1] : "");
@@ -231,7 +240,7 @@ final class Duels {
 
     private void practise(Player p) {
         if (!practice()) Msg.err(p, "That is switched off.");
-        else if (!refused(p)) bridge(List.of(p), true);
+        else if (!refused(p)) bridge(List.of(p), true, null);
     }
 
     private void begin(Player a, Player b, Choice choice) {
@@ -239,7 +248,7 @@ final class Duels {
         queue.values().remove(b.getUniqueId());
         for (Player p : List.of(a, b)) CombatStyle.force(p.getUniqueId(), choice.old());
         if (choice.kit() == null) {
-            bridge(List.of(a, b), false);
+            bridge(List.of(a, b), false, choice.fire());
             return;
         }
         List<UUID> ids = List.of(a.getUniqueId(), b.getUniqueId());
@@ -272,14 +281,14 @@ final class Duels {
         });
     }
 
-    private void bridge(List<Player> players, boolean practice) {
+    private void bridge(List<Player> players, boolean practice, FireKit fire) {
         World world = world();
         if (world == null) {
             players.forEach(p -> CombatStyle.force(p.getUniqueId(), null));
             return;
         }
         int slot = slot();
-        Bridge b = new Bridge(plugin, arenas.keeper(), world, slot * APART, practice, (int) settings.getInt("arenas.bridge-goals"), players, done -> {
+        Bridge b = new Bridge(plugin, arenas.keeper(), world, slot * APART, practice, (int) settings.getInt(fire == null ? "arenas.bridge-goals" : "arenas.fireball-points"), fire, players, done -> {
             bridges.values().removeIf(v -> v == done);
             done.players().forEach(u -> CombatStyle.force(u, null));
             release(slot);

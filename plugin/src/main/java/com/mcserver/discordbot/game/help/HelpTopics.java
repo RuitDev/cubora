@@ -70,7 +70,7 @@ public final class HelpTopics {
                     of("troll", "troll"),
                     of("sounds", "sounds"),
                     of("gameevents", "gameevent"),
-                    of("menus", "menu"))),
+                    of("menus", "menu", "menuclick"))),
             new Topic("land", "Land claims", "GRASS_BLOCK",
                     of("claims", "claim", "unclaim", "trust", "untrust", "claims", "claimflag")),
             new Topic("modes", "Game modes", "NETHER_STAR", join(

@@ -490,6 +490,11 @@ public final class GameplayModule {
         worlds = new WorldsModule(plugin, db, settings, modules, worldStore, worldKeeper, plots, islands, teleports, audit);
         modules.bind("worlds", listenerModule("worlds", List.of(worlds, new BlastGuard(worlds::quiet)), worlds::start, worlds::stop));
         bind("worlds", "worlds", worlds);
+        worlds.figureCommands((world, name) -> {
+            if (plugin.getCommand(name) == null) return false;
+            String owner = commandOwners.owner(name);
+            return owner == null || running(owner) && !worlds.off(world, owner) && !config.moduleOffInWorld(world, owner);
+        });
         hearts.worlds(w -> worlds.off(w, "hearts"), worlds::several);
         hardcore.worlds(w -> worlds.off(w, "hardcore"), worlds::several);
         worlds.onChange(p -> {

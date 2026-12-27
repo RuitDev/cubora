@@ -4,7 +4,7 @@
 
 ### Fighting, duels, parkour and Manhunt
 - Old combat now fights like 1.8: knockback with sprint hits, sword blocking, critical hits while sprinting, slow healing, the old enchanted golden apple, pushing rods, snowballs and eggs, Sharpness damage, and no off-hand or shields. Each part has its own switch.
-- New `/duels` menu: 1v1 duels with a choice of four kits and 1.8 or modern combat, bridge duels, and bridge practice.
+- New `/duels` menu: 1v1 duels with a choice of four kits and 1.8 or modern combat, bridge duels, bridge practice, and fireball duels with three kits.
 - New `/parkour`: the endless parkour, alone or as a race with `/parkour invite <player>`.
 - Manhunt: joining takes you to a waiting area with hotbar items to start, vote for the runner or leave. Runners glow (`manhunt.runner-glowing`).
 
@@ -20,6 +20,7 @@
 - A figure is only there while its mode is switched on. Skyblock and One Block share one figure, and Factions is shown as "Land claim".
 - Seasonal decorations (`hub.season`), and Speed III and Jump Boost III in the lobby (`hub.speed`, `hub.jump`).
 - `/hub mob <figure> <mob>` chooses the mob of a figure.
+- Shop and Orders figures at the spawn of each world while those are switched on (`/worlds setspawn`, `/worlds figure`).
 - `/worlds add <mode>` makes another world of a mode, and its figure opens a menu to choose. `/worlds transfer` moves a player's items between them.
 
 ### Discord and launcher

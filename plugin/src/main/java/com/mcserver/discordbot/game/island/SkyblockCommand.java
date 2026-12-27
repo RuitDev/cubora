@@ -1,6 +1,6 @@
 package com.mcserver.discordbot.game.island;
 
-import com.mcserver.discordbot.game.gui.Items;
+import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.gui.MenuManager;
 import com.mcserver.discordbot.game.util.Lookup;
 import com.mcserver.discordbot.game.util.Msg;
@@ -15,7 +15,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Predicate;
@@ -96,32 +95,22 @@ public final class SkyblockCommand implements CommandExecutor, TabCompleter {
 
     /** @param first what do you want to play, with "both"; otherwise the quick switch between the two */
     private void menu(Player p, boolean first) {
-        MenuManager.open(p, player -> {
-            MenuManager.Menu menu = new MenuManager.Menu(first ? "What do you want to play?" : "Where to?", 3);
-            for (int slot = 0; slot < 27; slot++) {
-                if (slot < 9 || slot >= 18 || slot % 9 == 0 || slot % 9 == 8) menu.set(slot, Items.make(Material.LIGHT_BLUE_STAINED_GLASS_PANE, " "), null);
-            }
-            button(menu, player, first ? 11 : 12, Material.GRASS_BLOCK, "§aOneBlock", "§7One block that comes back each time you break it.", ONEBLOCK);
-            button(menu, player, first ? 13 : 14, Material.OAK_SAPLING, "§aSkyblock", "§7A small island in the sky that you make grow.", ISLAND);
-            if (first) {
-                menu.set(15, Items.make(Material.NETHER_STAR, "§dBoth", "§7Play both and switch whenever you like."), e -> {
-                    keep(player, BOTH);
-                    menu(player, false);
-                });
-            }
-            menu.set(22, Items.make(Material.BARRIER, "§cClose"), e -> MenuManager.close(player));
-            return menu;
-        });
+        Dialogs.Screen screen = Dialogs.screen(first ? "What do you want to play?" : "Where to?")
+                .button("OneBlock", "One block that comes back each time you break it.", Material.GRASS_BLOCK, player -> pick(player, ONEBLOCK))
+                .button("Skyblock", "A small island in the sky that you make grow.", Material.OAK_SAPLING, player -> pick(player, ISLAND));
+        if (first) {
+            screen.button("Both", "Play both and switch whenever you like.", Material.NETHER_STAR, player -> {
+                keep(player, BOTH);
+                menu(player, false);
+            });
+        }
+        screen.open(p);
     }
 
-    private void button(MenuManager.Menu menu, Player p, int slot, Material icon, String name, String about, String where) {
-        List<String> lore = new ArrayList<>(List.of(about, "§eClick to go"));
-        menu.set(slot, Items.make(icon, 1, name, lore), e -> {
-            MenuManager.close(p);
-            String saved = p.getPersistentDataContainer().get(chosen, PersistentDataType.STRING);
-            if (!BOTH.equals(saved)) keep(p, where);
-            go(p, where);
-        });
+    private void pick(Player p, String where) {
+        MenuManager.close(p);
+        if (!BOTH.equals(p.getPersistentDataContainer().get(chosen, PersistentDataType.STRING))) keep(p, where);
+        go(p, where);
     }
 
     @Override

@@ -27,6 +27,7 @@ public final class ExtraModules {
         module(r, "worlds", "Worlds", "Several worlds on one server, each with its own features, rules and items: /worlds.");
         bool(r, "worlds.lobby", true, "The first extra world also switches on the hub and builds it.");
         bool(r, "worlds.separate-items", true, "Every world has its own items, ender chest, XP and health. Creative worlds always do.");
+        bool(r, "worlds.spawn-figures", true, "Figures for the shop and the orders stand at each world's spawn while those are on, and players who enter a world arrive there.");
         bool(r, "worlds.show-mode", true, "The player list shows who is in which world, and a title says where you arrive.");
 
         bool(r, "worlds.tab-own-world", false, "The player list shows only who is in the same world. Off: everyone on the server.");

@@ -25,6 +25,8 @@ public final class PlayModules {
         bool(r, "arenas.bridge-practice", true, "/duels: practising to build bridges, alone.");
         bool(r, "arenas.bridge-duel", true, "/duels: two players build across and try to reach each other's goal.");
         integer(r, "arenas.bridge-goals", 3, 1, 20, "Goals that win a bridge duel.");
+        bool(r, "arenas.fireball-duel", true, "/duels: two players blast each other off their islands with fireballs.");
+        integer(r, "arenas.fireball-points", 5, 1, 30, "Falls that win a fireball duel.");
         bool(r, "arenas.watch-after-out", true, "Players who are out watch the rest of the match (otherwise they go back at once).");
         bool(r, "arenas.announce", true, "Tells everyone who won, and that a queue waits for players.");
         bool(r, "arenas.protect", true, "Nobody can build in an arena outside a match, and explosions do no damage there.");

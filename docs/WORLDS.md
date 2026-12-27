@@ -25,6 +25,7 @@ The server pauses for 5 to 20 seconds while a world is made, and its log may say
 | `manhunt` | Runners against hunters on a new map each round (module `manhunt`), once per server: [TWISTS.md](TWISTS.md) | homes, warps, teleport requests, random teleport, money, trading, kits, claims, spawn protection, daily rewards, achievements |
 
 - `/worlds add <mode>` makes another world of a mode that can have several (such as `survival2`), with its own map and items.
+- When `shop` or orders are on, each world has a figure for them near its spawn, and players who enter the world arrive at the spawn instead of where they last were (`worlds.spawn-figures`). `/worlds setspawn` moves the spawn, `/worlds figure <shop|orders>` puts a figure where you stand (`reset` undoes it). Skyblock and One Block worlds only have figures you placed.
 - `/worlds transfer <player> <from> <to>` moves a player's items between two worlds of the same mode. It swaps the two, so nothing is lost. The player must be online and in neither world; places and beds stay where they are.
 - `/worlds create <kind> [id] [name]` makes a world. The id becomes part of its folder name, `cubora_<id>`.
 - `/worlds set <world> <feature> on|off` switches a feature for one world. What needs that feature follows: without `economy` there is no shop. If the feature was off on the whole server, it is switched on and stays off in the other worlds.

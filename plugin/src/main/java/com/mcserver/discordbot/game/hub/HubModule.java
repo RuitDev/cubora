@@ -154,8 +154,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
                 new Mode("plots", "plots", "command plot home", "sheep", "BRICKS", "Plots", "Build in creative mode"),
                 new Mode("mines", "mines", "command mine", "donkey", "IRON_PICKAXE", "Mines", "Dig, sell and rank up"),
                 new Mode("factions", "factions", "command faction", "horse", "SHIELD", "Land claim", "Land, power and allies"),
-                new Mode("parkours", "parkour", "command parkour", "rabbit", "LEATHER_BOOTS", "Parkour", "Run the courses"),
-                new Mode("duels", "duels", "command duels", "vindicator", "IRON_SWORD", "Duels", "Fight another player"),
+                new Mode("duels", "arenas", "command duels", "vindicator", "IRON_SWORD", "Duels", "Fight another player"),
                 new Mode("sheep", "sheep", "command sheep join", "sheep", "WHITE_WOOL", "Hide among the sheep", "Look like a sheep and don't get found"));
     }
 

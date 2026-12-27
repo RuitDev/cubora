@@ -1,6 +1,5 @@
 package com.mcserver.discordbot.game.twist;
 
-import com.mcserver.discordbot.game.gui.MenuManager;
 import com.mcserver.discordbot.game.util.Lookup;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.worlds.WorldsModule;
@@ -512,7 +511,7 @@ public final class TwistsModule implements Listener, CommandExecutor, TabComplet
             else if (all.size() == 1) world = all.get(0);
         }
         if (world == null && page.equals(ChallengeScreen.View.CHOOSE)) page = ChallengeScreen.View.WHERE;
-        MenuManager.open(p, new ChallengeChest(this, new ChallengeScreen.View(world, page, 1)));
+        ChallengeDraw.open(this, p, new ChallengeScreen.View(world, page, 1));
     }
 
     private String nameOf(String world) {

@@ -25,10 +25,10 @@ import java.util.UUID;
  * The entities of the hub: figures and floating texts. None of them is ever saved with the world, so nothing is left
  * behind or doubled after a crash; whatever is missing is put back. Main thread.
  */
-final class HubFigures {
+public final class HubFigures {
 
     /** @param look null for a text alone @param text lines with § colours, above the figure or at the place itself */
-    record Wanted(String key, Location at, String look, String text) { }
+    public record Wanted(String key, Location at, String look, String text) { }
 
     private static final class Shown {
         String look;
@@ -58,12 +58,12 @@ final class HubFigures {
     }
 
     /** The key of the figure an entity belongs to, or null. */
-    String keyOf(Entity e) {
+    public String keyOf(Entity e) {
         return bodies.get(e.getUniqueId());
     }
 
     /** Makes the world look like the list. */
-    void show(List<Wanted> wanted) {
+    public void show(List<Wanted> wanted) {
         Map<String, Wanted> byKey = new HashMap<>();
         for (Wanted w : wanted) byKey.put(w.key(), w);
         for (String key : List.copyOf(shown.keySet())) if (!byKey.containsKey(key)) remove(key);
@@ -121,7 +121,7 @@ final class HubFigures {
     }
 
     /** Figures look at the nearest player. */
-    void look() {
+    public void look() {
         for (Shown s : shown.values()) {
             if (s.body == null || !s.body.isValid()) continue;
             Player near = null;
@@ -158,7 +158,7 @@ final class HubFigures {
         if (s.label != null) s.label.remove();
     }
 
-    void clear() {
+    public void clear() {
         for (String key : List.copyOf(shown.keySet())) remove(key);
     }
 }

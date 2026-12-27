@@ -85,7 +85,7 @@ public final class ModeModules {
         integer(r, "mines.prestige-max", 10, 1, 1000, "Highest prestige.");
         integer(r, "mines.prestige-cost-percent", 50, 0, 1000, "Each prestige makes rank-ups this much more expensive.");
 
-        module(r, "factions", "Land claim", "Survival in teams that claim land and fight over it, with power, allies, enemies and optional raids: /landclaim.");
+        module(r, "factions", "Land claim", "Teams claim land and fight over it: power, allies, enemies, optional raids. /landclaim.");
         integer(r, "factions.create-cost", 0, 0, 1_000_000_000L, "Money it costs to start a land claim team (needs the economy module).");
         integer(r, "factions.max-members", 20, 1, 500, "Players in one land claim team.");
         integer(r, "factions.max-power", 10, 1, 1000, "Power one player can have. A team can hold one chunk per power.");
