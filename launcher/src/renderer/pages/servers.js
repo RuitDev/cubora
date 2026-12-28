@@ -71,7 +71,7 @@ function addPage() {
   const first = !app.state.servers.length;
   const way = (id, picture, title, text, onclick) => h('button.choice', { id, onclick }, h('span.big-glyph', glyph(picture)), h('strong', title), h('span', text));
   return h('section.welcome.start',
-    h('img.logo', { src: 'logo.svg', alt: '' }),
+    h('img.start-banner', { src: 'banner.jpg', alt: '' }),
     h('h1', first ? 'Run your own Minecraft server with friends' : 'Add a server'),
     h('div.choices.two',
       way('choose-own', 'server', 'New server', 'On this computer, free.', () => startSetup()),

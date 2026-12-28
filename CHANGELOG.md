@@ -4,6 +4,7 @@
 
 ### Launcher
 - The game modes, the menu, the setup and the settings have icons. They are green, or the colour you choose on the Launcher page.
+- The banner and the icon with the night landscape are on the start page, the program, the installer and the phone app.
 - The menu groups have an arrow that shows whether they are open.
 - **Anti-cheat** is one switch, in the setup and in Server settings: it adds GrimAC and hides ores from X-ray.
 - Gear can unlock after 10 minutes up to 14 days. **Recommended** opens iron at once, diamond on day 3 and netherite on day 7.

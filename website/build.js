@@ -28,7 +28,7 @@ function build(target) {
   const frame = fs.readFileSync(path.join(__dirname, 'terms.html'), 'utf8');
   const privacy = toHtml(fs.readFileSync(path.join(root, 'docs', 'PRIVACY.md'), 'utf8'));
   fs.writeFileSync(path.join(target, 'privacy.html'), frame.replace('<title>Terms', '<title>Privacy').replace(/<main>[^]*<\/main>/, () => `<main>\n${privacy}\n</main>`));
-  fs.copyFileSync(path.join(root, 'launcher', 'src', 'renderer', 'logo.svg'), path.join(target, 'logo.svg'));
+  fs.copyFileSync(path.join(root, 'launcher', 'src', 'renderer', 'icon.png'), path.join(target, 'icon.png'));
   for (const image of ['banner.jpg', 'launcher-home.png']) fs.copyFileSync(path.join(root, 'docs', 'images', image), path.join(target, image));
 }
 

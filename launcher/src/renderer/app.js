@@ -94,7 +94,7 @@ function drawNav() {
   };
   const focused = nav.contains(document.activeElement) ? document.activeElement.id : null;
   nav.replaceChildren(...[
-    h('div.brand', h('img', { src: 'logo.svg', alt: '' }), brandName()),
+    h('div.brand', h('img', { src: 'icon.png', alt: '' }), brandName()),
     h('button.switcher', { id: 'nav-servers', title: 'Choose or add a server', onclick: () => openServer(null) },
       h('span', h('strong', raw(name)), h('span.help', others ? `All servers · ${others} more on` : 'All servers'))),
     item(['home', PAGES.home], '.top'),
