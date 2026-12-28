@@ -12,6 +12,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -49,8 +50,14 @@ public class MainActivity extends Activity {
         settings.setUserAgentString(settings.getUserAgentString() + " CuboraApp/" + version());
         web.setWebViewClient(new Files());
         web.setOnApplyWindowInsetsListener(this::besideBars);
+        if (Build.VERSION.SDK_INT >= 28) { // else a black strip stays where the status bar was
+            WindowManager.LayoutParams window = getWindow().getAttributes();
+            window.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
+                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(window);
+        }
         setContentView(web);
-        hideNavigation();
+        hideBars();
         // Made again by Android, or opened from the recent apps: the invitation in there was dealt with long ago.
         boolean again = state != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
         web.loadUrl(again ? PAGE : address(getIntent()));
@@ -79,26 +86,26 @@ public class MainActivity extends Activity {
         if (!address.equals(PAGE)) web.loadUrl(address);
     }
 
-    /** The phone's own buttons at the bottom stay out of the way; a swipe from the edge brings them back. */
+    /** The phone's bars at the top and at the bottom stay out of the way; a swipe from the edge brings them back for a moment. */
     @SuppressWarnings("deprecation") // the old way is for Android 10 and older
-    private void hideNavigation() {
+    private void hideBars() {
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController bars = getWindow().getInsetsController();
             if (bars == null) return;
             bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            bars.hide(WindowInsets.Type.navigationBars());
+            bars.hide(WindowInsets.Type.systemBars());
         } else {
-            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         }
     }
 
     @Override
     public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        if (focused) hideNavigation();
+        if (focused) hideBars();
     }
 
-    /** Keeps the page clear of the status bar, the navigation bar and the keyboard. */
+    /** Keeps the page clear of the camera, the keyboard and a bar that is shown. */
     private WindowInsets besideBars(View view, WindowInsets insets) {
         if (Build.VERSION.SDK_INT < 30) return view.onApplyWindowInsets(insets);
         Insets space = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());

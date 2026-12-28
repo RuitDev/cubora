@@ -51,7 +51,7 @@ public final class Dialogs implements CommandExecutor, Listener {
     /** From here on buttons stand in two columns when nobody chose otherwise. */
     private static final int ONE_COLUMN = 7;
 
-    private record Button(String label, String state, boolean on, String tooltip, Material icon, String face, BiConsumer<Player, Map<String, String>> action, boolean form) { }
+    private record Button(String label, String state, boolean on, String tooltip, Material icon, String face, BiConsumer<Player, Map<String, String>> action, boolean form, String url) { }
 
     private record Field(String id, String label, String value, int length) { }
 
@@ -101,13 +101,19 @@ public final class Dialogs implements CommandExecutor, Listener {
         }
 
         public Screen button(String label, String tooltip, Material icon, Consumer<Player> action) {
-            buttons.add(new Button(label, null, false, tooltip, icon, null, (p, values) -> action.accept(p), false));
+            buttons.add(new Button(label, null, false, tooltip, icon, null, (p, values) -> action.accept(p), false, null));
+            return this;
+        }
+
+        /** A button that opens a web page; Minecraft asks the player first. In a chest menu it writes the link in the chat. */
+        public Screen link(String label, String url, Material icon) {
+            buttons.add(new Button(label, null, false, null, icon, null, (p, values) -> p.sendMessage(Component.text(url).clickEvent(net.kyori.adventure.text.event.ClickEvent.openUrl(url))), false, url));
             return this;
         }
 
         /** A button with the face of a player. */
         public Screen player(String label, String name, String tooltip, Consumer<Player> action) {
-            buttons.add(new Button(label, null, false, tooltip, Material.PLAYER_HEAD, name, (p, values) -> action.accept(p), false));
+            buttons.add(new Button(label, null, false, tooltip, Material.PLAYER_HEAD, name, (p, values) -> action.accept(p), false, null));
             return this;
         }
 
@@ -117,7 +123,7 @@ public final class Dialogs implements CommandExecutor, Listener {
         }
 
         public Screen toggle(String label, String tooltip, boolean on, Consumer<Player> action) {
-            buttons.add(new Button(label, on ? "ON" : "OFF", on, tooltip, on ? Material.LIME_DYE : Material.GRAY_DYE, null, (p, values) -> action.accept(p), false));
+            buttons.add(new Button(label, on ? "ON" : "OFF", on, tooltip, on ? Material.LIME_DYE : Material.GRAY_DYE, null, (p, values) -> action.accept(p), false, null));
             return this;
         }
 
@@ -129,7 +135,7 @@ public final class Dialogs implements CommandExecutor, Listener {
 
         /** A button that hands over what was typed, by the fields' ids. */
         public Screen submit(String label, Material icon, BiConsumer<Player, Map<String, String>> action) {
-            buttons.add(new Button(label, null, false, null, icon, null, action, true));
+            buttons.add(new Button(label, null, false, null, icon, null, action, true, null));
             return this;
         }
 
@@ -232,6 +238,7 @@ public final class Dialogs implements CommandExecutor, Listener {
         int width = columns == 1 ? 250 : columns == 2 ? 150 : 100;
         for (Button b : screen.buttons) {
             Map<String, Object> button = button(label(player, b), width, key, actions, b.action, b.form ? screen.fields : List.of());
+            if (b.url != null) button.put("action", map("type", "minecraft:open_url", "url", b.url));
             if (b.tooltip != null && !b.tooltip.isBlank()) button.put("tooltip", Msg.tr(player, b.tooltip));
             buttons.add(button);
         }

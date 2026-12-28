@@ -42,3 +42,8 @@ dialog[open] { display: flex; flex-direction: column; gap: 14px; }
 dialog::backdrop { background: rgb(0 0 0 / 60%); }
 .running { overflow: hidden; }
 iframe { display: block; width: 100%; height: 100dvh; border: 0; }
+.recorder button { width: auto; flex: 1; }
+.recorder .round { flex: 0 0 48px; }
+.recorder select { min-height: 48px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 10px; font: inherit; color: inherit; background: var(--raised); }
+.recorder button.danger { background: var(--red); border-color: var(--red); color: #2a0b06; font-weight: 600; }
+.clock { color: var(--amber); font-variant-numeric: tabular-nums; }

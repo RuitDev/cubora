@@ -76,7 +76,7 @@
     {"id":"sheep","name":"Hide among the sheep","text":"Look like a sheep and don't get found: /sheep."},
     {"id":"gameevents","name":"Events","text":"Tournaments, treasure hunts and bosses: /gameevent."},
     {"id":"sounds","name":"Own sounds","text":"Players hear sounds you recorded, such as your own oink. Record them from the Worlds page."},
-    {"id":"troll","name":"Troll commands","text":"Harmless pranks for operators: scary sounds, fake lag, chicken rain: /troll."}
+    {"id":"troll","name":"Troll commands","text":"30 harmless pranks, for you and whoever you allow: /troll."}
   ]},
   {"id":"staff","name":"Staff","text":"Tools for you and your helpers.", "features": [
     {"id":"adminutils","name":"Operator tools","text":"Fly, heal, look into inventories and more."},

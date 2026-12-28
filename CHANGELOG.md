@@ -25,6 +25,20 @@
 ### Server
 - New feature `gearlimits`: the best gear and the highest enchantments, for the server or for one world.
 - `unlocks` also counts in minutes.
+### Own sounds
+- New challenge **Be the sounds**: play with friends, and at every new sound the game stops for everyone. One of you is drawn, hears the original, sees its wave, picks a microphone and makes the sound. Then the game goes on, and that is how it sounds from now on. Friends on other computers record in their browser, from a link in the game.
+- The Sounds page plays the original, shows both waves and lets you start over with one button.
+
+### Trolls
+- `/troll` has 30 pranks instead of 10: a creeper full of confetti, anvils, haunted doors, a rainbow sheep, giant and tiny players, animals upside down, a hole in the ground, a chicken swap and more, for one player or for everyone.
+- Hidden things now turn into potatoes for a few seconds, and come back.
+- Only the owner can troll, and whoever they allow with `/troll allow <name>`. Before, every operator could.
+
+### Phone control
+- The Android app fills the whole screen, also where the status bar was.
+- **Give food** fills the hunger bar and keeps it full for a while.
+- New for each player and for everyone together: give things, effects, a big text, and all the pranks. New in the world tab: the rules with several choices. New in the players tab: who may join.
+- Far fewer messages in the game: operators no longer read every command of the launcher and the phone in the chat, and the countdown to a restart is two titles instead of five messages.
 
 ## [1.0.0-beta.11] - 2026-12-27
 

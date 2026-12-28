@@ -21,4 +21,10 @@ class TrollTest {
     void pranksAreFoundByTheirWord() {
         for (Prank prank : Prank.values()) assertEquals(prank, Prank.find(prank.word().toUpperCase(java.util.Locale.ROOT)));
     }
+
+    @Test
+    void theLauncherAndThePhoneOfferEveryPrank() throws java.io.IOException {
+        String list = java.nio.file.Files.readString(java.nio.file.Path.of("../launcher/src/renderer/pranks.js"));
+        for (Prank prank : Prank.values()) assertTrue(list.contains("['" + prank.word() + "', '" + prank.label() + "']"), prank.word());
+    }
 }

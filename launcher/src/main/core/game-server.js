@@ -187,6 +187,7 @@ class GameServer extends EventEmitter {
     });
     this.server.on('players', () => this.changed());
     this.server.on('record', (id) => this.emit('record', id));
+    this.server.on('sound-turn', (kind, text) => this.emit('sound-turn', kind, text));
     this.botOnline = false; // the running plugin has said that its bot is in a Discord server
     this.server.on('line', (line) => {
       if (!this.saidReady && READY.test(line)) {
@@ -949,6 +950,7 @@ class GameServer extends EventEmitter {
     const { data } = this.store;
     await this.turns.quiet();
     await this.job('start', async (options) => {
+      this.quietConsole();
       await sounds.dropLive(this.store.serverDir); // said live once, not for those who join next time
       const port = this.port();
       const other = this.portUser(port);
@@ -964,6 +966,13 @@ class GameServer extends EventEmitter {
         throw error;
       }
     });
+  }
+
+  /** Else every operator reads each command of the launcher and the phone in the chat. Done once, so it can be changed back. */
+  quietConsole() {
+    if (this.store.data.quietConsole) return;
+    properties.write(this.file('server.properties'), { 'broadcast-console-to-ops': 'false' });
+    this.store.set({ quietConsole: true });
   }
 
   async launch(update, options) {
@@ -2021,6 +2030,22 @@ class GameServer extends EventEmitter {
     }
     this.changed();
     return `${name}: kept.`;
+  }
+
+  /** A recording for the challenge "Be the sounds": the plugin sends it out and the game goes on. */
+  async makeSound(id, samples, turn) {
+    await this.keepSound(id, samples, '');
+    this.command(`sounds made ${turn}`);
+    this.soundsGiven = sounds.stamp(this.store.serverDir);
+    this.changed();
+  }
+
+  /** For a new start: the game sounds as usual again. The voices of friends stay. */
+  async removeAllTakes() {
+    this.needInstalled();
+    await sounds.removeAll(this.store.serverDir);
+    this.turns.touch();
+    this.changed();
   }
 
   async removeTake(file) {

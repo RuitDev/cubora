@@ -51,26 +51,26 @@ function showCode(name, code) {
   });
 }
 
-/** The pranks of /troll, as the plugin names them. */
-const TROLLS = [['lightning', 'Lightning'], ['cave', 'Cave noises'], ['sound', 'Scary sound'], ['song', 'Little song'], ['lag', 'Fake lag'],
-  ['boom', 'Fake explosion'], ['ban', 'Fake ban'], ['spin', 'Spin around'], ['chickens', 'Chicken rain'], ['vanish', 'Hide their things']];
-
 /** Harmless pranks on whoever is playing, sent as console commands. */
 function trollPanel() {
   const { server, features } = app.state;
   const module = features?.find((one) => one.id === 'troll');
   if (!module) return null;
   if (module.status !== 'on') {
-    return h('div.panel', h('div.line', h('h2', 'Troll your friends', tip('Harmless pranks: lightning, cave noises, chicken rain and more.')),
+    return h('div.panel', h('div.line', h('h2', 'Troll your friends', tip('30 harmless pranks: a creeper full of confetti, anvils, a rainbow sheep and more.')),
       h('button', { id: 'troll-on', onclick: () => changeFeature('troll.enabled', true) }, 'Switch on')));
   }
   const names = server.players.map((player) => player.name);
-  const target = names.includes(app.values.trollWho) ? app.values.trollWho : names[0];
-  return h('div.panel', h('h2', 'Troll your friends'),
+  const { trollWho } = app.values;
+  const target = names.includes(trollWho) || (trollWho === 'everyone' && names.length > 1) ? trollWho : names[0];
+  const who = (name) => h(`button.small${name === target ? '.primary' : ''}`, { 'aria-pressed': String(name === target), onclick: () => { app.values.trollWho = name; render(); } }, name === 'everyone' ? 'Everyone' : raw(name));
+  const prank = (word, label) => h('button.small', { id: `troll-${word}`, onclick: (event) => act(event, () => call('command', `troll ${target} ${word}`)) }, label);
+  return h('div.panel', h('h2', 'Troll your friends', tip('Only you can, and whoever you allow: /troll allow and their name in the game. Nothing gets hurt, broken or lost.')),
     !target ? h('p.help', 'Nobody is playing right now.') : [
-      h('div.row', names.map((name) => h(`button.small${name === target ? '.primary' : ''}`, { onclick: () => { app.values.trollWho = name; render(); } }, name))),
-      h('div.row', TROLLS.map(([word, label]) => h('button.small', { id: `troll-${word}`, onclick: (event) => act(event, () => call('command', `troll ${target} ${word}`)) }, label)),
-        h('button.small', { onclick: (event) => act(event, () => call('command', 'troll stop')) }, 'Stop all'))]);
+      h('div.row', names.map(who), names.length > 1 && who('everyone')),
+      PRANKS.map(([mood, pranks]) => h('div.pranks', h('strong', mood), h('div.row', pranks.map(([word, label]) => prank(word, label))))),
+      h('div.row', h('button.small.primary', { id: 'troll-random', onclick: (event) => act(event, () => call('command', `troll ${target} random`)) }, 'Surprise me'),
+        h('button.small', { id: 'troll-stop', onclick: (event) => act(event, () => call('command', 'troll stop')) }, 'Stop all'))]);
 }
 
 function playersPage() {

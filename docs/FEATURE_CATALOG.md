@@ -123,7 +123,7 @@ Minigames, events, pranks and your own sounds.
 | Hide among the sheep | Look like a sheep and don't get found: /sheep. | `sheep` |
 | Events | Tournaments, treasure hunts and bosses: /gameevent. | `gameevents` |
 | Own sounds | Players hear sounds you recorded, such as your own oink. Record them from the Worlds page. | `sounds` |
-| Troll commands | Harmless pranks for operators: scary sounds, fake lag, chicken rain: /troll. | `troll` |
+| Troll commands | 30 harmless pranks, for you and whoever you allow: /troll. | `troll` |
 
 ## Staff
 

@@ -220,7 +220,7 @@ to everyone, whatever they may do.
 | `cubora.social.nick.colour` | Use & colours in nicknames |  |
 | `cubora.social.nick.others` | Set other players' nicknames |  |
 | `cubora.social.socialspy` | Use /socialspy | `/socialspy` |
-| `cubora.sounds` | See and send the server's own sounds | `/sounds` |
+| `cubora.sounds` | See and send the server's own sounds |  |
 | `cubora.staff.chat` | Read and write staff chat | `/staffchat` |
 | `cubora.staff.maintenance` | Use /maintenance | `/maintenance` |
 | `cubora.staff.maintenance.bypass` | Join while maintenance is on |  |
@@ -233,7 +233,6 @@ to everyone, whatever they may do.
 | `cubora.teleport.bypass-worlds` | Teleport into worlds listed under gameplay.teleport.blocked-worlds |  |
 | `cubora.teleport.unsafe` | Skip the safe-destination check |  |
 | `cubora.trade.bypass-distance` | Trade from any distance |  |
-| `cubora.troll` | Prank players with /troll | `/troll` |
 | `cubora.twist.admin` | Change, start and stop the challenge of any world |  |
 | `cubora.unban` | Use /unban | `/unban` |
 | `cubora.unfreeze` | Use /unfreeze | `/unfreeze` |
@@ -252,5 +251,6 @@ to everyone, whatever they may do.
 | `cubora.bounty.exempt` | Nobody can place a bounty on you |  |
 | `cubora.gearlimits.bypass` | Use gear and enchantments above the limit |  |
 | `cubora.mainrules.bypass` | Go to the Nether and the End while they are closed |  |
+| `cubora.troll` | Prank players with /troll, besides the owner of the server |  |
 | `cubora.troll.exempt` | Can't be pranked |  |
 | `cubora.unlocks.bypass` | Use gear before its day |  |

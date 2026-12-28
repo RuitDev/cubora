@@ -60,7 +60,7 @@ const HEADERS = {
 function files() {
   const found = { '/': path.join(src, 'phone', 'index.html'), '/nacl.js': require.resolve('tweetnacl/nacl-fast.min.js') };
   for (const file of fs.readdirSync(path.join(src, 'phone'))) found[`/phone/${file}`] = path.join(src, 'phone', file);
-  for (const file of ['words.js', 'ui.js', 'glyphs.js', 'style.css', 'logo.svg', 'icon.png']) found[`/${file}`] = path.join(src, 'renderer', file);
+  for (const file of ['words.js', 'pranks.js', 'ui.js', 'glyphs.js', 'style.css', 'logo.svg', 'icon.png']) found[`/${file}`] = path.join(src, 'renderer', file);
   for (const folder of ['pages', 'themes']) for (const file of fs.readdirSync(path.join(src, 'renderer', folder))) found[`/${folder}/${file}`] = path.join(src, 'renderer', folder, file);
   return found;
 }

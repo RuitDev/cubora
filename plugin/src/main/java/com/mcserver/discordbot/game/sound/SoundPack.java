@@ -1,6 +1,10 @@
 package com.mcserver.discordbot.game.sound;
 
+import net.dv8tion.jda.api.exceptions.ParsingException;
+import net.dv8tion.jda.api.utils.data.DataObject;
+
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -8,6 +12,8 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Set;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /** The resource pack with the server's own sounds, kept in memory while it is handed out. */
@@ -18,9 +24,11 @@ public final class SoundPack {
 
     private final byte[] zip;
     private final byte[] sha1;
+    private final Set<String> events;
 
-    private SoundPack(byte[] zip) {
+    private SoundPack(byte[] zip, Set<String> events) {
         this.zip = zip;
+        this.events = events;
         try {
             this.sha1 = MessageDigest.getInstance("SHA-1").digest(zip);
         } catch (NoSuchAlgorithmException e) {
@@ -34,8 +42,23 @@ public final class SoundPack {
         if (Files.size(file) > MAX) throw new IOException("the pack is over " + MAX / 1024 / 1024 + " MB");
         try (ZipFile zip = new ZipFile(file.toFile())) {
             if (zip.getEntry("pack.mcmeta") == null) throw new IOException("there is no pack.mcmeta in it");
+            return new SoundPack(Files.readAllBytes(file), events(zip));
         }
-        return new SoundPack(Files.readAllBytes(file));
+    }
+
+    private static Set<String> events(ZipFile zip) throws IOException {
+        ZipEntry list = zip.getEntry("assets/minecraft/sounds.json");
+        if (list == null) return Set.of();
+        try (InputStream in = zip.getInputStream(list)) {
+            return Set.copyOf(DataObject.fromJson(in).keys());
+        } catch (ParsingException e) {
+            throw new IOException("its sounds.json can not be read", e);
+        }
+    }
+
+    /** The sounds of the game that sound different with this pack, such as "entity.pig.ambient". */
+    public Set<String> events() {
+        return events;
     }
 
     public byte[] zip() {

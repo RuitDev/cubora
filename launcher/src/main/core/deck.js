@@ -6,6 +6,7 @@
  */
 
 const crypto = require('node:crypto');
+const { PRANKS } = require('../../renderer/pranks');
 const { UserError } = require('./net');
 
 const MAX_BUTTONS = 60;
@@ -22,9 +23,10 @@ const STEPS = [
   { id: 'say', name: 'Write in the chat', text: 200 },
   { id: 'title', name: 'Big text on every screen', text: 60 },
   { id: 'give', name: 'Give everyone', options: { cooked_beef: 'Food', torch: 'Torches', iron_ingot: 'Iron', diamond: 'Diamonds', golden_apple: 'Golden apples', ender_pearl: 'Ender pearls', firework_rocket: 'Fireworks', cake: 'Cake' } },
-  { id: 'effect', name: 'Everyone gets', options: { heal: 'Full health and no hunger', speed: 'Speed', jump_boost: 'High jumps', night_vision: 'Night vision', glowing: 'A glow', levitation: 'Floating', slow_falling: 'Slow falling', clear: 'No effects any more' } },
+  { id: 'effect', name: 'Everyone gets', options: { heal: 'Full health and no hunger', speed: 'Speed', jump_boost: 'High jumps', night_vision: 'Night vision', glowing: 'A glow', levitation: 'Floating', slow_falling: 'Slow falling', strength: 'Strength', invisibility: 'Invisibility', water_breathing: 'Breathing under water', fire_resistance: 'No harm from fire', clear: 'No effects any more' } },
   { id: 'sound', name: 'Play a sound', options: { 'ui.toast.challenge_complete': 'Fanfare', 'entity.player.levelup': 'Level up', 'block.bell.use': 'Bell', 'entity.ender_dragon.growl': 'Dragon', 'entity.wither.spawn': 'Wither' } },
   { id: 'server', name: 'The server', options: { start: 'Start', stop: 'Stop', restart: 'Restart', backup: 'Make a backup' } },
+  { id: 'troll', name: 'Prank everyone', options: { random: 'Any prank', ...Object.fromEntries(PRANKS.flatMap(([, pranks]) => pranks)), stop: 'Stop all pranks' } },
   { id: 'wait', name: 'Wait seconds', number: [1, MAX_WAIT] },
   { id: 'command', name: 'A command of your own', text: 500 },
 ];
@@ -32,29 +34,39 @@ const STEPS = [
 /** Amounts that make sense for what is given to everyone. */
 const AMOUNTS = { cooked_beef: 16, torch: 32, iron_ingot: 16, diamond: 3, golden_apple: 2, ender_pearl: 4, firework_rocket: 16, cake: 1 };
 
+/** Full bars, and full for a while: food alone fills only the bar. */
+const fed = (who) => `minecraft:effect give ${who} minecraft:saturation 5 10 true`;
+const healed = (who) => [`minecraft:effect give ${who} minecraft:instant_health 1 10 true`, fed(who)];
+const given = (who, item) => [`minecraft:give ${who} minecraft:${item} ${AMOUNTS[item]}`, ...(item === 'cooked_beef' ? [fed(who)] : [])];
+// "true" leaves out the bubbles around the player.
+const affected = (who, effect) => (effect === 'heal' ? healed(who) : effect === 'clear' ? [`minecraft:effect clear ${who}`]
+  : [`minecraft:effect give ${who} minecraft:${effect} ${effect === 'levitation' ? 5 : 120} ${['speed', 'jump_boost', 'strength', 'levitation'].includes(effect) ? 1 : 0} true`]);
+const title = (who, text) => `minecraft:title ${who} title ${JSON.stringify({ text })}`;
+
 /* "minecraft:" in front, because other plugins have commands of the same names. */
 const COMMANDS = {
   say: (text) => [`minecraft:say ${text}`],
-  title: (text) => [`minecraft:title @a title ${JSON.stringify({ text })}`],
-  give: (item) => [`minecraft:give @a minecraft:${item} ${AMOUNTS[item]}`],
-  effect: (effect) => (effect === 'heal' ? ['minecraft:effect give @a minecraft:instant_health 1 10', 'minecraft:effect give @a minecraft:saturation 5 10']
-    : effect === 'clear' ? ['minecraft:effect clear @a']
-      : [`minecraft:effect give @a minecraft:${effect} ${effect === 'levitation' ? 5 : 120} 1`]),
+  title: (text) => [title('@a', text)],
+  give: (item) => given('@a', item),
+  effect: (effect) => affected('@a', effect),
+  troll: (prank) => [prank === 'stop' ? 'troll stop' : `troll everyone ${prank}`],
   sound: (sound) => [`minecraft:execute as @a at @s run playsound minecraft:${sound} master @s`],
   command: (text) => [text],
 };
 
-/** What a player's buttons do, by name of the action. The other player only for going to somebody. */
+const optionsOf = (id) => Object.keys(STEPS.find((one) => one.id === id).options);
+
+/** What a player's buttons do, by name of the action. `more` is the other player for goto and bring, and the text of a message. */
 const TO_PLAYER = {
-  goto: (name, other) => [`minecraft:tp ${name} ${other}`],
-  bring: (name, other) => [`minecraft:tp ${other} ${name}`],
-  survival: (name) => [`minecraft:gamemode survival ${name}`],
-  creative: (name) => [`minecraft:gamemode creative ${name}`],
-  adventure: (name) => [`minecraft:gamemode adventure ${name}`],
-  spectator: (name) => [`minecraft:gamemode spectator ${name}`],
-  heal: (name) => [`minecraft:effect give ${name} minecraft:instant_health 1 10`, `minecraft:effect give ${name} minecraft:saturation 5 10`],
-  food: (name) => [`minecraft:give ${name} minecraft:cooked_beef 16`],
-  ...Object.fromEntries(['sound', 'song', 'lag', 'boom', 'ban', 'spin', 'chickens', 'vanish', 'lightning', 'cave', 'stop'].map((prank) => [`troll-${prank}`, (name) => [`troll ${name} ${prank}`]])),
+  goto: (name, more) => [`minecraft:tp ${name} ${more}`],
+  bring: (name, more) => [`minecraft:tp ${more} ${name}`],
+  heal: healed,
+  food: (name) => given(name, 'cooked_beef'),
+  message: (name, more) => [title(name, more)],
+  ...Object.fromEntries(['survival', 'creative', 'adventure', 'spectator'].map((mode) => [mode, (name) => [`minecraft:gamemode ${mode} ${name}`]])),
+  ...Object.fromEntries(optionsOf('give').map((item) => [`give-${item}`, (name) => given(name, item)])),
+  ...Object.fromEntries(optionsOf('effect').map((effect) => [`effect-${effect}`, (name) => affected(name, effect)])),
+  ...Object.fromEntries(optionsOf('troll').map((prank) => [`troll-${prank}`, (name) => (name === '@a' ? COMMANDS.troll(prank) : [`troll ${name} ${prank}`])])),
 };
 
 const newId = () => crypto.randomBytes(4).toString('hex');
@@ -63,11 +75,9 @@ const plain = (text, max) => String(text ?? '').replace(/[\u0000-\u001f\u007f§]
 /** What a new server starts with. All of it can be changed on the phone. */
 const DEFAULTS = [
   { id: 'restart', name: 'Restart in 1 minute', icon: 'rotate-cw', colour: 'orange', steps: [
-    { do: 'title', value: 'Restart in 1 minute' }, { do: 'say', value: 'The server restarts in 1 minute. Finish what you are doing.' }, { do: 'wait', value: 30 },
-    { do: 'say', value: 'The server restarts in 30 seconds.' }, { do: 'wait', value: 20 }, { do: 'say', value: 'The server restarts in 10 seconds.' }, { do: 'wait', value: 10 }, { do: 'server', value: 'restart' }] },
+    { do: 'title', value: 'Restart in 1 minute' }, { do: 'wait', value: 30 }, { do: 'wait', value: 20 }, { do: 'title', value: 'Restart in 10 seconds' }, { do: 'wait', value: 10 }, { do: 'server', value: 'restart' }] },
   { id: 'close', name: 'Close in 1 minute', icon: 'door-closed', colour: 'red', steps: [
-    { do: 'title', value: 'Closing in 1 minute' }, { do: 'say', value: 'The server closes in 1 minute. See you next time!' }, { do: 'wait', value: 30 },
-    { do: 'say', value: 'The server closes in 30 seconds.' }, { do: 'wait', value: 30 }, { do: 'server', value: 'stop' }] },
+    { do: 'title', value: 'Closing in 1 minute' }, { do: 'wait', value: 30 }, { do: 'wait', value: 20 }, { do: 'title', value: 'Closing in 10 seconds' }, { do: 'wait', value: 10 }, { do: 'server', value: 'stop' }] },
   { id: 'clearday', name: 'Clear day', icon: 'sun', colour: 'orange', steps: [{ do: 'sky', value: 'morning' }, { do: 'sky', value: 'clear' }] },
   { id: 'items', name: 'Clear dropped items', icon: 'brush-cleaning', colour: 'blue', steps: [
     { do: 'say', value: 'Items lying on the ground are removed in 30 seconds.' }, { do: 'wait', value: 30 }, { do: 'command', value: 'minecraft:kill @e[type=minecraft:item]' }] },
@@ -107,11 +117,14 @@ function check(buttons) {
   });
 }
 
-function toPlayer(action, name, other) {
+/** `name` is a player, or * for everyone. */
+function toPlayer(action, name, more) {
   if (!Object.hasOwn(TO_PLAYER, action)) throw new UserError('Unknown action.');
   const both = ['goto', 'bring'].includes(action);
-  if (!PLAYER.test(name) || (both && !PLAYER.test(other))) throw new UserError('That is not a Minecraft name.');
-  return TO_PLAYER[action](name, other);
+  if (!(PLAYER.test(name) || (name === '*' && !both)) || (both && !PLAYER.test(more))) throw new UserError('That is not a Minecraft name.');
+  const text = action === 'message' ? plain(more, 60) : more;
+  if (action === 'message' && !text) throw new UserError('Write something first.');
+  return TO_PLAYER[action](name === '*' ? '@a' : name, text);
 }
 
 module.exports = { COLOURS, COMMANDS, DEFAULTS, ICONS, MAX_STEPS, STEPS, check, toPlayer };

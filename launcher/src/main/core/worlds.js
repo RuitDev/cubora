@@ -86,6 +86,7 @@ const TWISTS = [
   { id: 'keep-moving', name: 'Never stop moving', text: 'Stand still and you get hurt.' },
   { id: 'midas-touch', name: 'Midas touch', text: 'The ground you walk on turns into gold.' },
   { id: 'shuffle', name: 'Shuffled pockets', text: 'Everything you carry changes its place every 20 seconds.' },
+  { id: 'be-the-sounds', name: 'Be the sounds', text: 'At every new sound the game stops, and one of you has to make it.' },
   { id: 'our-sounds', name: 'Custom sounds', text: 'The sounds you recorded, and each friend’s own ouch.', apart: true },
 ];
 

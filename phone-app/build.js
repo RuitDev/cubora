@@ -12,6 +12,7 @@ function build(target) {
   fs.cpSync(path.join(__dirname, 'web'), target, { recursive: true });
   fs.copyFileSync(path.join(launcher, 'node_modules', 'tweetnacl', 'nacl-fast.min.js'), path.join(target, 'nacl.js'));
   fs.copyFileSync(path.join(launcher, 'src', 'renderer', 'logo.svg'), path.join(target, 'logo.svg'));
+  for (const file of ['recorder.js', 'recorder.css']) fs.copyFileSync(path.join(launcher, 'src', 'renderer', file), path.join(target, file));
 }
 
 if (require.main === module) {
