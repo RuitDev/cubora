@@ -30,7 +30,7 @@ shot 04-kits
 key Escape
 chat /worlds go duels
 chat /duels practice
-wait 12
+wait 30
 shot 04b-bridge
 chat /duels leave
 wait 3
