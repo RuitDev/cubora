@@ -14,6 +14,7 @@ public final class ExtraModules {
         module(r, "groups", "Permission groups", "Groups with permissions, also for a limited time: /group. Not needed with LuckPerms.");
         integer(r, "groups.notice-days", 3, 0, 365, "Players hear at joining that a group ends within this many days (0 = on the last day only).");
         r.define(SettingDefinition.string("groups.owner", "groups", "", 20, null, "The player who runs the server. They get the Owner rank, shown before their name. Empty = nobody."));
+        bool(r, "groups.crown", true, "The owner and operators have a golden crown before their name, above their head and in the player list. Works without the groups too.");
 
         module(r, "chestshops", "Chest shops", "Players sell and buy items from a chest with a sign: /chestshop.");
         integer(r, "chestshops.max-per-player", 10, 1, 10_000, "Shops one player may have.");
@@ -145,10 +146,11 @@ public final class ExtraModules {
         integer(r, "orders.max-per-player", 5, 1, 100, "Open orders one player can have.");
         r.requires("orders", "economy");
 
-        module(r, "veinminer", "Vein miner", "Sneak and break one ore or log, and the whole vein or trunk comes with it.");
+        module(r, "veinminer", "Vein miner", "Sneak and break one ore or one log of a tree, and the whole vein or tree comes with it.");
         bool(r, "veinminer.ores", true, "Ore veins, with a pickaxe.");
-        bool(r, "veinminer.trees", true, "Tree trunks, with an axe.");
-        integer(r, "veinminer.max-blocks", 64, 2, 256, "Most blocks broken at once.");
+        bool(r, "veinminer.trees", true, "Grown trees, with an axe. Logs of buildings stay.");
+        bool(r, "veinminer.replant", true, "A sapling is planted where the tree stood.");
+        integer(r, "veinminer.max-blocks", 160, 2, 256, "Most blocks broken at once.");
     }
 
     private static void module(ModuleRegistry r, String id, String name, String description) {

@@ -998,6 +998,15 @@ public final class HubModule implements CommandExecutor, TabCompleter {
     }
 
     private void go(Player p) {
+        go(p, worlds.calm(p));
+    }
+
+    /** To the lobby without standing still first. Not out of a fight. */
+    public void leave(Player p) {
+        go(p, true);
+    }
+
+    private void go(Player p, boolean atOnce) {
         Location to = hub == null || building ? null : hub.toLocation();
         if (to == null) {
             Msg.err(p, building ? "The hub is being built. Try again in a moment." : "There is no hub yet." + (p.hasPermission(ADMIN) ? " /hub build makes one." : ""));
@@ -1007,7 +1016,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         if (no != null) Msg.err(p, no);
         else {
             remember(p, p.getLocation());
-            if (!worlds.calm(p)) teleports.teleport(p, to, "hub", "the hub", false, null);
+            if (!atOnce) teleports.teleport(p, to, "hub", "the hub", false, null);
             else {
                 teleports.cancel(p, null);
                 p.teleportAsync(to).thenAccept(ok -> Tasks.sync(plugin, () -> {

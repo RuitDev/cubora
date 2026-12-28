@@ -50,6 +50,8 @@ public final class Dialogs implements CommandExecutor, Listener {
     static final String BETWEEN = "\u241f";
     /** From here on buttons stand in two columns when nobody chose otherwise. */
     private static final int ONE_COLUMN = 7;
+    /** The height between the title and the bottom button of a window of usual size, in Minecraft's own pixels. */
+    private static final int MIDDLE = 180;
 
     private record Button(String label, String state, boolean on, String tooltip, Material icon, String face, BiConsumer<Player, Map<String, String>> action, boolean form) { }
 
@@ -213,6 +215,9 @@ public final class Dialogs implements CommandExecutor, Listener {
         Map<String, Object> root = map("type", "minecraft:multi_action", "title", Msg.tr(player, screen.title),
                 "pause", false, "after_action", "none", "columns", columns);
         List<Object> body = new ArrayList<>();
+        // Minecraft puts everything at the top of the screen. Empty lines above bring it to the middle.
+        int empty = blankLines(screen.body.size(), screen.item != null, screen.fields.size(), (Math.max(1, count) + columns - 1) / columns);
+        if (empty > 0) body.add(map("type", "minecraft:plain_message", "contents", map("text", " " + "\n ".repeat(empty - 1)), "width", 310));
         if (screen.item != null) {
             body.add(map("type", "minecraft:item", "item", map("id", screen.item.getType().getKey().toString(), "count", screen.item.getAmount()),
                     "show_tooltip", false, "width", 24, "height", 20));
@@ -241,6 +246,12 @@ public final class Dialogs implements CommandExecutor, Listener {
         else root.put("exit_action", exit);
         root.put("actions", buttons);
         return Json.write(root);
+    }
+
+    /** How many empty lines bring what is on the screen to its middle, on the smallest window that Minecraft lays out for. */
+    static int blankLines(int texts, boolean item, int fields, int rows) {
+        int used = texts * 19 + (item ? 30 : 0) + fields * 43 + rows * 22;
+        return Math.max(0, (MIDDLE - used) / 2 / 9 - 1);
     }
 
     private static Map<String, Object> label(Player player, Button b) {
@@ -286,16 +297,22 @@ public final class Dialogs implements CommandExecutor, Listener {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!(sender instanceof Player player) || args.length < 2) return true;
+        if (sender instanceof Player player) click(player, args);
+        return true;
+    }
+
+    /** What a button of an open screen sent: its key, which button, and what was typed. */
+    public static void click(Player player, String[] args) {
+        if (args.length < 2) return;
         Open open = OPEN.get(player.getUniqueId());
-        if (open == null || !open.key.equals(args[0])) return true;
+        if (open == null || !open.key.equals(args[0])) return;
         int at;
         try {
             at = Integer.parseInt(args[1]);
         } catch (NumberFormatException e) {
-            return true;
+            return;
         }
-        if (at < 0 || at >= open.actions.size()) return true;
+        if (at < 0 || at >= open.actions.size()) return;
         Map<String, String> values = new HashMap<>();
         if (args.length > 2) {
             List<String> typed = answers(String.join(" ", List.of(args).subList(2, args.length)), open.fields.size());
@@ -307,7 +324,6 @@ public final class Dialogs implements CommandExecutor, Listener {
         kept = null;
         // Nothing new came: the click was the end of it.
         if (!stays && OPEN.get(player.getUniqueId()) == open) close(player);
-        return true;
     }
 
     @EventHandler

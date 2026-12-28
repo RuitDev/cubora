@@ -65,10 +65,10 @@ Things from a fun world never leave it, and shops can't be switched on there, be
 /worlds create oneblock
 ```
 
-One block in the sky. Break it and the next one is there; after 100 blocks come caves and ores, then snow, desert, jungle, the Nether, the End, and from 1000 everything mixed. Now and then the block is a chest, and creatures appear on it. It is the module `oneblock`. The count is kept in the world, so `/worlds renew oneblock` starts over.
+One block in the sky. Break it and the next one is there. Ten phases follow each other: Plains, Underground (from 150 blocks), Frozen land (400), Ocean (700), Jungle (1050), Red desert (1400), Nether (1800), Flower valley (2250), Deep dark (2700) and The End (3200). Every phase starts with a gift, and after 4000 blocks everything comes mixed. Now and then the block is a chest, and creatures appear on it. It is the module `oneblock`. The count is kept in the world, so `/worlds renew oneblock` starts over.
 
 - Who falls into the void is put back on the block with everything they carry (`oneblock.void-rescue`).
-- **One island or many:** `/worlds set oneblock oneblock own` gives every player a block of their own, 256 blocks from the next one, and `together` brings everyone back to one. Staff are asked when they first come in, and it is on the Worlds page of the launcher.
+- **Together or alone:** every player chooses at the first visit, and `/oneblock shared` or `/oneblock own` changes it later. Own blocks are 256 blocks apart. `/worlds set oneblock oneblock together` or `own` decides for everyone, `choose` lets players decide again.
 - `oneblock.chests`, `oneblock.creatures` and `oneblock.phase-percent` (50 = twice as fast) change what comes.
 
 ## Manhunt

@@ -26,7 +26,7 @@ What most groups of friends want.
 | Teleport to friends | Ask a friend to let you come to them: /tpa. | `tpa` |
 | Land Claims | Claim land so others can not build there: /claim. | `claims` |
 | Starter Kit | Items for everyone who joins the first time, and kits to claim now and then: /kit. | `kits` |
-| Vein Miner | Sneak to mine a whole ore vein or tree at once. | `veinminer` |
+| Vein Miner | Sneak to mine a whole ore vein or tree at once. A sapling takes its place. | `veinminer` |
 | Random teleport | Start somewhere new, far from the others: /rtp. | `rtp` |
 | Warps | Places you choose that everyone can go to: /warp. | `warps` |
 | Double ender chest | An ender chest with twice the room: /enderchest. | `backpacks` |
@@ -59,6 +59,7 @@ What players get for playing.
 | Daily quests | A few new tasks every day: /quests. Needs Economy (money). | `quests` |
 | Crates | Open them with keys. The odds are always shown: /crate. Needs Economy (money). | `crates` |
 | Achievements | Goals to reach once: /achievements. Needs Economy (money). | `achievements` |
+| Server level | Playing anywhere on the server earns a level and a rank: /level. | `levels` |
 | Seasons | A reward track that starts again each season: /season. Needs Economy (money). | `seasons` |
 
 ## Friends and chat

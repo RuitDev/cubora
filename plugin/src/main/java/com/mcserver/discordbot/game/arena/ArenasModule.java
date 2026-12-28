@@ -577,8 +577,13 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         return a != null ? a.game.label : menuDuels.waitsFor(p.getUniqueId());
     }
 
+    /** Whether the player stands in a line, for an arena or a duel. */
+    public boolean waits(Player p) {
+        return waitsFor(p) != null;
+    }
+
     /** Takes the player out of every line. */
-    void stopWaiting(Player p) {
+    public void stopWaiting(Player p) {
         unqueue(p.getUniqueId());
         menuDuels.stopWaiting(p.getUniqueId());
     }

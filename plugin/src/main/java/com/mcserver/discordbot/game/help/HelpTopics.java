@@ -65,10 +65,11 @@ public final class HelpTopics {
                     of("privacy", "mydata"),
                     of("login", "password", "login"))),
             new Topic("play", "Games and events", "FIREWORK_ROCKET", join(
-                    of(null, "games", "parkour"),
+                    of(null, "games", "parkour", "leave"),
                     of("arenas", "arena", "duel", "duels"),
                     of("manhunt", "manhunt"),
                     of("twists", "twist"),
+                    of("oneblock", "oneblock"),
                     of("sheep", "sheep"),
                     of("troll", "troll"),
                     of("sounds", "sounds"),
@@ -98,7 +99,7 @@ public final class HelpTopics {
                     of("privacy", "datarequests"),
                     of(null, "audit"))),
             new Topic("admin", "Administration", "COMMAND_BLOCK", join(
-                    of(null, "cubora", "settings", "setup", "profiles", "integrations"),
+                    of(null, "admin", "cubora", "settings", "setup", "profiles", "integrations"),
                     of("language", "messages"),
                     of("datamove", "datamove"),
                     of("automation", "automation"),

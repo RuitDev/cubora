@@ -111,6 +111,10 @@ final class WorldScreens {
                 .button("Mob in the lobby", Material.ARMOR_STAND, v -> mob(v, id))
                 .button("What is on", Material.LEVER, v -> features(v, id))
                 .button("Rules", Material.WRITABLE_BOOK, v -> rules(v, id));
+        if (worlds.canBeMain(e)) screen.button("Make it the main survival", "Achievements are earned there", Material.NETHER_STAR, v -> {
+            v.performCommand("worlds main " + id);
+            change(v, id);
+        });
         if (book.open().size() > 1) {
             screen.button("Remove", Material.BARRIER, v -> Dialogs.confirm(v, "Remove " + e.name(), "Nobody can go there any more. Its files stay, so you can bring it back.", "Remove",
                     w -> worlds.removeNow(w, id), w -> change(w, id)));

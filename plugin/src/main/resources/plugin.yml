@@ -636,6 +636,14 @@ commands:
     usage: "/hub [back | menu | parkour | top | help | npc ... | mob <figure> <mob>]"
     aliases: [lobby]
     permission: cubora.hub
+  leave:
+    description: "Leave whatever you play and go back to the lobby"
+    usage: "/leave"
+    aliases: [l]
+  admin:
+    description: "The admin menu: players, game modes, time, weather and settings"
+    usage: "/admin"
+    permission: cubora.admin
   parkour:
     description: "The endless parkour, alone or as a race against a friend"
     usage: "/parkour [race <player> | accept <player> | deny <player>]"
@@ -802,6 +810,7 @@ permissions:
       cubora.messages: true
       cubora.datamove: true
       cubora.settings: true
+      cubora.admin: true
       cubora.setup: true
       cubora.mute: true
       cubora.unmute: true
@@ -1099,6 +1108,9 @@ permissions:
     default: true
   cubora.admin:
     description: "/cubora <reload|check|report>"
+    default: op
+  cubora.admin:
+    description: "Open the admin menu with /admin; each button still needs its own permission"
     default: op
   cubora.settings:
     description: "Use /settings: switch features, change their settings and those of your Discord server"

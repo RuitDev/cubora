@@ -150,6 +150,7 @@ public final class GameplayModule {
     private MinesModule mines;
     private WorldsModule worlds;
     private java.util.function.Predicate<Player> hunts = p -> false;
+    private com.mcserver.discordbot.game.admin.Crown crown;
     private com.mcserver.discordbot.game.custom.CustomWiring custom;
     private com.mcserver.discordbot.game.ops.OpsWiring ops;
     /** What other plugins add. Without them it answers with nothing. */
@@ -416,7 +417,7 @@ public final class GameplayModule {
         modules.bind("orders", lifecycle(() -> { }, orders::clear));
         bind("order", "orders", orders);
 
-        com.mcserver.discordbot.game.veinminer.VeinMiner veinMiner = new com.mcserver.discordbot.game.veinminer.VeinMiner(settings);
+        com.mcserver.discordbot.game.veinminer.VeinMiner veinMiner = new com.mcserver.discordbot.game.veinminer.VeinMiner(plugin, settings);
         modules.bind("veinminer", listenerModule("veinminer", veinMiner, () -> { }, () -> { }));
 
         com.mcserver.discordbot.game.bounty.BountyModule bounties = new com.mcserver.discordbot.game.bounty.BountyModule(
@@ -735,6 +736,7 @@ public final class GameplayModule {
         });
         modules.bind("sheep", listenerModule("sheep", sheep, sheep::start, sheep::stop));
         bind("sheep", "sheep", sheep);
+        bind("leave", null, new LeaveCommand(arenas, manhunt, sheep, hub, worlds, matchKeeper::busy, this::running));
         com.mcserver.discordbot.game.arena.MinigamesScreen minigames = new com.mcserver.discordbot.game.arena.MinigamesScreen(arenas, sheep, this::running,
                 (world, module) -> worlds.off(world.getName(), module), parkourCommand::open, com.mcserver.discordbot.game.hub.EndlessParkour::running,
                 p -> p.hasPermission(com.mcserver.discordbot.game.hub.HubModule.ADMIN) && running("hub") && hub.ready());
@@ -855,6 +857,10 @@ public final class GameplayModule {
         plugin.getServer().getPluginManager().registerEvents(playerSettings, plugin);
         settingsCommand.playerMenu(playerSettings::open);
         bind("settings", null, settingsCommand);
+        com.mcserver.discordbot.game.admin.AdminMenu adminMenu = new com.mcserver.discordbot.game.admin.AdminMenu(this::running, settingsMenus::openRoot);
+        bind("admin", null, adminMenu);
+        crown = new com.mcserver.discordbot.game.admin.Crown(plugin, settings, com.mcserver.discordbot.game.login.LoginModule::waiting, adminMenu);
+        crown.start();
         MinecraftSetup minecraftSetup = new MinecraftSetup(settingsAdmin, new SetupStateStore(db), System::currentTimeMillis,
                 msg -> plugin.getLogger().warning(msg));
         bind("setup", null, new SetupCommand(minecraftSetup, new SetupMenus(minecraftSetup, config::describe, panelQuestion), config::describe));
@@ -895,6 +901,7 @@ public final class GameplayModule {
         if (rtp != null) rtp.shutdown();
         if (teleports != null) teleports.shutdown();
         Realm.forget();
+        if (crown != null) crown.stop();
     }
 
     private static ModuleLifecycle lifecycle(ThrowingRunnable enable, ThrowingRunnable disable) {

@@ -1,11 +1,37 @@
 # Changelog
 
+## [Unreleased]
+
+### Updating
+- **Money, homes and items are separate in every world now.** What players have stays: money and homes go to the main survival world.
+- `/worlds main <world>` chooses the main survival world, where achievements are earned.
+
+### Worlds and game modes
+- Every kind of world starts with settings that fit it: money and kits in the main survival, money and the shop in Crystal SMP, a plain start in the other modes. Everything can still be switched for each world.
+- New worlds, also the first one, start on open land beside a village.
+- **Server level:** a score of its own, apart from Minecraft's XP, earned by playing in any world. `/level` shows it, and it gives a rank.
+- **One Block** has ten phases, from the plains to the End, each with a gift at its start. Every player chooses at the first visit whether to share one block or have their own; `/oneblock shared` or `own` changes it.
+- Skyblock and One Block have a figure each in the lobby. `/skyblock` goes straight to the island.
+- Leaving during a fight counts as a death in every survival world, for 30 seconds after the last hit (`combatlog`). Crystals, TNT and respawn anchors count as hits.
+- Shop prices are balanced anew. New in it: netherite, diamond gear, elytra and more for crystal fights.
+- Fixed: clicking the Creative Plots figure with the compass in hand opened a second menu.
+
+### In the game
+- `/leave`, short `/l`, takes you out of whatever you play, back to the lobby.
+- Vein miner: sneak and cut one log of a tree with an axe, and the whole tree comes down and a sapling is planted. The logs of buildings stay.
+- The owner and operators have a crown before their name (`groups.crown`).
+- `/admin` opens a menu with players, game modes, time, weather and settings. Whoever becomes an operator is told so.
+- Password login: one window with the password twice, instead of typing commands.
+- Menus stand in the middle of the screen. Only one rank stands before a name.
+- The sidebar has the name of the server at the top.
+- `/unlock` works like `/unlocks`.
+
 ## [1.0.0-beta.11] - 2026-12-27
 
 A new setup, new menus, Crystal SMP and Parkour, and a Discord server that builds itself. Still a **beta**: keep backups.
 
 ### Updating from beta 10
-- Let the launcher update itself on the Launcher page. Then update the server's plugin on the Updates page, with the server off.
+- Both updates are at the bottom of Server settings, under Updates: first the launcher, then the server's plugin with the server off.
 - The project moved to **github.com/RuitDev/cubora**. The page for phones moved too, so a phone that uses it has to be connected again after updating.
 - Password login now asks at every join. If you had it on, tell your friends.
 

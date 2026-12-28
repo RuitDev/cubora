@@ -255,7 +255,7 @@ gameplay:
   orders:
     enabled: false             # /order: buy orders between players. Needs economy
   veinminer:
-    enabled: false             # sneak and break one ore or log, the whole vein or trunk comes with it
+    enabled: false             # sneak and break one ore or one log of a tree, the whole vein or tree comes with it
 
   rewards:
     enabled: false             # /daily reward with a streak bonus; days change at midnight UTC

@@ -307,6 +307,10 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
      * Makes another world the main survival: money, the starter kit and achievements work there from now on, and the
      * starter kit and achievements no longer where they did before. What anybody earned stays in its world.
      */
+    boolean canBeMain(WorldBook.Entry e) {
+        return e.kind().dimensions && !e.kind().ownItems() && primary() != e;
+    }
+
     private Answer main(WorldBook.Entry e, CommandSender by) {
         if (e.removed() || !e.kind().dimensions || e.kind().ownItems()) return Answer.failed("Choose an open survival world.");
         WorldBook.Entry before = primary();

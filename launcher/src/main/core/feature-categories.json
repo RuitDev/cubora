@@ -9,7 +9,7 @@
     {"id":"tpa","name":"Teleport to friends","text":"Ask a friend to let you come to them: /tpa."},
     {"id":"claims","name":"Land Claims","text":"Claim land so others can not build there: /claim.","clashes":["factions"]},
     {"id":"kits","name":"Starter Kit","text":"Items for everyone who joins the first time, and kits to claim now and then: /kit."},
-    {"id":"veinminer","name":"Vein Miner","text":"Sneak to mine a whole ore vein or tree at once."},
+    {"id":"veinminer","name":"Vein Miner","text":"Sneak to mine a whole ore vein or tree at once. A sapling takes its place."},
     {"id":"rtp","name":"Random teleport","text":"Start somewhere new, far from the others: /rtp."},
     {"id":"warps","name":"Warps","text":"Places you choose that everyone can go to: /warp."},
     {"id":"backpacks","name":"Double ender chest","text":"An ender chest with twice the room: /enderchest."},

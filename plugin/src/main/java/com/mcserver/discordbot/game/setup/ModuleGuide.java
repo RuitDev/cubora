@@ -476,7 +476,7 @@ public final class ModuleGuide {
                     List.of("cubora.veinminer"),
                     List.of(),
                     List.of(),
-                    "Sneak and break one ore with a pickaxe, or one log with an axe. Each player can switch it off in /settings.")),
+                    "Sneak and break one ore with a pickaxe, or one log of a tree with an axe. A sapling takes its place, and the logs of buildings stay. Each player can switch it off in /settings.")),
             Map.entry("hub", new Guide("hub",
                     List.of(WARMUP),
                     List.of("cubora.hub", "cubora.hub.admin"),
