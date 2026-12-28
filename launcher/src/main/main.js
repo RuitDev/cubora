@@ -11,6 +11,9 @@ const oldName = require('./core/old-name');
 const { theme } = require('./core/themes');
 const remove = require('./core/remove');
 const { translator } = require('../renderer/words');
+const bedrock = require('./core/bedrock');
+const community = require('./core/community');
+const computer = require('./core/computer');
 const setups = require('./core/setups');
 const ownWorld = require('./core/own-world');
 const paper = require('./core/paper');
@@ -22,6 +25,7 @@ const places = require('./core/places');
 const presence = require('./core/presence');
 const { Launcher } = require('./core/launcher');
 const { PhoneControl } = require('./core/phone');
+const { VisitWindows } = require('./visit-window');
 const { Widget } = require('./widget-window');
 const { UserError } = network;
 
@@ -37,6 +41,9 @@ const LINKS = {
   translating: 'https://github.com/RuitDev/cubora/blob/main/docs/TRANSLATING.md',
   community: 'https://discord.gg/YEbB3juR5r',
   translationFile: 'https://github.com/RuitDev/cubora/blob/main/translations/en/all.yml',
+  sendWorld: 'https://github.com/RuitDev/cubora/upload/main/community/worlds',
+  sendTranslation: 'https://github.com/RuitDev/cubora/upload/main/translations',
+  worldsGuide: 'https://github.com/RuitDev/cubora/blob/main/community/README.md',
   youtube: 'https://www.youtube.com/@getcubora',
   tiktok: 'https://www.tiktok.com/@getcubora',
   instagram: 'https://www.instagram.com/getcubora/',
@@ -68,6 +75,7 @@ let tray = null;
 let phone = null;
 let turns = null;
 let originals = null;
+let visitWindows = null;
 let lines = [];
 
 function send(event, value) {
@@ -175,6 +183,11 @@ const forServer = {
   newAddress: (server, bedrock) => launcher.friends.newAddress(server, bedrock === true),
   pasteBedrock: async (server) => server.connectBedrock(await clipboard.readText()),
   dropAddress: (server) => launcher.friends.turnOff(server),
+  dropTrouble: (server) => server.dropTrouble(),
+  setTakesRequests: (server, on) => server.setTakesRequests(on === true),
+  /** `role` is what they may do from now on; null is a no. */
+  answerRequest: (server, key, role) => (role === null ? server.requests.answer(String(key), null) : phone.grant(server, String(key), String(role))),
+  packWorld: (server, id, told) => packed(server.packWorld(String(id), told || {}, sendFolder())),
   stats: (server) => server.stats(),
   worldLoad: (server) => server.worldLoad(),
   developerInfo: (server) => server.developerInfo(),
@@ -195,6 +208,16 @@ const forServer = {
   playForAll: (server, id) => server.playForAll(String(id)),
   sayLive: (server, samples) => server.sayLive(samples),
 };
+
+/** Where a world waits to be sent in: easy to find from a browser. */
+const sendFolder = () => path.join(app.getPath('downloads'), 'Cubora');
+let lastPacked = null;
+async function packed(work) {
+  const { file, name, size, small } = await work;
+  lastPacked = file;
+  shell.showItemInFolder(file);
+  return { name, size, small };
+}
 
 const actions = {
   ...Object.fromEntries(Object.entries(forServer).map(([name, run]) => [name, (...args) => run(launcher.current, ...args)])),
@@ -217,6 +240,23 @@ const actions = {
   portClash: () => launcher.portClash(),
   stopServer: (id) => launcher.stopServer(String(id)),
   words: () => launcher.words(),
+
+  lookAtServer: (address) => launcher.visits.look(String(address)),
+  requestAccess: (address, name) => launcher.visits.request(String(address), String(name)),
+  openVisit: (id) => visitWindows.open(String(id)),
+  forgetVisit: (id) => visitWindows.forget(String(id)),
+
+  checkComputer: () => computer.check(),
+  checkOtherComputer: (known) => computer.checkOther(known || {}),
+  dropThanks: () => launcher.dropThanks(),
+
+  communityWorlds: () => launcher.communityWorlds(),
+  getCommunityWorld: (id) => launcher.getCommunityWorld(String(id)),
+  packWorldFrom: (folder, told) => packed(launcher.packWorldFrom(String(folder), told || {}, sendFolder())),
+  showPacked: () => { if (lastPacked) shell.showItemInFolder(lastPacked); },
+
+  /** Whether the text of playit.gg for phones is in the clipboard by now. Only yes or no: whatever else is in there stays there. */
+  bedrockCopied: async () => bedrock.isPasted(await clipboard.readText()),
   setPreferences: (changes) => {
     const saved = launcher.setPreferences(changes);
     applyTheme(saved.theme);
@@ -397,7 +437,7 @@ const actions = {
     const problem = await shell.openPath(folders[which]);
     if (problem) throw new UserError(problem);
   },
-  copy: (text) => clipboard.writeText(String(text).slice(0, 2000)),
+  copy: (text) => clipboard.writeText(String(text).slice(0, 4000)),
   copyReport: () => clipboard.writeText(launcher.current.report()),
   inviteSetupBot: (smaller) => shell.openExternal(launcher.setupInvite(smaller === true)),
   openLink(name) {
@@ -563,6 +603,7 @@ function createWindow(hidden) {
   window.on('closed', () => {
     window = null;
     desktopWidget.close(); // the widget goes with the launcher
+    visitWindows?.close();
   });
   window.loadFile(PAGE);
 }
@@ -609,6 +650,7 @@ async function askToQuit() {
 async function quit() {
   quitting = true;
   turns.close();
+  visitWindows?.close();
   await phone.stop();
   await launcher.close();
   app.quit();
@@ -665,6 +707,7 @@ if (!app.requestSingleInstanceLock()) {
       send('sound-turn', turn);
     });
     phone.on('changed', (info) => send('phone', info));
+    visitWindows = new VisitWindows({ visits: launcher.visits, version: app.getVersion(), links: Object.values(LINKS) });
     phone.start().then(() => send('phone', phone.info()));
   });
 }

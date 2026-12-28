@@ -22,7 +22,9 @@ function toHtml(markdown) {
   }).join('\n');
 }
 
-function build(target) {
+const community = require('../tools/community-worlds');
+
+async function build(target) {
   fs.mkdirSync(target, { recursive: true });
   for (const file of ['index.html', 'terms.html', 'style.css']) fs.copyFileSync(path.join(__dirname, file), path.join(target, file));
   const frame = fs.readFileSync(path.join(__dirname, 'terms.html'), 'utf8');
@@ -30,6 +32,7 @@ function build(target) {
   fs.writeFileSync(path.join(target, 'privacy.html'), frame.replace('<title>Terms', '<title>Privacy').replace(/<main>[^]*<\/main>/, () => `<main>\n${privacy}\n</main>`));
   fs.copyFileSync(path.join(root, 'launcher', 'src', 'renderer', 'icon.png'), path.join(target, 'icon.png'));
   for (const image of ['banner.jpg', 'launcher-home.png']) fs.copyFileSync(path.join(root, 'docs', 'images', image), path.join(target, image));
+  await community.publish(path.join(target, 'worlds'));
 }
 
 if (!process.argv[2]) throw new Error('Say where to put it.');

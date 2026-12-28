@@ -17,6 +17,9 @@ const DEFAULTS = {
   memoryMb: 0,
   restartAfterCrash: true,
   dailyBackup: true,
+  sleepAfter: 0, // minutes without players until it sleeps; 0: never
+  restartAt: '', // time of the daily restart, such as 04:30
+  takesRequests: true, // people may ask the owner for access, see core/access.js
   autoUpdate: false, // move to a newer Minecraft by itself at a start
   token: null, // encrypted by the operating system where it can
   bot: null, // { id, name }

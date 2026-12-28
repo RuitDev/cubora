@@ -14,6 +14,7 @@ function server(name, state, root, players = []) {
     store: { data: { name, memoryMb: 4096 } },
     stats: async () => ({ memory: 2 * 1024 ** 3, tps: 19.8 }),
     server: { state, pid: null, players: new Map(players.map((player) => [player, { name: player }])) },
+    up: state !== 'stopped',
     port: () => 25570,
     bedrock: () => ({ on: false, online: false, port: 19132 }),
     file: (file) => path.join(root, file),

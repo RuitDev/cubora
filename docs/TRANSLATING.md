@@ -31,14 +31,12 @@ The file is long. Do 300 lines at a time, give them to me as one code block, and
 
 **3. Check it.** Read through it, or ask a friend who speaks the language. Check that the first line has your language's name, that nothing on the left changed, and that `{1}` and commands are still there. Save it as `all.yml` (or `launcher.yml`), as UTF-8.
 
-**4. Upload it:**
+**4. Send it, whichever you like:**
 
-1. Make a folder on your computer named with your language code and put `all.yml` in it. Codes: `hu` Hungarian, `de` German, `es` Spanish, `fr` French, `pl` Polish, `pt_br` Brazilian Portuguese. Small letters.
-2. Open [github.com/RuitDev/cubora](https://github.com/RuitDev/cubora), click **Fork** (top right), then **Create fork**.
-3. In your copy open the `translations` folder, click **Add file**, then **Upload files**, and drag your folder (such as `hu`) onto the page.
-4. Click **Commit changes**.
+- **On Discord (the easiest):** join [our server](https://discord.gg/YEbB3juR5r), open a ticket, say which language it is and drag the file in. We do the rest.
+- **On GitHub:** make a folder on your computer named with your language code and put the file in it. Codes: `hu` Hungarian, `de` German, `es` Spanish, `fr` French, `pl` Polish, `pt_br` Brazilian Portuguese. Small letters. Open [the upload page](https://github.com/RuitDev/cubora/upload/main/translations), drag the folder onto it, and press **Propose changes**, then **Create pull request**. Write which language it is, and how well you checked it.
 
-**5. Open the pull request** (a request to take your file into the project): at the top of your copy click **Contribute**, then **Open pull request**, then **Create pull request**. Write which language it is, and whether an AI helped and how well you checked it.
+**You do this once.** When Cubora gets new texts, we translate them into your language and keep it complete. You are welcome to correct them. Your name goes into the changelog as a thank you.
 
 That is all. Tell us on the [Cubora Discord](https://discord.gg/YEbB3juR5r) which language you take, so two people don't do the same one.
 
@@ -90,4 +88,4 @@ What players write is never translated.
 
 ## For developers
 
-The text itself is the key, so code is written in English as usual. After changing texts run `npm run texts` in `launcher/` (launcher), then `python3 tools/list-messages.py` (plugin, bot and `en/all.yml`; `python3 tools/join-texts.py` writes `all.yml` alone). A test fails when `all.yml` is behind the three lists. The launcher translates everything that goes through `h()`; use `raw()` for names and console lines. The bot's texts are translated as they are sent (`DiscordWords`).
+The text itself is the key, so code is written in English as usual. After changing texts run `npm run texts` in `launcher/` (launcher), then `python3 tools/list-messages.py` (plugin, bot and `en/all.yml`; `python3 tools/join-texts.py` writes `all.yml` alone). A test fails when `all.yml` is behind the three lists. `python3 tools/missing-texts.py` counts what each language still lacks, and `python3 tools/missing-texts.py hu` writes those lines, ready to translate: do this before a release for every language there is. The launcher translates everything that goes through `h()`; use `raw()` for names and console lines. The bot's texts are translated as they are sent (`DiscordWords`).

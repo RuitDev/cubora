@@ -39,6 +39,17 @@
 - **Give food** fills the hunger bar and keeps it full for a while.
 - New for each player and for everyone together: give things, effects, a big text, and all the pranks. New in the world tab: the rules with several choices. New in the players tab: who may join.
 - Far fewer messages in the game: operators no longer read every command of the launcher and the phone in the chat, and the countdown to a restart is two titles instead of five messages.
+## Unreleased
+
+### Launcher
+- **Look at a server** by its address, and ask its owner for access. The owner compares eight digits and chooses what you may do, on the Players page.
+- **Can my computer do it?** An estimate for this computer or another one, and a text to ask an AI.
+- **Sleep when nobody plays,** off at first. Whoever joins wakes the server up. A **daily restart** at a time you choose, also off at first.
+- A crash is explained on Home in plain words, with a button to what helps.
+- Connecting phones and consoles is one step at a time, and the launcher notices the copied text by itself.
+- **Made by players:** worlds that others sent in, under Add a world. **Send in a world** makes the file for yours.
+- A world you bring in has its own spawn also on newer Minecraft. `/worlds setspawn <world> <x> <y> <z>` does it from the console.
+- After some time with friends the launcher asks once for a star, and shows where to find us.
 
 ## [1.0.0-beta.11] - 2026-12-27
 

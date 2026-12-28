@@ -13,7 +13,7 @@ const { UserError } = require('./net');
 /** What holds the map itself. Data packs stay behind: they can run commands on the server. */
 const MAP = ['region', 'entities', 'poi'];
 /** What comes along when it becomes the first world, besides the map. */
-const MAIN = [...MAP, 'level.dat', 'data', 'DIM-1', 'DIM1', 'dimensions', 'playerdata', 'stats', 'advancements'];
+const MAIN = [...MAP, 'level.dat', 'data', 'DIM-1', 'DIM1', 'dimensions', 'playerdata', 'stats', 'advancements', 'world.json'];
 const SIDES = [['_nether', 'DIM-1', 'the_nether'], ['_the_end', 'DIM1', 'the_end']];
 
 const exists = (...parts) => fs.existsSync(path.join(...parts));
@@ -78,6 +78,16 @@ async function copy(world, target, options) {
   await copyAll(await sources(world), target, options);
 }
 
+/** The parts of a map, as { level: the folder with level.dat, parts: [folder, where it belongs in a singleplayer world] }. */
+function map(world) {
+  const parts = [[overworld(world), '']];
+  for (const [suffix, dim, deep] of SIDES) {
+    const from = [path.join(world, dim), path.join(`${world}${suffix}`, dim), path.join(world, 'dimensions', 'minecraft', deep)].find((one) => exists(one, 'region'));
+    if (from) parts.push([from, `${dim}/`]);
+  }
+  return { level: world, parts };
+}
+
 /** Where the made world `cubora_<id>` keeps the files of its three parts, or null when it is not made yet. */
 function places(serverDir, level, id) {
   const name = `cubora_${id}`;
@@ -122,4 +132,4 @@ async function swapIn(world, serverDir, level, id, aside) {
   return true;
 }
 
-module.exports = { copy, inspect, places, swapIn };
+module.exports = { copy, inspect, map, places, swapIn };

@@ -1362,6 +1362,24 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         return null;
     }
 
+    /** The spawn of a world by its numbers, for a map that was brought in from the console. */
+    private Answer spawnAt(CommandSender by, String[] args) {
+        WorldBook.Entry e = book.get(args[1]);
+        World w = e == null ? null : Bukkit.getWorld(e.world());
+        if (w == null) return Answer.failed("There is no open world called " + args[1] + ". See /worlds list.");
+        try {
+            int x = Integer.parseInt(args[2]);
+            int y = Integer.parseInt(args[3]);
+            int z = Integer.parseInt(args[4]);
+            if (Math.abs(x) > 29_999_000 || Math.abs(z) > 29_999_000 || y < w.getMinHeight() || y > w.getMaxHeight()) return Answer.failed("That is outside of the world.");
+            w.setSpawnLocation(x, y, z);
+        } catch (NumberFormatException no) {
+            return Answer.failed("Usage: /worlds setspawn <world> <x> <y> <z>");
+        }
+        audit.record(by.getName(), "worlds.setspawn", e.id(), args[2] + " " + args[3] + " " + args[4]);
+        return Answer.done("Players arrive there in " + e.name() + " now.");
+    }
+
     /** The spawn of the world a staff member stands in, or the place of a figure there. */
     private Answer spot(CommandSender by, String sub, String[] args) {
         String figure = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
@@ -1682,6 +1700,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             String no = args.length < 4 ? look("", "", "", "") : look(args[1], args[2].toLowerCase(Locale.ROOT), Lookup.rest(args, 3), by.getName());
             return no == null ? Answer.done("Saved.") : Answer.failed(no);
         }
+        if (sub.equals("setspawn") && args.length == 5) return spawnAt(by, args);
         if (sub.equals("setspawn") || sub.equals("figure")) return spot(by, sub, args);
         WorldBook.Entry e = args.length < 2 ? null : book.get(args[1]);
         if (e == null) return Answer.failed(args.length < 2 ? "Name a world. See /worlds list." : "There is no world called " + args[1] + ". See /worlds list.");
@@ -1819,6 +1838,10 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         o.put("renew", (e.kind() != WorldKind.PLOTS || plots.unclaimed()) && e.kind() != WorldKind.MANHUNT);
         o.put("seeded", seeded(e.kind()));
         if (seeded(e.kind()) && over != null) o.put("seed", Long.toString(over.getSeed())); // a text: JavaScript rounds long numbers
+        if (over != null) {
+            Location spawn = over.getSpawnLocation();
+            o.put("spawn", DataArray.fromCollection(List.of(spawn.getBlockX(), spawn.getBlockY(), spawn.getBlockZ())));
+        }
         o.put("plain", e.kind().needs == null && !e.kind().creative);
         o.put("build", e.kind().many() && e.kind() != WorldKind.MANHUNT);
         return o;

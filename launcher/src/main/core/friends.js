@@ -210,7 +210,7 @@ class Friends extends EventEmitter {
   }
 
   active(server) {
-    return server.store.data.online && ['starting', 'running'].includes(server.server.state);
+    return server.store.data.online && (server.asleep || server.goingToSleep || ['starting', 'running'].includes(server.server.state));
   }
 
   wants(server, kind) {
@@ -245,7 +245,7 @@ class Friends extends EventEmitter {
         : refused ? 'problem'
           : tunnel?.address && !this.active(server) ? 'waiting'
             : problem ? 'problem'
-              : live && server.server.state === 'running' ? 'on' : 'connecting';
+              : live && (server.asleep || server.server.state === 'running') ? 'on' : 'connecting';
     const no = bedrockTunnel?.address ? null : this.no(server, BEDROCK);
     const bedrock = { address: bedrockTunnel?.address || null, made: Boolean(bedrockTunnel), problem: no?.text || null, limit: Boolean(no?.limit) };
     return {

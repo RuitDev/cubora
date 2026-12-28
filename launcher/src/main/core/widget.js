@@ -11,7 +11,7 @@ const FOLDER = 'cubora-widget';
 
 /** The server the widget is about: the open one if it is on, else another that is on, else the open or first one. */
 function choose(launcher) {
-  const on = (server) => server && server.server.state !== 'stopped';
+  const on = (server) => server && server.up;
   if (on(launcher.opened)) return launcher.opened;
   const all = launcher.installed();
   return all.find(on) || launcher.opened || all[0] || null;
@@ -21,7 +21,7 @@ function choose(launcher) {
 async function status(launcher) {
   const server = choose(launcher);
   if (!server) return { name: null, state: 'stopped', players: [], max: null, memory: null, allowed: null, tps: null, address: null, bedrock: null };
-  const { state } = server.server;
+  const state = server.asleep ? 'asleep' : server.server.state;
   const port = server.port();
   const host = lanAddresses()[0] || 'localhost';
   const { online, tunnel, bedrockTunnel } = server.store.data;

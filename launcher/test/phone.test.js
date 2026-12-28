@@ -143,7 +143,7 @@ test('a button does its steps on the server, and says what the server answered',
     const [button] = server.deck();
     assert.deepEqual([button.name, button.icon, button.colour], ['Evening', 'star', 'grey']);
     assert.equal(await server.pressButton(button.id), 'Typed list');
-    const typed = server.server.lines.filter((line) => line.includes('Typed ')).map((line) => line.split('Typed ')[1]).filter((line) => line !== 'settings list'); // asked after every start
+    const typed = server.server.lines.filter((line) => line.includes('Typed ')).map((line) => line.split('Typed ')[1]).filter((line) => !['settings list', 'cubora access open'].includes(line)); // said after every start
     assert.deepEqual(typed, ['time set night', 'minecraft:title @a title {"text":"Say \\"hi\\" stop"}', 'list']);
     assert.equal(await server.toPlayer('goto', 'Alma', 'Korte'), 'Typed minecraft:tp Alma Korte');
     await assert.rejects(server.pressButton('nothing'), /not there any more/);

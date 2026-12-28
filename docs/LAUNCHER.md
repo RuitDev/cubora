@@ -75,12 +75,24 @@ Then the address is on the Home page under **How to join**. Press it to copy it,
 - **How friends join** has the switch to close the server to the internet again, and the ways without playit.gg: on the same Wi-Fi, or through your router.
 - playit.gg belongs to someone else and has its own terms. As a guest there you can lose the address, so make it an account.
 
+## Look at a server, and ask to help run it
+
+**Your servers**, **Look at a server**: type the address of any Minecraft server. You see what every player can see: its name, version, how many play and the ping from your computer.
+
+Does a friend run it with Cubora, and do you help? Enter your name and press **Request access**.
+
+1. The owner gets a message, and your request on their **Players** page. Both of you see the same eight digits: **compare them in a call or a chat**, so that it is really you.
+2. The owner chooses: **Refuse**, **Let them help** (start, stop, players, world, backup) or **Everything**, which also means commands and plugins.
+3. After a yes, **Open** appears beside the server in your launcher. It is the same as an [invited phone](#inviting-a-friend): the owner takes it back under **Phone control**, and their launcher has to be open.
+
+Asking gives nothing, and before a yes nobody sees more than any player. The answer is locked for the launcher that asked. The owner can switch requests off on the Players page. To let someone run the server on *their* computer, use [Share](#share).
+
 ## Phones and consoles (Bedrock)
 
 Minecraft on phones, tablets, Windows ("Bedrock edition") and consoles is another program than Java edition. Press **Get a Bedrock address** on the Home page, or switch **Phones and consoles** on under **How friends join**. The launcher installs [Geyser and Floodgate](https://geysermc.org), which let those players in without a Java account.
 
 - **Same Wi-Fi:** they add a server with this computer's address and port `19132`.
-- **From elsewhere:** first get an address as above. Then, once: on playit.gg open the address of type **Minecraft Bedrock (NetherNet)**, press **Configuration help**, choose **Geyser**, **Copy**, and paste it into the launcher. They then use that address with port `19132`.
+- **From elsewhere:** first get an address as above. Then, once: on playit.gg open the address of type **Minecraft Bedrock (NetherNet)**, press **Configuration help**, choose **Geyser**, then **Copy**. The launcher shows this one step at a time and notices by itself that you copied it. They then use that address with port `19132`.
 - **Who may join:** with "only people I allow" on, add them on the Players page with a dot before their Xbox name, like `.Steve`, and start the server.
 - **Password login:** they are asked for a password like everyone. With `login.everyone` off their Xbox account is enough.
 
@@ -143,6 +155,26 @@ This page gives the open server to others, in three ways.
 ## How much room a server takes
 
 A new, empty server is about 260 MB: Paper and the Minecraft server it is built from take about 220 MB (they are needed to start), Cubora 35 MB and the world less than 10 MB. Geyser and Floodgate for phones, more worlds and backups come on top, and worlds grow as players explore. Java, about 190 MB, is there once for all servers, and so is a copy of Paper that makes the next server quicker to set up. What is uploaded for friends leaves out Paper, Java, backups and logs.
+
+### Can my computer do it?
+
+**Can my computer do it?** on the page for a new server (later on the **Launcher** page) looks at the processor, memory and disk, and says how many can play, while you play on it too or on another computer. **Another one** does the same for a computer that is not at hand, such as an old one in the cupboard. **Copy the text** gives you the facts and what the server needs, ready to paste into ChatGPT, Claude or another AI. Nothing is sent by the launcher.
+
+## Sleep and the daily restart
+
+Both are under **Server settings**, **Rest**, and off until you want them.
+
+- **Sleep when nobody plays:** after 5 to 60 minutes without players the server stops and frees its memory. It stays in everyone's server list as asleep. Whoever joins wakes it up and waits at "Logging in" until it is on, usually less than a minute. Nobody is locked out, but the launcher has to stay open. The Discord bot sleeps too.
+- It can't sleep while phones and consoles can join, because they could not wake it, or while friends run it in turns.
+- **Restart every day:** at a time you choose. Players are told 5 minutes and 1 minute before.
+
+## When it crashes
+
+The **Home** page says in plain words what happened, such as too little memory, a port in use, a full disk, a damaged world or which plugin went wrong, with a button to the page where you can fix it. **Copy the report** is for asking on Discord or an AI: addresses, passwords and chat are left out.
+
+## Worlds made by players
+
+**Worlds**, **Add a world**, **Made by players** has worlds others sent in. One click brings one in. **Send in a world for everyone** makes a file from one of yours: [how it works](../community/README.md).
 
 ## Several servers
 

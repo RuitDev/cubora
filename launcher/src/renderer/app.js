@@ -13,6 +13,8 @@ const PAGES = {
   friend: { draw: friendPage },
   setup: { draw: setupPage },
   hosting: { draw: hostingPage },
+  visit: { draw: visitPage },
+  computer: { draw: computerPage, open: readComputer },
   home: { draw: homePage, name: 'Home', open: () => { app.values.homeCode = false; readStats(); readShared(); lookForUpdates(); checkAddress(); } },
   worlds: { draw: worldsPage, name: 'Worlds', group: 'game', open: () => { readWorlds(); readStats(); } },
   features: { draw: featuresPage, name: 'Features', group: 'game', open: readSettings },
@@ -76,7 +78,7 @@ function drawNav() {
   const { name, server, servers } = app.state;
   nav.hidden = !PAGES[app.page].name || !app.state.open;
   if (nav.hidden) return;
-  const others = servers.filter((one) => one.id !== app.state.open && one.state !== 'stopped').length;
+  const others = servers.filter((one) => one.id !== app.state.open && (one.state !== 'stopped' || one.asleep)).length;
   const here = PAGES[app.page].under || app.page;
   const count = () => server.players.length > 0 && h('span.count', String(server.players.length));
   const stop = tourStop();
