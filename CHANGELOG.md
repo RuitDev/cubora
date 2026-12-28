@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.0-beta.14] - 2026-12-28
+
+Small things that make a new server easier. Still a **beta**: keep backups.
+
 - `/hub` takes you to the lobby at once, unless you are in a fight.
 - **Popular** extras: teleports, warps, trading, friends and chat, troll commands and the staff tools; no starter kit, rewards or achievements.
 - Own sounds is now **Own sounds survival** and hide among the sheep is the **Sheep challenge**, both with the game modes.
