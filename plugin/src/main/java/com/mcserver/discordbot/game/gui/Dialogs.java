@@ -1,5 +1,7 @@
 package com.mcserver.discordbot.game.gui;
 
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.EventPriority;
 import com.mcserver.discordbot.game.util.Msg;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -328,6 +330,12 @@ public final class Dialogs implements CommandExecutor, Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
+        OPEN.remove(event.getPlayer().getUniqueId());
+    }
+
+    /** Minecraft closes every screen on the way to another world, and nobody tells the server when Escape did it. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onWorld(PlayerChangedWorldEvent event) {
         OPEN.remove(event.getPlayer().getUniqueId());
     }
 

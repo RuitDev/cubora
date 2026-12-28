@@ -1,0 +1,45 @@
+# What an owner sees first: the password window, the crown, the admin menu and the One Block question.
+console settings set worlds.enabled on
+console settings set login.enabled on
+wait 5
+console worlds create lobby
+until 120 The hub is ready
+console worlds create oneblock
+until 120 One Block is ready
+wait 5
+join
+wait 3
+shot 01-password
+key Tab
+type oneword123
+key Tab
+type oneword123
+shot 02-typed
+key Tab
+key Return
+wait 5
+shot 03-logged-in
+console op Viewer
+wait 4
+shot 04-operator
+key Escape
+key F5
+key F5
+wait 1
+shot 05-crown
+key F5
+chat /settings
+wait 1
+shot 06-settings
+key Escape
+chat /worlds
+wait 1
+shot 07-worlds
+key Escape
+chat /worlds go oneblock
+wait 8
+shot 08-one-block-question
+key Escape
+key Tab
+wait 1
+shot 09-one-block
