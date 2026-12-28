@@ -1,6 +1,8 @@
 package com.mcserver.discordbot.game.troll;
 
 import com.mcserver.discordbot.game.util.Msg;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
@@ -33,7 +35,7 @@ import java.util.Map;
 import java.util.logging.Logger;
 
 /**
- * The items of the "your things are gone" prank. They never leave the player: in one step they move from the inventory
+ * The items of the prank that turns everything into potatoes. The potatoes are only props. The real things never leave the player: in one step they move from the inventory
  * into a note on the player, and both are in the same player file. So whenever the server stops or crashes, the file has
  * either the inventory or the note, never neither.
  *
@@ -43,6 +45,9 @@ import java.util.logging.Logger;
 public final class HiddenItems implements Listener {
 
     private static final NamespacedKey KEY = new NamespacedKey("cubora", "troll_items");
+    private static final NamespacedKey PROP = new NamespacedKey("cubora", "troll_prop");
+    /** Below these are the hotbar and the backpack, above them armour. */
+    private static final int POCKETS = 36;
 
     public static boolean has(Player p) {
         return p.getPersistentDataContainer().has(KEY, PersistentDataType.BYTE_ARRAY);
@@ -71,8 +76,23 @@ public final class HiddenItems implements Listener {
         if (count == 0) return false;
         p.getPersistentDataContainer().set(KEY, PersistentDataType.BYTE_ARRAY, bytes.toByteArray());
         p.getInventory().clear();
+        for (int slot = 0; slot < POCKETS; slot++) if (all[slot] != null && !all[slot].getType().isAir()) p.getInventory().setItem(slot, potato(p, all[slot]));
         p.saveData();
         return true;
+    }
+
+    private static ItemStack potato(Player p, ItemStack real) {
+        String name = real.getType().name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ');
+        ItemStack out = new ItemStack(Material.POISONOUS_POTATO, Math.min(64, real.getAmount()));
+        out.editMeta(meta -> {
+            meta.displayName(Component.text(Msg.tr(p, "Definitely your " + name)));
+            meta.getPersistentDataContainer().set(PROP, PersistentDataType.BYTE, (byte) 1);
+        });
+        return out;
+    }
+
+    private static boolean prop(ItemStack item) {
+        return item != null && item.hasItemMeta() && item.getItemMeta().getPersistentDataContainer().has(PROP, PersistentDataType.BYTE);
     }
 
     private static Map<Integer, ItemStack> noted(Player p) {
@@ -98,6 +118,7 @@ public final class HiddenItems implements Listener {
         Map<Integer, ItemStack> items = noted(p);
         if (items == null) return;
         PlayerInventory inventory = p.getInventory();
+        for (int slot = 0; slot < inventory.getSize(); slot++) if (prop(inventory.getItem(slot))) inventory.setItem(slot, null);
         items.forEach((slot, item) -> {
             ItemStack there = inventory.getItem(slot);
             if (there == null || there.getType().isAir()) {
@@ -131,6 +152,7 @@ public final class HiddenItems implements Listener {
         }
         Map<Integer, ItemStack> items = noted(p);
         if (items == null) return;
+        e.getDrops().removeIf(HiddenItems::prop);
         for (ItemStack item : items.values()) if (!item.containsEnchantment(Enchantment.VANISHING_CURSE)) e.getDrops().add(item);
         p.getPersistentDataContainer().remove(KEY);
     }

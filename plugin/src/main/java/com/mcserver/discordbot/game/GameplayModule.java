@@ -735,17 +735,19 @@ public final class GameplayModule {
             if (running("staff") && staff.isVanished(p.getUniqueId())) return "Vanished.";
             return null;
         });
-        modules.bind("troll", listenerModule("troll", troll, troll::start, troll::stop));
+        modules.bind("troll", listenerModule("troll", List.of(troll, troll.pranks()), troll::start, troll::stop));
         bind("troll", "troll", troll);
         com.mcserver.discordbot.game.sound.SoundsModule sounds = new com.mcserver.discordbot.game.sound.SoundsModule(plugin, settings);
         sounds.only(() -> {
             java.util.Set<String> out = new java.util.HashSet<>();
             if (running("twists")) worlds.twisted().forEach((ground, choice) -> {
-                if (com.mcserver.discordbot.game.twist.Twists.picked(choice).contains(com.mcserver.discordbot.game.twist.Twists.VOICES)) out.addAll(ground.worlds());
+                List<String> picked = com.mcserver.discordbot.game.twist.Twists.picked(choice);
+                if (picked.contains(com.mcserver.discordbot.game.twist.Twists.VOICES) || picked.contains(com.mcserver.discordbot.game.twist.Twists.SOUNDS)) out.addAll(ground.worlds());
             });
             return out;
         });
-        modules.bind("sounds", listenerModule("sounds", sounds, sounds::start, sounds::stop));
+        sounds.challenge(() -> running("twists") ? twists.playing(com.mcserver.discordbot.game.twist.Twists.SOUNDS) : java.util.Set.of());
+        modules.bind("sounds", listenerModule("sounds", List.of(sounds, sounds.turns()), sounds::start, sounds::stop));
         bind("sounds", "sounds", sounds);
         com.mcserver.discordbot.game.login.LoginModule login = new com.mcserver.discordbot.game.login.LoginModule(plugin, db, settings, audit);
         modules.bind("login", listenerModule("login", login.listeners(), login::start, login::stop));

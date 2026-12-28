@@ -124,11 +124,12 @@
                     <include>plugin.yml</include>
                 </includes>
             </resource>
-            <!-- The features in plain words. One file for the launcher, the game and Discord, so all three say the same. -->
+            <!-- The features in plain words, and the sounds that can be recorded. One file for the launcher, the game and Discord, so all say the same. -->
             <resource>
                 <directory>../launcher/src/main/core</directory>
                 <includes>
                     <include>feature-categories.json</include>
+                    <include>sound-list.json</include>
                 </includes>
             </resource>
         </resources>

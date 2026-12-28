@@ -51,6 +51,7 @@ A Challenges world is an ordinary survival world where something is different. I
 | `keep-moving` | Whoever stands still for more than two seconds gets hurt, after ten seconds to look around |
 | `midas-touch` | Earth, stone and sand you walk on turn into gold blocks for good, but not where land claims or spawn protection forbid it |
 | `shuffle` | Every 20 seconds everything in your pockets changes its place. Armor stays on |
+| `be-the-sounds` | At every sound that nobody has recorded yet the game stops for everyone, one player is drawn, and they have to make it. From then on it sounds like that. Needs the launcher, see [SOUNDS.md](SOUNDS.md) |
 | `our-sounds` | The sounds recorded in the launcher are heard in this world only, and each friend with recordings of their own uses them when hurt, dying, eating or levelling up. Switches the module `sounds` on. Needs no start, and is never drawn at random |
 
 Minecraft itself allows 16 times bigger or smaller at most.

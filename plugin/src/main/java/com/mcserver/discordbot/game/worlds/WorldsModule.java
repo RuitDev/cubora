@@ -1212,7 +1212,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
                 }
                 Answer needed = value.equals(Twists.OFF) ? null : switchOn(e, "twists", actor);
                 if (needed != null && !needed.ok()) return needed;
-                if (Twists.picked(value).contains(Twists.VOICES)) {
+                if (Twists.picked(value).contains(Twists.VOICES) || Twists.picked(value).contains(Twists.SOUNDS)) {
                     ModuleManager.Result sounds = modules.setEnabled("sounds", true, actor);
                     if (!sounds.ok()) return Answer.failed(sounds.message());
                 }

@@ -189,6 +189,11 @@ window.cubora.on('phone', (info) => {
   if (['phone', 'home'].includes(app.page)) render();
 });
 window.cubora.on('record', (id) => { if (app.state?.sounds) recordAsked(id); });
+window.cubora.on('sound-turn', showTurn);
+window.cubora.on('sound-friends', (info) => {
+  app.values.soundFriends = info;
+  if (app.page === 'sounds') render();
+});
 window.cubora.on('live-key', () => { if (app.state?.sounds) liveKeyPressed(); });
 window.cubora.on('lines', addLines);
 window.cubora.on('reset', (lines) => {

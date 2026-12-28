@@ -71,13 +71,17 @@ class Launcher extends EventEmitter {
     const server = new GameServer(record, { ...this.options, google: this.google, portUser: (port) => this.portUser(port, server), bedrockSettings: () => this.bedrockSettings(server) });
     this.servers.set(server.id, server);
     server.on('state', () => this.changed());
-    server.server.on('state', () => this.friends.sync());
+    server.server.on('state', () => {
+      this.friends.sync();
+      if (server.server.state === 'stopped') this.emit('sound-turn', server, 'challenge', 'off');
+    });
     server.on('ready', () => this.emit('ready', { name: server.store.data.name, took: server.store.data.startMs }));
     server.on('bedrock', () => {
       for (const one of this.installed()) if (one !== server && one.server.state === 'stopped') one.borrowBedrock();
     });
     server.on('line', (line) => server === this.opened && this.emit('line', line));
     server.on('record', (id) => server === this.opened && this.emit('record', id));
+    server.on('sound-turn', (kind, text) => this.emit('sound-turn', server, kind, text));
     server.on('progress', (progress) => server === (this.installing || this.opened) && this.emit('progress', progress));
     server.on('notice', ({ kind, text }) => {
       this.emit('notice', { server: server.id, kind, text: server === this.opened || server === this.installing ? text : `${server.store.data.name}: ${text}` });
@@ -172,7 +176,7 @@ class Launcher extends EventEmitter {
   preferences() {
     const saved = this.store.data.app || {};
     const language = this.languages.some((one) => one.id === saved.language) ? saved.language : null; // null: not chosen yet
-    return { theme: themes.theme(saved.theme).id, accent: ACCENT.test(saved.accent) ? saved.accent : '', language, tray: saved.tray === true, liveKey: LIVE_KEYS.includes(saved.liveKey) ? saved.liveKey : '' };
+    return { theme: themes.theme(saved.theme).id, accent: ACCENT.test(saved.accent) ? saved.accent : '', language, tray: saved.tray === true, friendsRecord: saved.friendsRecord !== false, liveKey: LIVE_KEYS.includes(saved.liveKey) ? saved.liveKey : '' };
   }
 
   setPreferences(changes) {
@@ -193,6 +197,7 @@ class Launcher extends EventEmitter {
       if (!this.languages.some((one) => one.id === changes.language)) throw new UserError('Unknown language.');
       next.language = changes.language;
     }
+    if (changes?.friendsRecord !== undefined) next.friendsRecord = changes.friendsRecord === true;
     if (changes?.tray !== undefined) next.tray = changes.tray === true;
     this.store.data.app = next;
     this.store.save();

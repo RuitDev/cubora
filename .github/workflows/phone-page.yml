@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['website/**', 'docs/PRIVACY.md', 'docs/images/**', 'phone-app/web/**', 'phone-app/build.js', '.github/workflows/phone-page.yml']
+    paths: ['website/**', 'docs/PRIVACY.md', 'docs/images/**', 'phone-app/web/**', 'phone-app/build.js', 'launcher/src/renderer/recorder.*', '.github/workflows/phone-page.yml']
 
 permissions:
   contents: read

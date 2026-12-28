@@ -649,13 +649,11 @@ commands:
     usage: "/sheep [join | leave | start [seekers] | stop]"
     permission: cubora.sheep
   troll:
-    description: "Harmless pranks for staff: sounds, songs, fake lag, chickens and more"
-    usage: "/troll [player] [sound|song|lag|boom|ban|spin|chickens|vanish|stop]"
-    permission: cubora.troll
+    description: "Harmless pranks on your friends"
+    usage: "/troll [player|everyone] [prank|random|stop]"
   sounds:
     description: "The sounds you recorded for this server"
-    usage: "/sounds [reload]"
-    permission: cubora.sounds
+    usage: "/sounds [record|reload|open|skip]"
   login:
     description: "Log in with your password on a server that does not check Minecraft accounts"
     usage: "/login <password>, the first time /register <password>"
@@ -749,6 +747,7 @@ permissions:
     description: "Everything Cubora offers"
     default: op
     children:
+      cubora.troll: false # only the owner and whoever they allow
       cubora.help: true
       cubora.link: true
       cubora.events: true
@@ -942,7 +941,6 @@ permissions:
       cubora.manhunt.manage: true
       cubora.sheep: true
       cubora.sheep.manage: true
-      cubora.troll: true
       cubora.troll.exempt: false
       cubora.mainrules.bypass: false
       cubora.unlocks.bypass: false
@@ -1551,8 +1549,8 @@ permissions:
     description: "Start and stop a round of hide among the sheep"
     default: op
   cubora.troll:
-    description: "Prank players with /troll"
-    default: op
+    description: "Prank players with /troll, besides the owner of the server"
+    default: false
   cubora.troll.exempt:
     description: "Can't be pranked"
     default: false

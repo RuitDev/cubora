@@ -2,7 +2,7 @@
 
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-const EVENTS = ['state', 'lines', 'reset', 'progress', 'notice', 'widget', 'phone', 'record', 'live-key'];
+const EVENTS = ['state', 'lines', 'reset', 'progress', 'notice', 'widget', 'phone', 'record', 'live-key', 'sound-turn', 'sound-friends'];
 
 contextBridge.exposeInMainWorld('cubora', {
   /** Runs one of the actions main.js offers. Rejects with a message that can be shown. */

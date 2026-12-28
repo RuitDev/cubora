@@ -2,14 +2,16 @@
 
 /* Recording your own sounds for the game: be a pig, and every pig on the server sounds like you. */
 
-const SOUND_RATE = 44100;
 const RECORD_SECONDS = 10;
 const MAX_SOUND_FILE = 30 * 1024 * 1024;
 /* The shortcuts main.js takes. */
 const SHORTCUTS = [['', 'Off'], ['F8', 'F8'], ['F9', 'F9'], ['CommandOrControl+Alt+L', 'Ctrl + Alt + L']];
 
-/* phase: idle, asking (for the microphone), recording, working, ready (samples can be heard and kept) */
-const studio = { phase: 'idle', id: null, samples: null, stop: null, playing: null, live: false, anywhere: false };
+/* id: the sound to record. box: its recorder. phase and stop belong to what is said live: idle, asking (for the
+   microphone), recording, working. */
+const studio = { phase: 'idle', id: null, box: null, made: '', stop: null, anywhere: false };
+/* Which microphone was picked last. */
+const microphone = { get: () => app.values.mic || '', set: (id) => { app.values.mic = id; } };
 
 const allSounds = () => app.state.sounds.list.flatMap((group) => group.sounds);
 /* Whose recordings the page shows: '' for what the game itself plays, or a friend's name in small letters. */
@@ -29,45 +31,19 @@ function setStudio(changes) {
   if (app.page === 'sounds') render();
 }
 
-function hush() {
+/** Lets a recording of the list be heard. */
+async function playTake(file) {
+  const samples = await recording.read((await call('readTake', file)).slice().buffer);
   studio.playing?.close();
-  studio.playing = null;
-}
-
-function playSamples(samples) {
-  hush();
   const context = new AudioContext();
-  const buffer = context.createBuffer(1, samples.length, SOUND_RATE);
+  const buffer = context.createBuffer(1, samples.length, 44100);
   buffer.copyToChannel(samples, 0);
   const source = context.createBufferSource();
   source.buffer = buffer;
   source.connect(context.destination);
-  source.onended = () => { if (studio.playing === context) hush(); };
+  source.onended = () => { if (studio.playing === context) studio.playing = null; context.close(); };
   studio.playing = context;
   source.start();
-}
-
-/** Any sound the app can read, as one channel. */
-async function toSamples(bytes) {
-  let audio;
-  try {
-    audio = await new OfflineAudioContext(1, 1, SOUND_RATE).decodeAudioData(bytes);
-  } catch {
-    throw new Error('This file is not a sound the launcher can read. Try an mp3, wav or ogg file.');
-  }
-  const out = new Float32Array(Math.min(audio.length, 60 * SOUND_RATE));
-  for (let channel = 0; channel < audio.numberOfChannels; channel++) {
-    const data = audio.getChannelData(channel);
-    for (let i = 0; i < out.length; i++) out[i] += data[i] / audio.numberOfChannels;
-  }
-  return out;
-}
-
-async function takeSound(bytes) {
-  setStudio({ phase: 'working' });
-  const samples = await act(null, async () => call('trySound', await toSamples(bytes)));
-  setStudio(samples ? { phase: 'ready', samples } : { phase: 'idle', samples: null });
-  if (samples && app.page === 'sounds') playSamples(samples);
 }
 
 const MICROPHONE_PROBLEMS = {
@@ -95,16 +71,16 @@ function beep(frequency) {
  */
 function shout(anywhere = false) {
   studio.anywhere = anywhere;
-  return record(true);
+  return recordLive();
 }
 
 /** The shortcut: once to start, once more to send. */
 function liveKeyPressed() {
   if (studio.phase === 'recording') {
-    if (studio.live) studio.stop();
+    studio.stop();
     return;
   }
-  if (studio.phase !== 'idle' && studio.phase !== 'ready') return;
+  if (studio.phase !== 'idle' || studio.box?.busy() || $('turn').open) return;
   const { server } = app.state;
   if (server.state === 'running' && server.players.length) shout(true);
   else {
@@ -115,26 +91,22 @@ function liveKeyPressed() {
 
 async function sendLive(bytes) {
   setStudio({ phase: 'working' });
-  const text = await act(null, async () => call('sayLive', await toSamples(bytes)));
-  setStudio({ phase: 'idle', samples: null, live: false });
+  const text = await act(null, async () => call('sayLive', await recording.read(bytes)));
+  setStudio({ phase: 'idle' });
   if (text) notice('ok', text);
   else beep(220);
 }
 
-async function record(live) {
-  const forPlayers = live === true; // the Record button passes its click
-  studio.live = forPlayers;
-  hush();
-  setStudio({ phase: 'asking', samples: null });
+async function recordLive() {
+  setStudio({ phase: 'asking' });
   let stream;
   try {
     const audio = { echoCancellation: false, noiseSuppression: true, autoGainControl: true };
     if (app.values.mic) audio.deviceId = { ideal: app.values.mic }; // gone since then: the usual one
     stream = await navigator.mediaDevices.getUserMedia({ audio });
-    await findMicrophones(); // their names are only told once the microphone may be used
   } catch (error) {
     notice('error', MICROPHONE_PROBLEMS[error.name] || `The microphone does not work: ${error.message}`);
-    setStudio({ phase: 'idle', live: false });
+    setStudio({ phase: 'idle' });
     return;
   }
   const recorder = new MediaRecorder(stream);
@@ -147,7 +119,7 @@ async function record(live) {
   let wanted = true;
   // Leaving the page ends the recording: the microphone must never stay on unnoticed.
   const watch = setInterval(() => {
-    if (app.page !== 'sounds' && !(forPlayers && studio.anywhere)) wanted = false;
+    if (app.page !== 'sounds' && !studio.anywhere) wanted = false;
     if (!wanted || Date.now() - started > RECORD_SECONDS * 1000) { recorder.stop(); return; }
     analyser.getFloatTimeDomainData(wave);
     if ($('sound-level')) $('sound-level').value = Math.max(...wave.map(Math.abs));
@@ -158,106 +130,109 @@ async function record(live) {
     clearInterval(watch);
     meter.close();
     for (const track of stream.getTracks()) track.stop();
-    if (forPlayers) beep(440);
-    if (!wanted) setStudio({ phase: 'idle', live: false });
-    else if (forPlayers) sendLive(await new Blob(parts).arrayBuffer());
-    else takeSound(await new Blob(parts).arrayBuffer());
+    beep(440);
+    if (wanted) sendLive(await new Blob(parts).arrayBuffer());
+    else setStudio({ phase: 'idle' });
   };
   recorder.start();
-  if (forPlayers) beep(880);
+  beep(880);
   setStudio({ phase: 'recording', stop: () => { if (recorder.state === 'recording') recorder.stop(); } });
-}
-
-async function findMicrophones() {
-  const found = await navigator.mediaDevices?.enumerateDevices().catch(() => []) || [];
-  studio.mics = found.filter((one) => one.kind === 'audioinput' && one.label && one.deviceId !== 'default').map((one) => [one.deviceId, one.label]);
 }
 
 /** Somebody typed /sounds record in the game on this computer's server. */
 function recordAsked(id) {
-  hush();
+  if (studio.phase !== 'idle') return; // something is being said to the players
   app.values.voice = '';
-  const known = allSounds().some((sound) => sound.id === id);
-  if (studio.live) return; // something is being said to the players
-  if (studio.phase !== 'recording') Object.assign(studio, { id: known ? id : null, phase: 'idle', samples: null });
+  if (!studio.box?.busy()) studio.id = allSounds().some((sound) => sound.id === id) ? id : nextSound();
   go('sounds');
   // The game's own sound first, so that whoever records knows what to copy.
   const { server } = app.state;
-  if (studio.phase === 'idle' && server.state === 'running' && server.players.length > 0) {
-    if (!studio.id) studio.id = nextSound();
-    call('playForAll', studio.id).catch(() => {}); // the button under Record plays it again
-  }
-  findMicrophones().then(() => render());
+  if (!studio.box?.busy() && server.state === 'running' && server.players.length > 0) call('playForAll', studio.id).catch(() => {});
 }
 
-async function useSoundFile(event) {
+function useSoundFile(event) {
   const [file] = event.target.files;
   event.target.value = '';
   if (!file) return;
   if (file.size > MAX_SOUND_FILE) notice('error', 'This file is too large. Cut out the part you want first.');
-  else takeSound(await file.arrayBuffer());
+  else file.arrayBuffer().then((bytes) => studio.box.load(bytes));
 }
 
 function chooseSound(id) {
-  hush();
-  setStudio({ id, phase: 'idle', samples: null });
+  studio.box?.close();
+  setStudio({ id, box: null });
+}
+
+/** The recorder stays the same one while the page is drawn anew, as long as it is for the same sound. */
+function recorderFor(sound) {
+  const made = `${sound.id} ${voice()} ${app.language}`;
+  if (studio.box && studio.made === made) return studio.box;
+  studio.box?.close();
+  let busy = false;
+  const box = recording.create({
+    h, mic: microphone, useText: 'Keep it',
+    original: async () => (await call('originalSound', sound.id)).slice().buffer,
+    use: async (samples) => {
+      notice('ok', await call('keepSound', sound.id, samples, voice()));
+      chooseSound(nextSound());
+    },
+    extra: [
+      h('button.big', { id: 'sound-file', onclick: () => $('sound-pick').click() }, 'Use a file'),
+      h('button.big', { id: 'sound-next', onclick: () => chooseSound(nextSound()) }, 'Another one'),
+    ],
+    changed: () => {
+      if (!studio.box || studio.box !== box || box.busy() === busy) return;
+      busy = box.busy();
+      if (app.page === 'sounds') render();
+    },
+  });
+  Object.assign(studio, { box, made });
+  return box;
 }
 
 function studioPanel(sound) {
-  const { phase, samples } = studio;
   const number = takesOf(sound.id).length;
-  const busy = studio.live || phase === 'asking' || phase === 'working';
-  const recording = phase === 'recording' && !studio.live;
-  let controls;
-  if (recording) {
-    controls = [
-      h('div.row', h('meter', { id: 'sound-level', min: 0, max: 1, value: 0, 'aria-label': 'Loudness' }), h('span.help', { id: 'sound-time' }, `0 of ${RECORD_SECONDS} seconds`)),
-      h('div.row', h('button.danger.big', { id: 'sound-stop', onclick: () => studio.stop() }, 'Stop recording')),
-    ];
-  } else if (phase === 'ready') {
-    controls = h('div.row',
-      h('button.primary.big', { id: 'sound-keep', onclick: async (event) => {
-        const text = await act(event, () => call('keepSound', sound.id, samples, voice()));
-        if (!text) return;
-        notice('ok', text);
-        chooseSound(nextSound());
-      } }, 'Keep it'),
-      h('button.big', { id: 'sound-play', onclick: () => playSamples(samples) }, 'Listen'),
-      h('button.big', { id: 'sound-again', onclick: record }, 'Record again'),
-      h('button.big', { id: 'sound-drop', onclick: () => chooseSound(sound.id) }, 'Throw away'));
-  } else {
-    controls = h('div.row',
-      h('button.primary.big', { id: 'sound-record', disabled: busy, onclick: record }, !studio.live && phase === 'asking' ? 'Waiting for the microphone' : !studio.live && phase === 'working' ? 'One moment' : 'Record'),
-      h('button.big', { id: 'sound-file', disabled: busy, onclick: () => $('sound-pick').click() }, 'Use a file'),
-      h('button.big', { id: 'sound-next', disabled: busy, onclick: () => chooseSound(nextSound()) }, 'Another one'),
-      h('input', { id: 'sound-pick', type: 'file', accept: 'audio/*,.ogg,.mp3,.wav,.m4a', hidden: true, onchange: useSoundFile }));
-  }
   return h('div.panel', { id: 'sound-studio' },
     h('h2', sound.name),
     h('p.lead', sound.hint),
-    controls,
-    !recording && h('div.row',
-      h('label.help', { for: 'sound-mic' }, 'Microphone'),
-      select({ id: 'sound-mic', value: app.values.mic || '', options: [['', 'The usual one'], ...(studio.mics || [])], onchange: (e) => { app.values.mic = e.target.value; } }),
-      app.state.server.state === 'running' && app.state.server.players.length > 0
-        && h('button.small', { id: 'sound-original', title: 'Everyone in the game hears it once', onclick: (event) => act(event, () => call('playForAll', sound.id)) }, 'Hear it in the game first')),
-    phase !== 'ready' && h('p.help', number ? `There ${number === 1 ? 'is one recording' : `are ${number} recordings`} already. The game picks one by chance each time.` : 'Up to 10 seconds. Short sounds work best.'));
+    recorderFor(sound),
+    h('input', { id: 'sound-pick', type: 'file', accept: 'audio/*,.ogg,.mp3,.wav,.m4a', hidden: true, onchange: useSoundFile }),
+    h('p.help', number ? `There ${number === 1 ? 'is one recording' : `are ${number} recordings`} already. The game picks one by chance each time.` : 'Up to 10 seconds. Short sounds work best.'));
+}
+
+/** The challenge: at every new sound the game stops, and somebody has to make it. */
+function challengePanel() {
+  const friends = app.values.soundFriends;
+  const word = { on: 'Ready', starting: 'Connecting', off: null }[friends?.state];
+  const own = app.state.sounds.takes.filter((take) => !take.voice).length;
+  return h('div.panel', { id: 'challenge' },
+    h('h2', 'Challenge: Be the sounds', friends?.playing && h('span.chip', 'Playing now')),
+    h('p.lead', 'You play with the usual sounds. When a new one comes up, everyone stops, and one of you has to make it.'),
+    h('div.line', h('div', h('strong', 'Friends record in their browser'), tip('Whoever is drawn gets a link in the game. The page opens through a tunnel of Cloudflare, only while you play this, and each link works for one recording.'),
+      friends?.playing && friends.friends && h('p.help', friends.problem || word)),
+    toggle({ id: 'sound-friends', checked: friends?.friends !== false, label: 'Friends record in their browser', onchange: (e) => act(null, () => call('setSoundFriends', e.target.checked)).then((info) => { if (info) app.values.soundFriends = info; render(); }) })),
+    h('div.row',
+      h('button.primary', { id: 'challenge-world', onclick: () => go('worlds') }, 'Choose a world for it'),
+      h('button', { id: 'sounds-clear', disabled: !own, onclick: async (event) => {
+        const button = { currentTarget: event.currentTarget };
+        if (await confirmFirst({ title: 'Delete all recordings?', text: 'The game then plays its own sounds again, and the challenge starts from the beginning. The voices of friends stay.', yes: 'Delete', danger: true })) act(button, () => call('removeAllTakes'));
+      } }, 'Start over')));
 }
 
 /** Say something to the players right now. */
 function livePanel() {
   const { server } = app.state;
   const heard = server.state === 'running' && server.players.length > 0;
-  const { phase, live } = studio;
+  const { phase } = studio;
   let button;
-  if (live && phase === 'recording') button = h('button.danger.big', { id: 'shout-stop', onclick: () => studio.stop() }, 'Stop and play it');
+  if (phase === 'recording') button = h('button.danger.big', { id: 'shout-stop', onclick: () => studio.stop() }, 'Stop and play it');
   else {
-    button = h('button.primary.big', { id: 'shout', disabled: !heard || live || !(phase === 'idle' || phase === 'ready'), onclick: () => shout() },
-      !live ? 'Record and play' : phase === 'asking' ? 'Waiting for the microphone' : 'Sending');
+    button = h('button.primary.big', { id: 'shout', disabled: !heard || phase !== 'idle' || studio.box?.busy(), onclick: () => shout() },
+      phase === 'idle' ? 'Record and play' : phase === 'asking' ? 'Waiting for the microphone' : 'Sending');
   }
   return h('div.panel', { id: 'live' }, h('h2', 'Say something to everyone, now', tip('Up to 10 seconds. The players see a loading screen for a few seconds first. For a sound without waiting, record it above, send it, and use Play in game.')),
-    h('div.row', button, live && phase === 'recording' && h('meter', { id: 'sound-level', min: 0, max: 1, value: 0, 'aria-label': 'Loudness' }),
-      live && phase === 'recording' && h('span.help', { id: 'sound-time' }, `0 of ${RECORD_SECONDS} seconds`)),
+    h('div.row', button, phase === 'recording' && h('meter', { id: 'sound-level', min: 0, max: 1, value: 0, 'aria-label': 'Loudness' }),
+      phase === 'recording' && h('span.help', { id: 'sound-time' }, `0 of ${RECORD_SECONDS} seconds`)),
     !heard && h('p.help', 'Nobody is on the server right now.'),
     h('div.row', h('label.help', { for: 'live-key' }, 'Shortcut while you play'),
       select({ id: 'live-key', value: app.state.app.liveKey, options: SHORTCUTS, onchange: (e) => act(null, () => call('setPreferences', { liveKey: e.target.value })).then(() => render()) }),
@@ -267,20 +242,20 @@ function livePanel() {
 function soundsPage() {
   const { sounds, server, features } = app.state;
   const all = offeredSounds();
-  if (!studio.mics) findMicrophones().then(() => studio.mics.length && render());
+  if (!app.values.soundFriends) { app.values.soundFriends = {}; call('soundFriends').then((info) => { app.values.soundFriends = info; render(); }); }
   if (!all.some((sound) => sound.id === studio.id)) studio.id = nextSound();
   const chosen = all.find((sound) => sound.id === studio.id);
   const done = all.filter((sound) => takesOf(sound.id).length).length;
   const running = server.state === 'running';
   const off = features?.find((module) => module.id === 'sounds')?.status === 'off' && app.state.waitingSettings['sounds.enabled'] !== 'on';
-  const still = studio.phase === 'idle' || studio.phase === 'ready';
+  const still = studio.phase === 'idle' && !studio.box?.busy();
   const row = (sound) => {
     const own = takesOf(sound.id);
     return h('div.line',
       h('div', h('strong', sound.name), h('span.help', ` ${sound.hint}`),
         own.map((take, i) => h('div.row.take',
           h('span.help', own.length > 1 ? `Recording ${i + 1}` : 'Your recording'),
-          h('button.small', { id: `take-play-${take.file}`, onclick: (event) => act(event, async () => playSamples(await toSamples((await call('readTake', take.file)).slice().buffer))) }, 'Listen'),
+          h('button.small', { id: `take-play-${take.file}`, onclick: (event) => act(event, () => playTake(take.file)) }, 'Listen'),
           h('button.small', { id: `take-remove-${take.file}`, onclick: async (event) => {
             const button = { currentTarget: event.currentTarget };
             if (await confirmFirst({ title: 'Delete this recording?', text: own.length > 1 ? 'The other recordings of this sound stay.' : 'The game then plays its own sound again.', yes: 'Delete', danger: true })) act(button, () => call('removeTake', take.file));
@@ -304,6 +279,7 @@ function soundsPage() {
       h('div.row', h('button.primary', { id: 'sounds-on', onclick: (event) => act(event, () => call('setFeature', 'sounds.enabled', true)) }, 'Switch them on'))),
     !off && sounds.waiting && h('div.panel.line', h('div', h('strong', 'Players do not have your last changes yet'), h('p.help', 'Their game stands still for a few seconds, so send them once you are done.')),
       h('div.row', h('button.primary', { id: 'sounds-give', onclick: async (event) => { const text = await act(event, () => call('giveSounds')); if (text) notice('ok', text); } }, 'Send now'))),
+    !voice() && challengePanel(),
     studioPanel(chosen),
     h('div.panel', h('h2', voice() ? `${done} of ${all.length} sounds in ${voice()}’s voice` : `${done} of ${all.length} sounds are yours`, tip('When a player joins, Minecraft asks whether to download the sounds of this server. They have to press Yes.')),
       h('progress', { value: done, max: all.length, 'aria-label': 'Sounds recorded' }),

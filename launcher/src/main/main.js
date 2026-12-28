@@ -15,6 +15,8 @@ const setups = require('./core/setups');
 const ownWorld = require('./core/own-world');
 const paper = require('./core/paper');
 const sounds = require('./core/sounds');
+const { GameSounds } = require('./core/game-sounds');
+const { SoundTurns } = require('./core/sound-turns');
 const selfUpdate = require('./core/self-update');
 const places = require('./core/places');
 const presence = require('./core/presence');
@@ -64,6 +66,8 @@ let blocker = null;
 let desktopWidget = null;
 let tray = null;
 let phone = null;
+let turns = null;
+let originals = null;
 let lines = [];
 
 function send(event, value) {
@@ -182,11 +186,11 @@ const forServer = {
   setResourcePack: (server, url, required) => server.setResourcePack(String(url), required),
   requireResourcePack: (server, required) => server.requireResourcePack(required),
   removeResourcePack: (server) => server.removeResourcePack(),
-  trySound: (_, samples) => sounds.prepare(samples),
   keepSound: (server, id, samples, voice) => server.keepSound(String(id), samples, String(voice || '')),
   removeTake: (server, file) => server.removeTake(String(file)),
   readTake: (server, file) => server.readTake(String(file)),
   giveSounds: (server) => server.giveSounds(),
+  removeAllTakes: (server) => server.removeAllTakes(),
   playForAll: (server, id) => server.playForAll(String(id)),
   sayLive: (server, samples) => server.sayLive(samples),
 };
@@ -252,6 +256,7 @@ const actions = {
       await selfUpdate.install(autoUpdater, (done, total) => send('progress', { step: 'launcher', done, total }));
       stopFirst(); // one may have been started during the download
       quitting = true;
+      turns.close();
       await phone.stop();
       await launcher.close();
       autoUpdater.quitAndInstall(true, true);
@@ -262,6 +267,20 @@ const actions = {
   cancel: () => launcher.cancelInstall(),
   widget: () => desktopWidget.info(),
   setWidget: (changes) => desktopWidget.change(changes || {}),
+
+  originalSound: (id) => originals.read(String(id)),
+  soundTurn: () => turns.shown(),
+  soundFriends: () => turns.info(),
+  setSoundFriends: (on) => {
+    launcher.setPreferences({ friendsRecord: on === true });
+    turns.follow();
+    return turns.info();
+  },
+  async answerTurn(number, samples) {
+    await turns.answerHere(number, samples);
+    if (raised) window.minimize(); // back to the game
+    raised = false;
+  },
 
   phone: () => phone.info(),
   setPhone: (on) => phone.set(on === true),
@@ -497,15 +516,22 @@ function connect() {
   launcher.on('progress', (progress) => send('progress', progress));
   launcher.on('notice', (notice) => send('notice', notice));
   launcher.on('record', (id) => {
-    if (!window) return;
-    // In front of the game for a moment, so that whoever asked sees it.
-    if (window.isMinimized()) window.restore();
-    window.setAlwaysOnTop(true);
-    window.show();
-    window.focus();
-    window.setAlwaysOnTop(false);
+    comeForward();
     send('record', id);
   });
+}
+
+/** Whether the window came in front of the game by itself. */
+let raised = false;
+
+/** In front of the game for a moment, so that whoever plays sees it. */
+function comeForward() {
+  if (!window) return;
+  if (window.isMinimized()) window.restore();
+  window.setAlwaysOnTop(true);
+  window.show();
+  window.focus();
+  window.setAlwaysOnTop(false);
 }
 
 function createWindow(hidden) {
@@ -581,6 +607,7 @@ async function askToQuit() {
 
 async function quit() {
   quitting = true;
+  turns.close();
   await phone.stop();
   await launcher.close();
   app.quit();
@@ -626,6 +653,16 @@ if (!app.requestSingleInstanceLock()) {
     desktopWidget = new Widget({ launcher, showLauncher: showWindow, changed: (info) => send('widget', info) });
     desktopWidget.apply();
     phone = new PhoneControl({ launcher, actions: forServer, links: LINKS, folder: path.join(app.getPath('userData'), 'cloudflared'), protect, reveal });
+    originals = new GameSounds({ folder: path.join(app.getPath('userData'), 'game-sounds') });
+    turns = new SoundTurns({ launcher, folder: path.join(app.getPath('userData'), 'cloudflared'), original: (id) => originals.read(id) });
+    turns.on('changed', (info) => send('sound-friends', info));
+    turns.on('turn', (turn) => {
+      if (turn) {
+        raised = !window?.isFocused();
+        comeForward();
+      }
+      send('sound-turn', turn);
+    });
     phone.on('changed', (info) => send('phone', info));
     phone.start().then(() => send('phone', phone.info()));
   });
