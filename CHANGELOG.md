@@ -2,15 +2,16 @@
 
 ## [Unreleased]
 
-### Discord
-- The whole server is built in one go: channels, messages, the version and player count at the top, and the live status. Nothing is added minutes later.
-- A new server is smaller: IP, rules, news, chat, suggestions, tickets, three voice rooms and a staff area. **Extras** are switched on by category, before you press Build: memes, questions, events, giveaways, videos, fan art, trading, more voice rooms and others.
-- The first channel shows how to join from Java and from Bedrock, each with its address and port. Bedrock has its own line at the top too.
-- `cubora` is now `made-with-cubora`, in the first category with rules and announcements. Only admins and the bot write there, and every link is written out.
-- Tickets are always part of a server that a new Minecraft server takes over, also when the channel was gone.
-- A message in the suggestions channel becomes a post by the bot with ✅ and ❌, a number and a thread. Off under the bot's settings.
-- When you link your account, your name on the Discord server becomes your Minecraft name, and the bot sends you your head with both skin layers as a profile picture. Each has its own switch.
-- "Playing Cubora" has the Cubora icon.
+## [1.0.0-beta.12] - 2026-12-28
+
+Money and homes for every world by itself, a lobby for all duels, Crystal Chaos, parkour courses, and a smaller, tidier Discord server. Still a **beta**: keep backups.
+
+### Updating from beta 11
+- Both updates are at the bottom of Server settings, under Updates: first the launcher, then the server's plugin with the server off. A backup before that is a good idea.
+- **Money, homes and items are separate in every world now.** What players have stays: money and homes go to the main survival world.
+- `/worlds main <world>` chooses the main survival world, where achievements are earned.
+- A parkour world from before gets Endless Parkour next to it, and arenas beside the lobby get the lobby of the duels, at the first start.
+
 ### Launcher
 - The game modes, the menu, the setup and the settings have icons. They are green, or the colour you choose on the Launcher page.
 - The banner and the icon with the night landscape are on the start page, the program, the installer and the phone app.
@@ -21,26 +22,6 @@
 - The Discord pages are green like the rest, only their buttons are blue. Back goes one step back instead of leaving the Discord part.
 - A new survival server starts with money, a starter kit, achievements and combat log protection; the other modes without money and kits.
 - Fixed: the desktop widget could disappear for good after Windows or a wallpaper program restarted the desktop.
-
-### Server
-- New feature `gearlimits`: the best gear and the highest enchantments, for the server or for one world.
-- `unlocks` also counts in minutes.
-### Own sounds
-- New challenge **Be the sounds**: play with friends, and at every new sound the game stops for everyone. One of you is drawn, hears the original, sees its wave, picks a microphone and makes the sound. Then the game goes on, and that is how it sounds from now on. Friends on other computers record in their browser, from a link in the game.
-- The Sounds page plays the original, shows both waves and lets you start over with one button.
-
-### Trolls
-- `/troll` has 30 pranks instead of 10: a creeper full of confetti, anvils, haunted doors, a rainbow sheep, giant and tiny players, animals upside down, a hole in the ground, a chicken swap and more, for one player or for everyone.
-- Hidden things now turn into potatoes for a few seconds, and come back.
-- Only the owner can troll, and whoever they allow with `/troll allow <name>`. Before, every operator could.
-
-### Phone control
-- The Android app fills the whole screen, also where the status bar was.
-- **Give food** fills the hunger bar and keeps it full for a while.
-- New for each player and for everyone together: give things, effects, a big text, and all the pranks. New in the world tab: the rules with several choices. New in the players tab: who may join.
-- Far fewer messages in the game: operators no longer read every command of the launcher and the phone in the chat, and the countdown to a restart is two titles instead of five messages.
-
-### Launcher
 - **Look at a server** by its address, and ask its owner for access. The owner compares eight digits and chooses what you may do, on the Players page.
 - **Can my computer do it?** An estimate for this computer or another one, and a text to ask an AI.
 - **Sleep when nobody plays,** off at first. Whoever joins wakes the server up. A **daily restart** at a time you choose, also off at first.
@@ -49,9 +30,14 @@
 - **Made by players:** worlds that others sent in, under Add a world. **Send in a world** makes the file for yours.
 - A world you bring in has its own spawn also on newer Minecraft. `/worlds setspawn <world> <x> <y> <z>` does it from the console.
 - After some time with friends the launcher asks once for a star, and shows where to find us.
-### Updating
-- **Money, homes and items are separate in every world now.** What players have stays: money and homes go to the main survival world.
-- `/worlds main <world>` chooses the main survival world, where achievements are earned.
+
+### Duels, parkour and Crystal Chaos
+- **Duels** replaces the minigames: one lobby with a figure for every game (1v1 with kits, Bridge, Fireball, Sumo, Spleef, TNT Run, free-for-all, team fights, Capture the Flag). `/duels` takes you there. Every map is new, in several looks.
+- **Crystal Chaos**, a new mode: jump into the hole and fight everyone with crystals, mace, elytra and totems. After a death you drop in again.
+- **Parkour** is a world with four ready courses, checkpoints and best times. **Endless Parkour** is a mode of its own next to it.
+- `/kiteditor`: sort the items and the hotbar of every kit, and make three kits of your own.
+- The launcher saves the kits, hotbars and settings of a player as a file and brings them in on another server: Players, **Kits a player made**. In the console: `playerdata export` and `playerdata import`.
+- The figures in the lobby come in different sizes (Minecraft 1.20.5 and newer).
 
 ### Worlds and game modes
 - Every kind of world starts with settings that fit it: money and kits in the main survival, money and the shop in Crystal SMP, a plain start in the other modes. Everything can still be switched for each world.
@@ -72,15 +58,33 @@
 - Menus stand in the middle of the screen. Only one rank stands before a name.
 - The sidebar has the name of the server at the top.
 - `/unlock` works like `/unlocks`.
+- New feature `gearlimits`: the best gear and the highest enchantments, for the server or for one world.
+- `unlocks` also counts in minutes.
 
-### Duels, parkour and Crystal Chaos
-- **Duels** replaces the minigames: one lobby with a figure for every game (1v1 with kits, Bridge, Fireball, Sumo, Spleef, TNT Run, free-for-all, team fights, Capture the Flag). `/duels` takes you there. Every map is new, in several looks.
-- **Crystal Chaos**, a new mode: jump into the hole and fight everyone with crystals, mace, elytra and totems. After a death you drop in again.
-- **Parkour** is a world with four ready courses, checkpoints and best times. **Endless Parkour** is a mode of its own next to it.
-- `/kiteditor`: sort the items and the hotbar of every kit, and make three kits of your own.
-- `playerdata export` and `playerdata import` in the console take a player's kits, hotbars and settings to another server.
-- The figures in the lobby come in different sizes (Minecraft 1.20.5 and newer).
-- Existing servers: a parkour world from before gets Endless Parkour next to it, and arenas beside the lobby get the lobby of the duels, at the first start.
+### Own sounds
+- New challenge **Be the sounds**: play with friends, and at every new sound the game stops for everyone. One of you is drawn, hears the original, sees its wave, picks a microphone and makes the sound. Then the game goes on, and that is how it sounds from now on. Friends on other computers record in their browser, from a link in the game.
+- The Sounds page plays the original, shows both waves and lets you start over with one button.
+
+### Trolls
+- `/troll` has 30 pranks instead of 10: a creeper full of confetti, anvils, haunted doors, a rainbow sheep, giant and tiny players, animals upside down, a hole in the ground, a chicken swap and more, for one player or for everyone.
+- Hidden things now turn into potatoes for a few seconds, and come back.
+- Only the owner can troll, and whoever they allow with `/troll allow <name>`. Before, every operator could.
+
+### Phone control
+- The Android app fills the whole screen, also where the status bar was.
+- **Give food** fills the hunger bar and keeps it full for a while.
+- New for each player and for everyone together: give things, effects, a big text, and all the pranks. New in the world tab: the rules with several choices. New in the players tab: who may join.
+- Far fewer messages in the game: operators no longer read every command of the launcher and the phone in the chat, and the countdown to a restart is two titles instead of five messages.
+
+### Discord
+- The whole server is built in one go: channels, messages, the version and player count at the top, and the live status. Nothing is added minutes later.
+- A new server is smaller: IP, rules, news, chat, suggestions, tickets, three voice rooms and a staff area. **Extras** are switched on by category, before you press Build: memes, questions, events, giveaways, videos, fan art, trading, more voice rooms and others.
+- The first channel shows how to join from Java and from Bedrock, each with its address and port. Bedrock has its own line at the top too.
+- `cubora` is now `made-with-cubora`, in the first category with rules and announcements. Only admins and the bot write there, and every link is written out.
+- Tickets are always part of a server that a new Minecraft server takes over, also when the channel was gone.
+- A message in the suggestions channel becomes a post by the bot with ✅ and ❌, a number and a thread. Off under the bot's settings.
+- When you link your account, your name on the Discord server becomes your Minecraft name, and the bot sends you your head with both skin layers as a profile picture. Each has its own switch.
+- "Playing Cubora" has the Cubora icon.
 
 ## [1.0.0-beta.11] - 2026-12-27
 
@@ -452,7 +456,6 @@ Close the launcher and run the new installer over the old one. Servers, worlds a
 
 ### Good to know
 - The launcher is not signed with a paid certificate, so Windows shows a warning. Press **More info**, then **Run anyway**.
-- The German, Spanish and French texts were not checked by native speakers.
 
 ### Changed
 - The Discord bot is now invited with **Administrator**. Whoever has its token can do anything on that Discord server, so keep it secret.
@@ -531,6 +534,4 @@ The first release. It is a **beta**: try it on a new server or a copy, and keep 
 - Homes, shops, auctions, jobs, quests, clans, duels, team games, claims, moderation, backups, permission groups, automations, and connections to Vault, PlaceholderAPI, LuckPerms, WorldEdit, WorldGuard and Geyser.
 
 ### Good to know
-- The Minecraft side was played with scripted test players on Paper 1.20.1 and 1.21.11, not yet with a full server of people.
 - The launcher is not signed with a paid certificate, so Windows and macOS show a warning. The [launcher guide](https://github.com/RuitDev/cubora/blob/main/docs/LAUNCHER.md) says what to do.
-- The German, Spanish and French texts were not checked by native speakers.
