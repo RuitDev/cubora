@@ -119,6 +119,7 @@ public final class PersonalData {
             delete("mc_claim_trust", "Trust on claims").mc("owner_uuid").mc("trusted_uuid"),
             delete("mc_counters", "Counters").mc("uuid"),
             delete("mc_achievements", "Achievements").mc("uuid"),
+            delete("mc_server_xp", "Server XP").mc("uuid"),
             delete("mc_season_xp", "Season progress").mc("uuid"),
             delete("mc_season_claims", "Season rewards").mc("uuid"),
             delete("mc_quest_progress", "Quests").mc("uuid"),
@@ -218,7 +219,7 @@ public final class PersonalData {
      */
     static final Set<String> NOTHING = Set.of("settings", "warps", "server_locations", "module_settings", "setup_state", "mc_audit", "dc_starboard", "dc_role_menus", "dc_rank_links",
             "dc_role_permissions", "mc_cursors", "dc_feeds", "mc_profiles", "mc_profile_revisions", "mc_profile_applies", "mc_profile_changes", "mc_mode_worlds", "mc_worlds", "mc_world_options", "mc_island_challenges",
-            "mc_mines", "mc_factions", "mc_faction_land", "mc_faction_relations", "mc_clan_homes", "mc_clan_log", "dc_clan_links", "mc_arenas", "mc_game_events", "dc_event_posts",
+            "mc_mines", "mc_factions", "mc_faction_land", "mc_faction_relations", "mc_clan_homes", "mc_clan_money", "mc_clan_log", "dc_clan_links", "mc_arenas", "mc_game_events", "dc_event_posts",
             "mc_auto_rules", "mc_auto_runs", "mc_groups", "mc_group_rules", "mc_hub", "mc_hub_npcs", "mc_hub_blocks", "mc_health", "mc_health_days", "dc_setting_votes", "mc_ops_values", "mc_signals", "mc_action_reviews");
 
     private PersonalData() { }

@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.economy;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.util.Money;
@@ -12,7 +13,9 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /**
@@ -28,9 +31,10 @@ public final class EconomyService implements Listener {
     private final EconomyStore store;
     private final BalanceCache cache = new BalanceCache();
 
-    private volatile List<EconomyStore.TopEntry> topCache = List.of();
-    private volatile long topCachedAt;
-    private volatile long[] totalsCache = {0, 0};
+    private record Top(List<EconomyStore.TopEntry> entries, long[] totals, long at) { }
+
+    /** The lists of the richest, by world. */
+    private final Map<String, Top> tops = new ConcurrentHashMap<>();
 
     public EconomyService(Plugin plugin, Database db, GameConfig config, EconomyStore store) {
         this.plugin = plugin;
@@ -64,6 +68,12 @@ public final class EconomyService implements Listener {
         for (Player p : players) load(p.getUniqueId());
     }
 
+    /** The player is in another world now, where they have other money. */
+    public void reload(UUID uuid) {
+        cache.remove(uuid);
+        load(uuid);
+    }
+
     /** Called when the economy module is switched off: nothing would keep cached balances current. */
     public void unloadAll() {
         cache.clear();
@@ -84,7 +94,8 @@ public final class EconomyService implements Listener {
         for (UUID uuid : uuids) {
             if (!cache.contains(uuid)) continue;
             try {
-                Long balance = store.find(uuid);
+                // The cache holds what they have where they are, also when the payment was in another world.
+                Long balance = store.find(uuid, Realm.at(uuid));
                 if (balance != null) cache.put(uuid, balance);
             } catch (RuntimeException e) {
                 // The money already moved: forget the stale number rather than report the operation as failed.
@@ -92,7 +103,7 @@ public final class EconomyService implements Listener {
                 plugin.getLogger().warning("Could not refresh a balance: " + e.getMessage());
             }
         }
-        topCachedAt = 0; // next /baltop re-reads
+        tops.clear(); // next /baltop re-reads
     }
 
     /** Reads a balance again after another part of the plugin paid into it. Blocking: database thread. */
@@ -184,19 +195,16 @@ public final class EconomyService implements Listener {
         }, then);
     }
 
-    /** The richest players, cached for 30 seconds. */
+    /** The richest players of the world this is asked for ({@link Realm#in}), cached for 30 seconds. */
     public void topAsync(int page, int perPage, Consumer<TopPage> then) {
         Tasks.db(plugin, db, () -> {
             long now = System.currentTimeMillis();
-            if (now - topCachedAt > 30_000) {
-                topCache = store.top(100, 0);
-                totalsCache = store.totals();
-                topCachedAt = now;
-            }
+            Top top = tops.get(Realm.here());
+            if (top == null || now - top.at() > 30_000) tops.put(Realm.here(), top = new Top(store.top(100, 0), store.totals(), now));
             int from = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, (page - 1L) * perPage));
-            List<EconomyStore.TopEntry> all = topCache;
+            List<EconomyStore.TopEntry> all = top.entries();
             List<EconomyStore.TopEntry> slice = from >= all.size() ? List.of() : all.subList(from, Math.min(all.size(), from + perPage));
-            return new TopPage(slice, from, Math.min(all.size(), 100), totalsCache[0], totalsCache[1]);
+            return new TopPage(slice, from, Math.min(all.size(), 100), top.totals()[0], top.totals()[1]);
         }, then);
     }
 

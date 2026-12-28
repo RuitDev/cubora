@@ -32,6 +32,7 @@
     {"id":"quests","name":"Daily quests","text":"A few new tasks every day: /quests.","needs":["economy"]},
     {"id":"crates","name":"Crates","text":"Open them with keys. The odds are always shown: /crate.","needs":["economy"]},
     {"id":"achievements","name":"Achievements","text":"Goals to reach once: /achievements.","needs":["economy"]},
+    {"id":"levels","name":"Server level","text":"Playing anywhere on the server earns a level and a rank: /level."},
     {"id":"seasons","name":"Seasons","text":"A reward track that starts again each season: /season.","needs":["economy"]}
   ]},
   {"id":"social","name":"Friends and chat","text":"Messages, teams and a nicer chat.", "features": [

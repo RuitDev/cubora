@@ -17,7 +17,7 @@ public final class BuiltInProfiles {
 
     /** Modules every ready-made server style starts with. */
     private static final Set<String> BASE = Set.of("spawn", "stats", "moderation", "activity", "announcements", "protection", "adminutils",
-            "social", "mail", "staff", "reports", "appeals", "mainrules");
+            "social", "mail", "staff", "reports", "appeals", "mainrules", "combatlog", "levels");
 
     /** Every Minecraft module off; the launcher applies it at the first start of a server. */
     static final String VANILLA = "vanilla";

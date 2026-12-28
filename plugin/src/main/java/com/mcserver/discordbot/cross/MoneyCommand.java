@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.cross;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.commands.SlashCapable;
 import com.mcserver.discordbot.admin.Tier;
 import com.mcserver.discordbot.bridge.BridgeFormat;
@@ -24,6 +25,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalLong;
 
 /**
@@ -108,8 +110,14 @@ public final class MoneyCommand implements CrossCommand, SlashCapable, Interacti
         if (!other && p == null) return notLinked();
         boolean self = p != null && event.getUser().getId().equals(p.discordId());
         if (p == null || !self && !accounts.privacy(p.uuid()).showsBalance()) return CrossContext.Reply.of("That player doesn't show their balance.");
-        Long cents = ctx.game.economy().store().find(p.uuid());
-        return CrossContext.Reply.of(bold(p.name()) + ": " + money(cents == null ? ctx.game.economy().startingCents() : cents));
+        Map<String, Long> all = ctx.game.economy().store().all(p.uuid());
+        if (Realm.name(Realm.home()) == null) return CrossContext.Reply.of(bold(p.name()) + ": " + money(all.getOrDefault(Realm.home(), ctx.game.economy().startingCents())));
+        // Every world has its own money.
+        StringBuilder sb = new StringBuilder(bold(p.name())).append('\n');
+        Realm.all().forEach((realm, world) -> {
+            if (all.containsKey(realm)) sb.append(BridgeFormat.escapeMarkdown(world)).append(": ").append(money(all.get(realm))).append('\n');
+        });
+        return CrossContext.Reply.of(sb.toString());
     }
 
     private CrossContext.Reply history(SlashCommandInteractionEvent event) {
@@ -131,7 +139,7 @@ public final class MoneyCommand implements CrossCommand, SlashCapable, Interacti
 
     private CrossContext.Reply top() {
         if (!ctx.setting("discordmoney.top")) return CrossContext.Reply.of("The top list is switched off here.");
-        StringBuilder sb = new StringBuilder("Richest players:\n");
+        StringBuilder sb = new StringBuilder("Richest players" + Realm.label(Realm.home()) + ":\n");
         int place = 0;
         for (EconomyStore.TopEntry e : ctx.game.economy().store().top(10, 0)) {
             boolean hidden = accounts.privacy(e.uuid()).hidesBalance();
@@ -155,9 +163,9 @@ public final class MoneyCommand implements CrossCommand, SlashCapable, Interacti
         if (problem != null) return CrossContext.Reply.of(problem);
         String token = waiting.ask(event.getUser().getId(), o);
         String text = switch (action) {
-            case "pay" -> "Pay " + bold(to.name()) + " **" + money(o.cents()) + "**? You have " + money(balanceOf(from)) + ". This can't be undone.";
-            case "give" -> "Give " + bold(to.name()) + " **" + money(o.cents()) + "** of new money?";
-            default -> "Take **" + money(o.cents()) + "** from " + bold(to.name()) + "? They have " + money(balanceOf(to)) + ".";
+            case "pay" -> "Pay " + bold(to.name()) + " **" + money(o.cents()) + "**? You have " + money(balanceOf(from)) + Realm.label(Realm.at(from.uuid())) + ". This can't be undone.";
+            case "give" -> "Give " + bold(to.name()) + " **" + money(o.cents()) + "** of new money" + Realm.label(Realm.at(to.uuid())) + "?";
+            default -> "Take **" + money(o.cents()) + "** from " + bold(to.name()) + "? They have " + money(balanceOf(to)) + Realm.label(Realm.at(to.uuid())) + ".";
         };
         return new CrossContext.Reply(text + "\nThe button works for one minute.", null, List.of(
                 Button.success(Interactions.id(KEY, "yes", token), "Confirm"), Button.secondary(Interactions.id(KEY, "no", token), "Cancel")));

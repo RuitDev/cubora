@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.move;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.SavedLocation;
 import com.mcserver.discordbot.game.economy.EconomyStore;
@@ -32,12 +33,12 @@ final class MoveStore {
                 if (p.name() != null && p.name().matches("\\.?[A-Za-z0-9_]{1,16}")) {
                     db.update("INSERT INTO players(uuid, name, updated_at) VALUES (?,?,?) ON CONFLICT(uuid) DO NOTHING", id, p.name(), now);
                 }
-                if (p.cents() != null) count(n, 0, money.importWithin(p.id(), p.cents(), replace, LEDGER, by, "From " + in.from));
+                if (p.cents() != null) count(n, 0, Realm.in(Realm.home(), () -> money.importWithin(p.id(), p.cents(), replace, LEDGER, by, "From " + in.from)));
                 for (Map.Entry<String, SavedLocation> h : p.homes().entrySet()) {
                     SavedLocation l = h.getValue();
-                    count(n, 1, db.update("INSERT INTO homes(uuid, name, world, x, y, z, yaw, pitch, created_at) VALUES (?,?,?,?,?,?,?,?,?)"
-                            + " ON CONFLICT(uuid, name) DO " + (replace ? "UPDATE SET world = excluded.world, x = excluded.x, y = excluded.y, z = excluded.z, yaw = excluded.yaw, pitch = excluded.pitch" : "NOTHING"),
-                            id, h.getKey(), l.world(), l.x(), l.y(), l.z(), l.yaw(), l.pitch(), now) > 0);
+                    count(n, 1, db.update("INSERT INTO homes(uuid, realm, name, world, x, y, z, yaw, pitch, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
+                            + " ON CONFLICT(uuid, realm, name) DO " + (replace ? "UPDATE SET world = excluded.world, x = excluded.x, y = excluded.y, z = excluded.z, yaw = excluded.yaw, pitch = excluded.pitch" : "NOTHING"),
+                            id, Realm.ofWorld(l.world()), h.getKey(), l.world(), l.x(), l.y(), l.z(), l.yaw(), l.pitch(), now) > 0);
                 }
             }
             for (Map.Entry<String, SavedLocation> w : in.warps.entrySet()) {
@@ -57,12 +58,13 @@ final class MoveStore {
     /** The tables that are exported: file name and what goes in it. No Discord ids, addresses, notes or chat. */
     static Map<String, String> exports() {
         Map<String, String> out = new LinkedHashMap<>();
-        out.put("players", "SELECT p.uuid, p.name, b.balance AS balance_cents, s.first_join, s.last_seen, s.joins, s.playtime_seconds, s.kills, s.deaths, s.mob_kills"
-                + " FROM players p LEFT JOIN balances b ON b.uuid = p.uuid LEFT JOIN player_stats s ON s.uuid = p.uuid ORDER BY p.name, p.uuid");
-        out.put("homes", "SELECT uuid, name, world, x, y, z, yaw, pitch FROM homes ORDER BY uuid, name");
+        out.put("players", "SELECT p.uuid, p.name, (SELECT SUM(b.balance) FROM balances b WHERE b.uuid = p.uuid) AS balance_cents, s.first_join, s.last_seen, s.joins, s.playtime_seconds, s.kills, s.deaths, s.mob_kills"
+                + " FROM players p LEFT JOIN player_stats s ON s.uuid = p.uuid ORDER BY p.name, p.uuid");
+        out.put("money", "SELECT uuid, realm AS game_world, balance AS balance_cents FROM balances ORDER BY uuid, realm");
+        out.put("homes", "SELECT uuid, name, world, x, y, z, yaw, pitch, realm AS game_world FROM homes ORDER BY uuid, name");
         out.put("warps", "SELECT name, world, x, y, z, yaw, pitch FROM warps ORDER BY name");
         out.put("claims", "SELECT world, cx AS chunk_x, cz AS chunk_z, owner_uuid AS owner FROM mc_claims ORDER BY world, cx, cz");
-        out.put("clans", "SELECT id, name, tag, bank AS bank_cents, xp, created_at FROM mc_clans ORDER BY id");
+        out.put("clans", "SELECT id, name, tag, (SELECT COALESCE(SUM(m.balance), 0) FROM mc_clan_money m WHERE m.clan_id = mc_clans.id) AS bank_cents, xp, created_at FROM mc_clans ORDER BY id");
         out.put("clan_members", "SELECT clan_id, uuid, role FROM mc_clan_members ORDER BY clan_id, uuid");
         return out;
     }

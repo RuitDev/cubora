@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.worlds;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.audit.AuditLog;
 import com.mcserver.discordbot.game.gui.Items;
@@ -60,10 +61,12 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -92,12 +95,14 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     private static final String FIRST_DAY = "first-day";
     /** Kept with a One Block world once somebody was asked whether everyone shares the block. */
     private static final String ASKED = "asked";
+    /** Kept with the world that staff chose as the main survival. */
+    private static final String PRIMARY = "primary";
     private static final int SPAWN_SEARCH = 64;
     private static final int OPEN_SEARCH = 240;
     private static final int[][] WAYS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
     /** What staff can change about how a world is shown. */
     private static final List<String> LOOKS = List.of("look", "icon", "about");
-    private static final List<String> STAFF = List.of("create", "add", "transfer", "set", "rename", "remove", "restore", "renew", "plain", "build", "json", "setspawn", "figure", "look");
+    private static final List<String> STAFF = List.of("create", "add", "transfer", "set", "rename", "remove", "restore", "renew", "plain", "build", "json", "setspawn", "figure", "look", "main");
 
     /** What the hub needs to know of a world for its figure. */
     public record Door(String id, String name, String about, String look, String icon, String kind, String world) { }
@@ -200,6 +205,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             applyRules(e);
         }
         running = true;
+        realms();
         spawnFigures.start();
         // Whatever kept a change of items from happening (death, a match, the database), it is made up for soon.
         sweeper = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
@@ -211,6 +217,8 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
 
     public void stop() {
         running = false;
+        achievements = null;
+        Realm.reset();
         spawnFigures.stop();
         if (sweeper != null) sweeper.cancel();
         sweeper = null;
@@ -221,6 +229,95 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         tags.show(p -> null);
         list(false);
         if (!Bukkit.isStopping()) for (Player p : Bukkit.getOnlinePlayers()) keeper.check(p); // everyone gets their own items back
+    }
+
+    // ---- every world has its own money and homes
+
+    /** The world where players mostly live: achievements and the starter kit come from there. */
+    private WorldBook.Entry primary() {
+        for (WorldBook.Entry e : book.open()) if ("on".equals(book.rule(e.id(), PRIMARY))) return e;
+        return book.main().removed() ? book.open().get(0) : book.main();
+    }
+
+    /** True in the main survival, and everywhere while this module is off. */
+    public boolean inPrimary(Player p) {
+        return !running || at(p).equals(primary().id());
+    }
+
+    /** Marks a realm among the names in {@link #achievements}. */
+    private static final String REALM = "realm:";
+    /** The server worlds and realms where achievements count, or null while every world is the same. */
+    private volatile Set<String> achievements;
+
+    /** Whether achievements count in this server world. Any thread. */
+    public boolean achievesIn(String world) {
+        Set<String> now = achievements;
+        return now == null || now.contains(world);
+    }
+
+    /** Whether what the player does now counts for achievements; for who is offline, what happened in the world it was about. Any thread. */
+    public boolean achieves(java.util.UUID player) {
+        Set<String> now = achievements;
+        if (now == null) return true;
+        Player p = Bukkit.getPlayer(player);
+        return p != null ? now.contains(p.getWorld().getName()) : now.contains(REALM + Realm.of(player));
+    }
+
+    /** Tells {@link Realm} which world every server world belongs to, and where everyone is. */
+    private void realms() {
+        if (!running) return;
+        Set<String> achieving = new HashSet<>();
+        Map<String, String> worlds = new HashMap<>();
+        Map<String, String> names = new LinkedHashMap<>();
+        for (WorldBook.Entry e : book.open()) {
+            for (String w : e.worlds()) worlds.put(w, book.itemsOf(e));
+            names.put(book.itemsOf(e), e.name());
+            if (!book.offIn(e, "achievements")) {
+                achieving.addAll(e.worlds());
+                achieving.add(REALM + book.itemsOf(e));
+            }
+        }
+        achievements = Set.copyOf(achieving);
+        WorldBook.Entry home = primary();
+        if (book.offIn(home, "economy")) home = book.open().stream().filter(e -> !book.offIn(e, "economy")).findFirst().orElse(home);
+        Realm.set(worlds, names, book.itemsOf(home));
+        for (Player p : Bukkit.getOnlinePlayers()) Realm.move(p.getUniqueId(), p.getWorld().getName());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onRealm(PlayerJoinEvent e) {
+        Realm.move(e.getPlayer().getUniqueId(), e.getPlayer().getWorld().getName());
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onRealm(PlayerChangedWorldEvent e) {
+        Realm.move(e.getPlayer().getUniqueId(), e.getPlayer().getWorld().getName());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRealm(org.bukkit.event.player.PlayerQuitEvent e) {
+        Realm.leave(e.getPlayer().getUniqueId());
+    }
+
+    /**
+     * Makes another world the main survival: money, the starter kit and achievements work there from now on, and the
+     * starter kit and achievements no longer where they did before. What anybody earned stays in its world.
+     */
+    private Answer main(WorldBook.Entry e, CommandSender by) {
+        if (e.removed() || !e.kind().dimensions || e.kind().ownItems()) return Answer.failed("Choose an open survival world.");
+        WorldBook.Entry before = primary();
+        if (before == e) return Answer.done(e.name() + " is the main survival already.");
+        for (String module : List.of("kits", "achievements")) {
+            boolean used = works(before, module);
+            feature(before, module, false);
+            if (used) feature(e, module, true);
+        }
+        if (works(before, "economy")) feature(e, "economy", true);
+        remember(before, PRIMARY, "off");
+        remember(e, PRIMARY, "on");
+        audit.record(by.getName(), "worlds.main", e.id(), before.id());
+        refresh();
+        return Answer.done(e.name() + " is the main survival now.");
     }
 
     /** Who stands in the player list: everyone, or only who is in the same world. Who is hidden stays hidden. */
@@ -375,10 +472,6 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     }
 
     /** True in the server's first game world, and everywhere while this module is off. */
-    public boolean inMain(Player p) {
-        return !running || at(p).equals(WorldBook.MAIN);
-    }
-
     /** Blocks around the spawn of a world that are protected there, or null when nobody chose it for this world. */
     public Integer protectedBlocks(String world) {
         WorldBook.Entry e = running ? book.of(world) : null;
@@ -625,6 +718,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         Location out = Bukkit.getWorlds().get(0).getSpawnLocation().add(0.5, 0, 0.5);
         List<File> folders = new ArrayList<>();
         save(now); // from here on the old map belongs to no made world
+        realms();
         applyRules(now);
         for (String name : old.worlds()) {
             World w = Bukkit.getWorld(name);
@@ -1145,6 +1239,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
 
     /** Commands and lives follow what is on in the world people stand in. */
     private void refresh() {
+        realms();
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.updateCommands();
             keeper.check(p);
@@ -1404,6 +1499,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         }
         World main = Bukkit.getWorlds().get(0);
         Map<String, String> rules = new HashMap<>(Map.of(WorldRule.DIFFICULTY.id(), main.getDifficulty().name().toLowerCase(Locale.ROOT)));
+        if (!kind.without.contains("protection")) switchOn(e, "protection", by.getName());
         if (is(main, GameRule.KEEP_INVENTORY) || mainRules() && settings.getBoolean("mainrules.keep-inventory")) rules.put(WorldRule.KEEP_INVENTORY.id(), "on"); // chosen for the server
         rules.putAll(kind.rules);
         rules.forEach((rule, value) -> rule(e, WorldRule.find(rule), value));
@@ -1668,7 +1764,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         else {
             Msg.info(sender, "/worlds shows the worlds, /worlds go <world> takes you there.");
             if (sender.hasPermission(ADMIN)) {
-                Msg.info(sender, "Staff: /worlds create <kind> [id] [name] | info <world> | set <world> <feature or rule> <value> | rename <world> <name> | remove <world> | restore <world> | renew <world> new [seed]|same | plain <world> | build <world|lobby> <file> | add <mode> | transfer <player> <from> <to> | setspawn | look <world> look|icon|about <value|reset> | figure <shop|orders> [reset]");
+                Msg.info(sender, "Staff: /worlds create <kind> [id] [name] | info <world> | set <world> <feature or rule> <value> | rename <world> <name> | main <world> | remove <world> | restore <world> | renew <world> new [seed]|same | plain <world> | build <world|lobby> <file> | add <mode> | transfer <player> <from> <to> | setspawn | look <world> look|icon|about <value|reset> | figure <shop|orders> [reset]");
             }
         }
         return true;
@@ -1692,10 +1788,12 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
                 String name = name(Lookup.rest(args, 2));
                 if (name.isEmpty()) yield Answer.failed("Use 1 to 32 characters for the name.");
                 save(e.named(name));
+                realms();
                 hub.renamed(e.id(), name);
                 audit.record(by.getName(), "worlds.rename", e.id(), name);
                 yield Answer.done("The world is called " + name + " now.");
             }
+            case "main" -> main(e, by);
             case "remove" -> remove(e, by);
             case "renew" -> args.length == 3 && (args[2].equalsIgnoreCase("new") || args[2].equalsIgnoreCase("same")) ? renew(e, args[2].equalsIgnoreCase("same"), null, by)
                     : args.length > 3 && args[2].equalsIgnoreCase("new") && seeded(e.kind()) ? renew(e, false, seed(Lookup.rest(args, 3)), by)
@@ -1778,6 +1876,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         o.put("look", look(e, "look", e.kind().look));
         o.put("icon", icon(e));
         o.put("main", e.main());
+        o.put("primary", e == primary());
         o.put("loaded", over != null);
         o.put("removed", e.removed());
         o.put("online", online(e.id()));
@@ -1830,7 +1929,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         List<String> ids = book.all().stream().filter(e -> staff || !e.removed()).map(WorldBook.Entry::id).toList();
         if (args.length == 1) {
             List<String> out = new ArrayList<>(List.of("list", "go"));
-            if (staff) out.addAll(List.of("setspawn", "figure", "look", "create", "add", "transfer", "info", "set", "rename", "remove", "restore", "renew", "plain", "build"));
+            if (staff) out.addAll(List.of("setspawn", "figure", "look", "main", "create", "add", "transfer", "info", "set", "rename", "remove", "restore", "renew", "plain", "build"));
             return Lookup.matching(out, args);
         }
         String sub = args[0].toLowerCase(Locale.ROOT);

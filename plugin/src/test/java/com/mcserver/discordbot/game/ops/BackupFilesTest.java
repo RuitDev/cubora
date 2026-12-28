@@ -36,7 +36,7 @@ class BackupFilesTest {
 
     private void money(int amount) {
         try (Database db = Database.open(data.resolve("cubora.db").toFile())) {
-            db.update("INSERT INTO balances(uuid, balance, updated_at) VALUES ('a', ?, 1) ON CONFLICT(uuid) DO UPDATE SET balance = excluded.balance", amount);
+            db.update("INSERT INTO balances(uuid, balance, updated_at) VALUES ('a', ?, 1) ON CONFLICT(uuid, realm) DO UPDATE SET balance = excluded.balance", amount);
         }
     }
 

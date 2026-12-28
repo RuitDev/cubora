@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.jobs;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.OldName;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
@@ -66,7 +67,10 @@ public final class JobsModule implements CommandExecutor, TabCompleter, Listener
     private final NamespacedKey spawnerKey;
 
     private final Map<UUID, Map<String, Long>> joined = new ConcurrentHashMap<>();
-    private final Map<UUID, Long> pendingCents = new ConcurrentHashMap<>();
+    private record Purse(UUID player, String realm) { }
+
+    /** Earned in which world: it is paid there, also when the player has moved on by then. */
+    private final Map<Purse, Long> pendingCents = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, Long>> pendingXp = new ConcurrentHashMap<>();
     private final Map<UUID, long[]> hourly = new ConcurrentHashMap<>(); // {hour, cents earned in it}
     private final Map<String, Boolean> placed = new LinkedHashMap<>(16, 0.75f, false) {
@@ -190,7 +194,7 @@ public final class JobsModule implements CommandExecutor, TabCompleter, Listener
             int level = JobCatalog.level(job.getValue());
             long cents = JobCatalog.pay(entry.cents(), level, settings.getInt("jobs.level-bonus-percent"), settings.getInt("jobs.max-level"));
             cents = capped(id, cents);
-            if (cents > 0) pendingCents.merge(id, cents, Long::sum);
+            if (cents > 0) pendingCents.merge(new Purse(id, Realm.at(id)), cents, Long::sum);
             if (entry.xp() > 0) {
                 pendingXp.computeIfAbsent(id, k -> new ConcurrentHashMap<>()).merge(job.getKey(), entry.xp(), Long::sum);
                 job.setValue(job.getValue() + entry.xp());
@@ -213,11 +217,11 @@ public final class JobsModule implements CommandExecutor, TabCompleter, Listener
 
     /** Database thread: pays and records what was earned since the last flush. */
     private void flush() {
-        for (UUID id : new ArrayList<>(pendingCents.keySet())) {
-            Long cents = pendingCents.remove(id);
+        for (Purse purse : new ArrayList<>(pendingCents.keySet())) {
+            Long cents = pendingCents.remove(purse);
             if (cents != null && cents > 0) {
                 try {
-                    economy.deposit(id, Math.min(cents, Money.MAX_CENTS), "JOB_PAY", "system", "Jobs");
+                    Realm.run(purse.realm(), () -> economy.deposit(purse.player(), Math.min(cents, Money.MAX_CENTS), "JOB_PAY", "system", "Jobs"));
                 } catch (RuntimeException e) {
                     plugin.getLogger().warning("Job pay could not be written: " + e.getMessage());
                 }

@@ -41,6 +41,23 @@ public class Progression {
         this.onUnlock = to;
     }
 
+    private volatile java.util.function.Predicate<UUID> counts = player -> true;
+    private volatile Counted onCount = (player, counter, times) -> { };
+
+    /** Hears of everything that is counted, wherever it happened. */
+    public interface Counted {
+        void counted(UUID player, String counter, long times);
+    }
+
+    public void onCount(Counted to) {
+        this.onCount = to;
+    }
+
+    /** @param here whether what this player does now counts for achievements; asked on the database thread */
+    public void countsFor(java.util.function.Predicate<UUID> here) {
+        this.counts = here;
+    }
+
     public Progression(Plugin plugin, Database db, SettingsService settings, EconomyStore economy, DeliveryStore deliveries,
                        Supplier<String> currency) {
         this.plugin = plugin;
@@ -66,9 +83,11 @@ public class Progression {
         return v == null ? 0 : v;
     }
 
-    /** Adds to a counter (always recorded, so achievements switched on later still count earlier progress). */
+    /** Adds to a counter where achievements count (also while they are off, so earlier progress is there later). */
     public void add(UUID uuid, String counter, long delta) {
         if (delta <= 0) return;
+        onCount.counted(uuid, counter, delta);
+        if (!counts.test(uuid)) return;
         db.update("INSERT INTO mc_counters(uuid, counter, value) VALUES (?,?,?)"
                 + " ON CONFLICT(uuid, counter) DO UPDATE SET value = value + excluded.value", uuid.toString(), counter, delta);
         unlock(uuid, counter, counter(uuid, counter));
@@ -76,6 +95,7 @@ public class Progression {
 
     /** Raises a counter to {@code value} if that is higher (streaks, levels). */
     public void best(UUID uuid, String counter, long value) {
+        if (!counts.test(uuid)) return;
         db.update("INSERT INTO mc_counters(uuid, counter, value) VALUES (?,?,?)"
                 + " ON CONFLICT(uuid, counter) DO UPDATE SET value = MAX(value, excluded.value)", uuid.toString(), counter, value);
         unlock(uuid, counter, counter(uuid, counter));

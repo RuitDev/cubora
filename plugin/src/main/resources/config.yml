@@ -456,16 +456,19 @@ gameplay:
   workstations:
     enabled: false             # /craft, /anvil, /smithing, /stonecutter, /loom, /cartography, /grindstone
   panel:
-    enabled: false             # a panel at the side of the screen under the name Cubora, /panel hides it
+    enabled: false             # a panel at the side of the screen under the name of the server, /panel hides it
     name: true
     rank: true
+    level: true
     money: true
     world: true
     online: true
     ping: true
   combatlog:
-    enabled: false             # leaving in a fight counts as dying, and nobody teleports out
-    seconds: 15
+    enabled: true              # leaving in a fight counts as dying, and nobody teleports out
+    seconds: 30
+  levels:
+    enabled: true              # playing earns server XP everywhere, with a level and a rank: /level
 
   # Server modes. /profiles switches on a matching set (Lifesteal, Skyblock, Prison ...) after showing you every change.
   # Their numbers and switches are in /settings.

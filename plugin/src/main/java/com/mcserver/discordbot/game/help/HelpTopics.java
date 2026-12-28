@@ -41,6 +41,7 @@ public final class HelpTopics {
                     of("jobs", "jobs"),
                     of("quests", "quests"),
                     of("achievements", "achievements"),
+                    of("levels", "level"),
                     of("seasons", "season"),
                     of("crates", "crate"),
                     of("backpacks", "enderchest"),

@@ -214,6 +214,7 @@ public final class GameplayModule {
         commandGate.shortList(() -> plugin.getConfig().getBoolean("gameplay.short-command-list", true));
         commandGate.worldRules((world, moduleId) -> config.moduleOffInWorld(world, moduleId));
         plugin.getServer().getPluginManager().registerEvents(commandGate, plugin);
+        Realm.via(db::async);
         AuditLog audit = new AuditLog(db);
         if (recordNames) plugin.getServer().getPluginManager().registerEvents(new NameRecorder(), plugin);
 
@@ -242,6 +243,10 @@ public final class GameplayModule {
 
         // Homes
         HomeStore homes = new HomeStore(db);
+        Realm.onMove(id -> {
+            if (running("economy")) economy.reload(id);
+            if (running("homes")) homes.reload(id);
+        });
         modules.bind("homes", listenerModule("homes", new HomeLifecycle(homes),
                 () -> { for (Player online : Bukkit.getOnlinePlayers()) homes.loadAsync(online.getUniqueId()); },
                 () -> { for (Player online : Bukkit.getOnlinePlayers()) homes.unload(online.getUniqueId()); }));
@@ -385,6 +390,10 @@ public final class GameplayModule {
         bind("collect", null, deliveries);
         com.mcserver.discordbot.game.progress.Progression progression = new com.mcserver.discordbot.game.progress.Progression(
                 plugin, db, settings, economyStore, deliveryStore, config::currencySymbol);
+        com.mcserver.discordbot.game.level.LevelsModule levels = new com.mcserver.discordbot.game.level.LevelsModule(plugin, db);
+        modules.bind("levels", listenerModule("levels", levels, levels::start, levels::stop));
+        bind("level", "levels", levels);
+        progression.onCount(levels::counted);
 
         com.mcserver.discordbot.game.rewards.DailyCommand daily = new com.mcserver.discordbot.game.rewards.DailyCommand(
                 plugin, db, config, settings, new com.mcserver.discordbot.game.rewards.DailyStore(db, economyStore), progression);
@@ -533,11 +542,13 @@ public final class GameplayModule {
             String world = p.getWorld().getName();
             return running(module) && !world.equals(ModeWorlds.hub()) && !worlds.off(world, module) && !config.moduleOffInWorld(world, module) && !moneyOff.test(world, module);
         };
-        kitService.places(p -> worksHere.test(p, "kits") && worlds.itemsReady(p), worlds::inMain);
+        kitService.places(p -> worksHere.test(p, "kits") && worlds.itemsReady(p), worlds::inPrimary);
         daily.places(p -> worksHere.test(p, "rewards"));
         worldKeeper.onFirst((p, world) -> {
             if (running("kits")) kitService.begins(p, world);
         });
+        progression.countsFor(worlds::achieves);
+        plugin.getServer().getPluginManager().registerEvents(new com.mcserver.discordbot.game.progress.AdvancementGate(worlds::achievesIn), plugin);
         islands.moneyOff(p -> worlds.off(p.getWorld().getName(), "economy"));
         trades.apart(worlds::apart);
         warpCommands.worldSpawns(worlds::spawnFor, worlds::setSpawn);
@@ -771,6 +782,8 @@ public final class GameplayModule {
         // ---- other plugins, the developer API, languages and moving data. ---------------------------------
         com.mcserver.discordbot.game.hook.PlayerFacts facts = new com.mcserver.discordbot.game.hook.PlayerFacts(db, config, economy, ranks, statsStore, clans::clanOf, outside, this::running);
         facts.groups(groups::shownGroup, groups::ends);
+        facts.level(levels::shown);
+        Realm.onMove(facts::forget);
         com.mcserver.discordbot.game.hook.HooksWiring hooks = new com.mcserver.discordbot.game.hook.HooksWiring(plugin, settings, modules, config, economy, directory, outside, facts);
         bind("integrations", null, hooks);
         com.mcserver.discordbot.game.api.ApiModule api = new com.mcserver.discordbot.game.api.ApiModule(plugin, db, settings, modules, config, economy, ranks, clans::clanOf, claims::ownerAt, facts, outside);
@@ -795,6 +808,7 @@ public final class GameplayModule {
         progression.onUnlock((player, a) -> {
             custom.automation.achieved(player, a.id(), a.name());
             api.achieved(player, a.id(), a.name());
+            levels.achieved(player);
         });
         gameEvents.listen(e -> {
             custom.automation.eventStarted(e);
@@ -878,6 +892,7 @@ public final class GameplayModule {
         if (tpa != null) tpa.shutdown();
         if (rtp != null) rtp.shutdown();
         if (teleports != null) teleports.shutdown();
+        Realm.forget();
     }
 
     private static ModuleLifecycle lifecycle(ThrowingRunnable enable, ThrowingRunnable disable) {

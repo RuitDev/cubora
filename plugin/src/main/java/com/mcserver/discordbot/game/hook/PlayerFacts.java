@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.hook;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.clan.ClanBook;
@@ -30,7 +31,7 @@ public final class PlayerFacts {
 
     /** Every name, for help and documentation. {@code top_1_name} works up to 10. */
     public static final List<String> NAMES = List.of("balance", "balance_raw", "rank", "clan", "clan_tag", "clan_role", "clan_members", "playtime", "playtime_hours", "kills", "deaths",
-            "kd", "mob_kills", "logins", "linked", "homes", "platform", "top_1_name", "top_1_balance", "module_economy", "group", "group_ends");
+            "kd", "mob_kills", "logins", "linked", "homes", "platform", "top_1_name", "top_1_balance", "module_economy", "group", "group_ends", "level");
 
     private static final long FRESH_MILLIS = 30_000;
     private static final int KEPT = 2000;
@@ -53,6 +54,7 @@ public final class PlayerFacts {
     private final AtomicBoolean topAsked = new AtomicBoolean();
     private volatile Function<UUID, String> groupOf = id -> "";
     private volatile Function<UUID, Long> groupEnds = id -> 0L;
+    private volatile Function<UUID, String> level = id -> "";
 
     public PlayerFacts(Database db, GameConfig config, EconomyService economy, RankManager ranks, StatsStore stats, Function<UUID, ClanBook.Clan> clans, Outside outside,
                        Predicate<String> running) {
@@ -70,6 +72,11 @@ public final class PlayerFacts {
     public void groups(Function<UUID, String> name, Function<UUID, Long> ends) {
         groupOf = name;
         groupEnds = ends;
+    }
+
+    /** @param shown someone's server level and rank, or nothing. Any thread. */
+    public void level(Function<UUID, String> shown) {
+        level = shown;
     }
 
     /** Null for a name that does not exist; empty when there is nothing to show, for example because the module is off. */
@@ -94,6 +101,7 @@ public final class PlayerFacts {
                 long ends = running.test("groups") ? groupEnds.apply(id) : 0;
                 yield ends == 0 ? "" : Durations.format(ends - System.currentTimeMillis() / 1000);
             }
+            case "level" -> level.apply(id);
             case "platform" -> outside.isBedrock(id) ? "bedrock" : "java";
             case "linked" -> stored(id).linked ? "yes" : "no";
             case "homes" -> running.test("homes") ? String.valueOf(stored(id).homes) : "";
@@ -169,7 +177,7 @@ public final class PlayerFacts {
     }
 
     private Stored read(UUID id) {
-        Long homes = db.queryOne("SELECT COUNT(*) FROM homes WHERE uuid = ?", r -> r.getLong(1), id.toString());
+        Long homes = db.queryOne("SELECT COUNT(*) FROM homes WHERE uuid = ? AND realm = ?", r -> r.getLong(1), id.toString(), Realm.of(id));
         Long links = db.queryOne("SELECT COUNT(*) FROM links WHERE uuid = ?", r -> r.getLong(1), id.toString());
         return new Stored(stats.find(id), economy.store().find(id), links != null && links > 0, homes == null ? 0 : homes.intValue(), System.currentTimeMillis());
     }

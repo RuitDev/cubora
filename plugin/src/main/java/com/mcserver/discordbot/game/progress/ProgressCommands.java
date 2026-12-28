@@ -72,7 +72,8 @@ public final class ProgressCommands implements CommandExecutor, TabCompleter {
                 Msg.err(sender, "Could not load your achievements.");
                 return;
             }
-            Msg.raw(sender, "§8§m      §r §6Achievements §7(" + have.size() + "/" + Achievements.ALL.size() + ") §8§m      ");
+            long done = Achievements.ALL.stream().filter(a -> have.contains(a.id())).count();
+            Msg.raw(sender, "§8§m      §r §6Achievements §7(" + done + "/" + Achievements.ALL.size() + ") §8§m      ");
             for (Achievements.Achievement a : Achievements.ALL) {
                 long reward = Achievements.reward(a, percent);
                 Msg.raw(sender, (have.contains(a.id()) ? "§a✔ §f" : "§8✘ §7") + a.name() + " §8- §7" + a.description()

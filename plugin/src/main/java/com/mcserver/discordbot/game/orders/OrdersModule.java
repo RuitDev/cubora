@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.orders;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.economy.EconomyService;
@@ -125,7 +126,7 @@ public final class OrdersModule implements CommandExecutor, TabCompleter {
     private void browse(Player player, View view) {
         if (!allowed(player)) return;
         String wanted = view.search().toUpperCase(Locale.ROOT).replace(' ', '_');
-        Tasks.db(plugin, db, () -> store.open(1000), orders -> {
+        Tasks.db(plugin, db, () -> Realm.in(Realm.of(player.getUniqueId()), () -> store.open(1000)), orders -> {
             if (orders == null || !player.isOnline()) return;
             List<MenuManager.Entry> entries = new ArrayList<>();
             for (OrderStore.Order o : orders.stream().sorted(view.sort().order).toList()) {
