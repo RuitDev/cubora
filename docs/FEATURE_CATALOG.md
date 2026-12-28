@@ -118,7 +118,7 @@ Minigames, events, pranks and your own sounds.
 
 | Feature | What it does | Module |
 |---|---|---|
-| Duels | One lobby for 1v1, bridge, spleef, TNT run and more: /duels. | `arenas` |
+| Minigames | Duels, bridge, spleef, TNT run and more: /arena, /duels. | `arenas` |
 | Hide among the sheep | Look like a sheep and don't get found: /sheep. | `sheep` |
 | Events | Tournaments, treasure hunts and bosses: /gameevent. | `gameevents` |
 | Own sounds | Players hear sounds you recorded, such as your own oink. Record them from the Worlds page. | `sounds` |

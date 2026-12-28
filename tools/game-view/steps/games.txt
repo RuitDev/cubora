@@ -1,0 +1,44 @@
+# The duels lobby, the parkour worlds and Crystal Chaos.
+console settings set worlds.enabled on
+console settings set arenas.enabled on
+wait 5
+console worlds create lobby
+until 120 The hub is ready
+console worlds create duels
+until 120 Duels is ready
+console worlds create chaos
+until 120 Crystal Chaos is ready
+console worlds create parkour
+until 120 Parkour is ready
+console worlds create endless
+until 120 Endless Parkour is ready
+wait 5
+join
+console op Viewer
+wait 4
+shot 01-lobby
+chat /worlds go duels
+wait 40
+shot 02-duels-lobby
+chat /games
+wait 1
+shot 03-duels-screen
+key Escape
+chat /kiteditor
+wait 1
+shot 04-kits
+key Escape
+chat /worlds go parkour
+wait 25
+shot 05-parkour
+chat /worlds go chaos
+wait 25
+shot 06-chaos
+chat /kiteditor
+wait 1
+shot 07-kits
+key Escape
+key 1
+right 640 360
+wait 3
+shot 08-chaos-fight
