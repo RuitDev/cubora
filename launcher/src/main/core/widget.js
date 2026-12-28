@@ -48,4 +48,14 @@ function removeWallpaper(folder) {
   if (folder && path.basename(folder) === FOLDER) fs.rmSync(folder, { recursive: true, force: true });
 }
 
-module.exports = { removeWallpaper, status };
+/**
+ * What is saved, completed. Off only counts when a person chose it ("chosen"): up to 1.0.0-beta.11 the widget was also
+ * saved as off when Windows had closed its window.
+ */
+function settings(saved, platform = process.platform) {
+  const usual = platform === 'win32';
+  const { on = usual, chosen = false, ...rest } = saved || {};
+  return { onTop: false, x: null, y: null, ...rest, chosen, on: chosen ? on : on || usual };
+}
+
+module.exports = { removeWallpaper, settings, status };

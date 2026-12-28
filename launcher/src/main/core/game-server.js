@@ -6,12 +6,14 @@ const os = require('node:os');
 const path = require('node:path');
 const archive = require('./archive');
 const backups = require('./backups');
+const anticheat = require('./anticheat');
 const bedrock = require('./bedrock');
 const categories = require('./categories');
 const deck = require('./deck');
 const discord = require('./discord');
 const discordSettings = require('./discord-settings');
 const features = require('./features');
+const gear = require('./gear');
 const heads = require('./heads');
 const report = require('./report');
 const importing = require('./importing');
@@ -258,6 +260,7 @@ class GameServer extends EventEmitter {
       paper: { version: data.paper.version, build: data.paper.build, java: data.paper.javaMinimum },
       plugin: data.plugin,
       bedrock: { ...this.bedrock(), ready: Boolean(this.bedrockReady), coming: Boolean(this.bedrockComing), waiting: data.pendingBedrock ? data.pendingBedrock.on : null, stale: data.bedrockStale, restart: Boolean(this.bedrockRestart) },
+      antiCheat: this.antiCheat(),
       settings: Object.fromEntries(Object.entries(SERVER_SETTINGS).map(([key, rule]) => [key, values[key] ?? rule.default]).filter(([, value]) => value !== undefined)),
       autoUpdate: data.autoUpdate,
       resourcePack: values['resource-pack'] ? { url: values['resource-pack'], required: values['require-resource-pack'] === 'true' } : null,
@@ -798,7 +801,7 @@ class GameServer extends EventEmitter {
   // ---- setup ---------------------------------------------------------------------------------------
 
   /** Checks what the setup asked for, before anything is written. */
-  plan({ root, version, name, worlds: wanted, features: chosen, games, memoryMb, maxPlayers, difficulty, whitelist, owner, eula, from, setup, moderation, closeMain, noLobby, mainName, language, onlineMode, passwordLogin, bedrock: phones, world, rules, plotLimit, seed }) {
+  plan({ root, version, name, worlds: wanted, features: chosen, games, memoryMb, maxPlayers, difficulty, whitelist, owner, eula, from, setup, moderation, closeMain, noLobby, mainName, language, onlineMode, passwordLogin, bedrock: phones, antiCheat, world, rules, plotLimit, seed }) {
     if (eula !== true) throw new UserError('Minecraft servers can only run once you agree to the Minecraft EULA.');
     if (typeof root !== 'string' || !path.isAbsolute(root)) throw new UserError('Choose a folder for the server.');
     const player = String(owner || '').trim();
@@ -824,20 +827,10 @@ class GameServer extends EventEmitter {
     if (settings['online-mode'] === 'false' && passwordLogin === true) pending.pendingSettings['login.enabled'] = 'on';
     // First the switch, then what it does.
     if (!from && !theirs && rules) {
-      const { keepInventory, days = {} } = rules;
-      const set = pending.pendingSettings;
-      set['mainrules.enabled'] = 'on';
-      if (typeof keepInventory === 'boolean') set['mainrules.keep-inventory'] = keepInventory ? 'on' : 'off';
-      // The day something opens: 1 is from the start, 0 is never.
-      const day = (what) => (Number.isInteger(days[what]) && days[what] >= 0 && days[what] <= 365 ? days[what] : 1);
-      for (const side of ['nether', 'end']) if (day(side) === 0) set[`mainrules.${side}`] = 'off';
-      const gear = ['iron', 'diamond', 'netherite', 'elytra'];
-      if (gear.some((one) => day(one) !== 1) || day('nether') > 1 || day('end') > 1) {
-        set['unlocks.enabled'] = 'on';
-        for (const one of gear) set[`unlocks.${one}-day`] = String(day(one));
-        // A closed side is the work of the rule above, so that opening it there is enough.
-        for (const side of ['nether', 'end']) set[`unlocks.${side}-day`] = String(day(side) || 1);
-      }
+      const { keepInventory, opens, limits } = rules;
+      pending.pendingSettings['mainrules.enabled'] = 'on';
+      if (typeof keepInventory === 'boolean') pending.pendingSettings['mainrules.keep-inventory'] = keepInventory ? 'on' : 'off';
+      Object.assign(pending.pendingSettings, gear.openSettings(opens), gear.limitSettings(limits));
     }
     if (pendingWorlds.some((one) => one.kind === 'plots') && Number.isInteger(plotLimit) && plotLimit >= 0 && plotLimit <= 10_000) pending.pendingSettings['plots.limit'] = String(plotLimit);
     if (!from && !theirs && !world && worlds.cleanSeed(seed)) settings['level-seed'] = worlds.cleanSeed(seed);
@@ -850,7 +843,7 @@ class GameServer extends EventEmitter {
     if (from && version && !/^\d+(\.\d+)+$/.test(version)) throw new UserError('Choose a Minecraft version.');
     return {
       root, version, from: from || null, name: label, settings, memoryMb: this.checkMemory(memoryMb), ...pending,
-      owner: player || null, bedrock: phones === true && !from, world: world || null,
+      owner: player || null, bedrock: phones === true && !from, antiCheat: antiCheat === true && !from, world: world || null,
       pendingCommands: player ? [`whitelist add ${player}`, `op ${player}`] : [],
     };
   }
@@ -894,6 +887,7 @@ class GameServer extends EventEmitter {
         pendingProfile: found?.hasCubora ? null : VANILLA,
         pendingSettings: plan.pendingSettings, pendingWorlds: plan.pendingWorlds, pendingInWorlds: plan.pendingInWorlds, pendingCommands: plan.pendingCommands, pendingGames: plan.pendingGames, pendingArenas: plan.pendingArenas || '', pendingCloseMain: plan.pendingCloseMain, pendingNoLobby: plan.pendingNoLobby, pendingMainName: plan.pendingMainName,
       });
+      if (plan.antiCheat) await this.addAntiCheat(version, options('anticheat'));
       if (plan.bedrock) {
         // The server is installed either way; phones can be switched on later on the Home page.
         try {
@@ -906,6 +900,18 @@ class GameServer extends EventEmitter {
         }
       }
     });
+  }
+
+  /** Anti-cheat right after installing. The server is there either way; the switch is also under Server settings. */
+  async addAntiCheat(version, options) {
+    try {
+      const files = await anticheat.fetchAll(version, this.antiCheatFolder(), options);
+      this.store.set({ pendingAntiCheat: { on: true, files } });
+      await this.applyAntiCheat();
+    } catch (error) {
+      if (options.signal.aborted) return;
+      this.complain(new UserError(`The server is installed, but anti-cheat is not switched on yet. ${error.message}`));
+    }
   }
 
   /** Paper from the launcher's own store of downloads, which all servers share. */
@@ -977,6 +983,7 @@ class GameServer extends EventEmitter {
       }
     }
     await this.applyImports().then(() => { this.importFailed = false; }, (error) => { this.importFailed = true; this.complain(error); });
+    await this.applyAntiCheat().catch((error) => this.complain(error));
     await this.applyBedrock().catch((error) => this.complain(error)); // the others can still play
     this.borrowBedrock();
     const env = { ...process.env };
@@ -1274,6 +1281,53 @@ class GameServer extends EventEmitter {
     return this.say([on ? 'manhunt start random 1' : 'manhunt stop']);
   }
 
+  // ---- anti-cheat ----------------------------------------------------------------------------------
+
+  antiCheat() {
+    const { installed, pendingAntiCheat, paper: known } = this.store.data;
+    const on = Boolean(installed && anticheat.installed(this.store.serverDir, known.version)?.on);
+    return { on, waiting: pendingAntiCheat ? pendingAntiCheat.on : null };
+  }
+
+  antiCheatFolder() {
+    return path.join(this.dataDir, 'download', `anticheat-${this.id}`);
+  }
+
+  /** A server that is on holds its plugins, so then the download is done now and the rest at the next start. */
+  async setAntiCheat(on) {
+    this.needInstalled();
+    const { version } = this.store.data.paper;
+    if (on === this.antiCheat().on) { // taken back before the restart
+      this.store.set({ pendingAntiCheat: null });
+      this.changed();
+      return;
+    }
+    // One that was only switched off is still there.
+    if (!on || anticheat.installed(this.store.serverDir, version)) this.store.set({ pendingAntiCheat: { on, files: [] } });
+    else {
+      await this.job('anticheat', async (options) => {
+        this.store.set({ pendingAntiCheat: { on, files: await anticheat.fetchAll(version, this.antiCheatFolder(), options('anticheat')) } });
+      });
+    }
+    if (this.server.state === 'stopped') await this.applyAntiCheat();
+    this.changed();
+  }
+
+  /** Does what was waiting, while the server is off. */
+  async applyAntiCheat() {
+    const { pendingAntiCheat, paper: { version } } = this.store.data;
+    if (!pendingAntiCheat) return;
+    this.store.set({ pendingAntiCheat: null }); // what fails is told once
+    const { on, files } = pendingAntiCheat;
+    if (!files.every((file) => fs.existsSync(file))) throw new UserError('The anti-cheat plugin is gone. Switch it on again.');
+    for (const file of files) await plugins.add(this.pluginDir(), file, { minecraft: version, running: false });
+    await fs.promises.rm(this.antiCheatFolder(), { recursive: true, force: true });
+    const there = anticheat.installed(this.store.serverDir, version);
+    if (there && there.on !== on) await plugins.setOn(this.pluginDir(), version, there.file, on);
+    anticheat.hideOres(this.store.serverDir, on);
+    this.turns.touch();
+  }
+
   // ---- phones and consoles -------------------------------------------------------------------------
 
   bedrock() {
@@ -1508,7 +1562,8 @@ class GameServer extends EventEmitter {
     this.needInstalled();
     const known = (id) => features.find(this.store.data.features, `${id}.enabled`);
     // Logging in and phones are decisions of their own, which change who can join.
-    const asked = ids.filter((id) => !['login', 'bedrock'].includes(id) && known(id));
+    // And fighting as in 1.8 changes the whole game, so nobody should get it with a crowd of other things.
+    const asked = ids.filter((id) => !['login', 'bedrock', ...(on ? ['oldcombat'] : [])].includes(id) && known(id));
     const list = (on ? categories.withNeeds(asked).filter(known) : asked);
     if (!list.length) return;
     const value = on ? 'on' : 'off';

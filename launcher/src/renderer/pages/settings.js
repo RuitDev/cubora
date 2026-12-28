@@ -105,6 +105,17 @@ function accountsPanel() {
     ]);
 }
 
+function antiCheatPanel() {
+  const { antiCheat, server, busy } = app.state;
+  const change = async (on) => {
+    const done = await act(null, async () => { await call('setAntiCheat', on); return true; });
+    if (done) notice('ok', server.state === 'stopped' ? 'Saved.' : 'Saved. Restart the server to use it.');
+    render();
+  };
+  return h('div.panel', h('label.line', h('span.titled', glyph('shield'), h('strong', 'Anti-cheat'), tip(ANTI_CHEAT_HELP), antiCheat.waiting !== null && h('span.tag', 'at the next start')),
+    toggle({ id: 'anti-cheat', checked: antiCheat.waiting ?? antiCheat.on, disabled: Boolean(busy), label: 'Anti-cheat', onchange: (e) => change(e.target.checked) })));
+}
+
 function settingsPage() {
   const { id, name, settings, limits, memoryMb, restartAfterCrash, server, root, worlds, busy } = app.state;
   const edits = (app.values.edits ||= {});
@@ -137,6 +148,7 @@ function settingsPage() {
     title === 'The game' && worlds && h('div.line', h('span', 'Difficulty and rules of each world'), h('button', { onclick: () => go('worlds') }, 'Worlds')),
     title === 'Speed' && memoryField(edits.memoryMb ?? memoryMb, (value) => { edits.memoryMb = value; $('save').disabled = false; }, edits['max-players'] ?? settings['max-players']))),
   accountsPanel(),
+  antiCheatPanel(),
   resourcePackPanel(),
   h('div.panel.line', h('div', h('strong', 'Start again after a crash'), tip('At most twice in 15 minutes.')),
     toggle({ id: 'crash', checked: restartAfterCrash, label: 'Start again after a crash', onchange: (e) => act(null, () => call('saveSettings', { restartAfterCrash: e.target.checked })) })),

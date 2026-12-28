@@ -22,11 +22,18 @@ public final class Unlocks {
         public String key() {
             return "unlocks." + name().toLowerCase(Locale.ROOT) + "-day";
         }
+
+        public String minutesKey() {
+            return "unlocks." + name().toLowerCase(Locale.ROOT) + "-minutes";
+        }
     }
 
     private static final Pattern GEAR = Pattern.compile("(IRON|DIAMOND|NETHERITE)_(HELMET|CHESTPLATE|LEGGINGS|BOOTS|SWORD|PICKAXE|AXE|SHOVEL|HOE|SPEAR)");
     static final long DAY_SECONDS = 24 * 60 * 60;
     static final long DAY_TICKS = 24000;
+    static final long MINUTE_TICKS = 1200;
+    /** The longest wait in minutes: 14 days. */
+    public static final long MOST_MINUTES = 14 * 24 * 60;
 
     private Unlocks() { }
 
@@ -42,13 +49,15 @@ public final class Unlocks {
         return 1 + Math.max(0, passed) / length;
     }
 
-    /** @param needed 0 means never */
-    public static boolean open(long needed, long day) {
-        return needed > 0 && day >= needed;
-    }
-
-    /** How much of the wait is left, in the unit of {@code passed}. */
-    public static long left(long needed, long passed, long length) {
-        return Math.max(0, (needed - 1) * length - Math.max(0, passed));
+    /**
+     * How long something stays locked, or -1 for ever.
+     *
+     * @param day     the day it unlocks: 1 is from the start, 0 is never
+     * @param minutes counts instead of the day when it is more than 0
+     * @param length  of a day, and {@code minute} of a minute, in the same unit as the answer
+     */
+    static long wait(long day, long minutes, long length, long minute) {
+        if (day < 1) return -1;
+        return minutes > 0 ? minutes * minute : (day - 1) * length;
     }
 }

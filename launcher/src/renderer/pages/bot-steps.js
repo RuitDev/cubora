@@ -29,7 +29,7 @@ async function patiently(action, ...args) {
   }
 }
 
-function botSteps(value, oninput) {
+function botSteps(value, oninput, known = null) {
   return h('ol.guide', { type: 'A' },
     guidePart('New Application',
       guideText('Sign in and press ', onTheirPage('New Application'), ', type a name, tick the box and press ', onTheirPage('Create'), '.'),
@@ -45,7 +45,7 @@ function botSteps(value, oninput) {
       guideText('Further down, under ', h('b', 'Privileged Gateway Intents'), ', switch on ', onTheirPage('Server Members Intent', 'menu'), ' and ', onTheirPage('Message Content Intent', 'menu'), ', then ', onTheirPage('Save Changes', 'green'), '.')),
     guidePart('Paste the token here',
       h('div.row',
-        h('input', { id: 'token', type: 'password', autocomplete: 'off', placeholder: 'Bot token', value, oninput: (e) => oninput(e.target.value) }),
+        h('input', { id: 'token', type: 'password', autocomplete: 'off', placeholder: known ? 'Saved. Paste another one to change it.' : 'Bot token', value, oninput: (e) => oninput(e.target.value) }),
         h('button', {
           type: 'button', id: 'paste-token',
           onclick: (event) => act(event, async () => {

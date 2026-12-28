@@ -6,7 +6,7 @@ import java.util.List;
 public final class ExtraModules {
 
     /** Ids in registration order. */
-    public static final List<String> IDS = List.of("groups", "chestshops", "worlds", "hub", "twists", "manhunt", "oneblock", "sheep", "troll", "sounds", "login", "skins", "oldcombat", "mainrules", "unlocks", "orders", "veinminer");
+    public static final List<String> IDS = List.of("groups", "chestshops", "worlds", "hub", "twists", "manhunt", "oneblock", "sheep", "troll", "sounds", "login", "skins", "oldcombat", "mainrules", "unlocks", "gearlimits", "orders", "veinminer");
 
     private ExtraModules() { }
 
@@ -137,8 +137,16 @@ public final class ExtraModules {
         module(r, "unlocks", "Gear unlocks by day", "Better gear unlocks day by day, so nobody races ahead: /unlocks.");
         for (com.mcserver.discordbot.game.unlock.Unlocks.Stage s : com.mcserver.discordbot.game.unlock.Unlocks.Stage.values()) {
             integer(r, s.key(), s.usual, 0, 365, s.label + ": the day it unlocks (1 = from the start, 0 = never).");
+            integer(r, s.minutesKey(), 0, 0, com.mcserver.discordbot.game.unlock.Unlocks.MOST_MINUTES, s.label + ": unlocks after this many minutes instead (0 = the day above counts).");
         }
         bool(r, "unlocks.minecraft-days", false, "Count days of Minecraft (20 minutes each, only while the server runs) instead of real days.");
+
+        module(r, "gearlimits", "Gear limits", "The best armor and tools of the server, and how strong enchantments may be.");
+        r.define(SettingDefinition.string("gearlimits.armor", "gearlimits", "netherite", 9, null, "The best armor: iron, diamond or netherite (no limit)."));
+        r.define(SettingDefinition.string("gearlimits.tools", "gearlimits", "netherite", 9, null, "The best tools and weapons: iron, diamond or netherite (no limit)."));
+        for (com.mcserver.discordbot.game.unlock.GearLimits.Enchant e : com.mcserver.discordbot.game.unlock.GearLimits.ENCHANTS) {
+            integer(r, e.key(), e.max(), 0, e.max(), e.label() + ": the highest level (0 = not allowed).");
+        }
 
         module(r, "orders", "Buy orders", "Players say what they want to buy and for how much, others deliver it: /order.");
         integer(r, "orders.max-per-player", 5, 1, 100, "Open orders one player can have.");

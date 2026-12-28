@@ -5,8 +5,6 @@
  * "Add a world" use the same tiles, so both always offer the same.
  */
 
-const pixelIcon = (name) => h('img.pixel', { src: `/icons/${name}.svg`.slice(app.phone ? 0 : 1), alt: '' });
-
 /** A small button that is on or off. What it does shows when the mouse rests on it. */
 const chip = (id, name, text, on, onclick, props = {}) => h('button.chip', { type: 'button', id, title: text, 'aria-pressed': String(on), onclick, ...props }, name);
 
@@ -23,12 +21,12 @@ function modeTiles({ list, chosen, open, onopen, onpick, extra = null }) {
     h('div.mode-groups', groups.map((one) => {
       const on = list.filter((mode) => mode.category === one.id && chosen(mode.id));
       return h('button.mode-group', { type: 'button', id: `group-${one.id}`, className: `mode-group ${on.length ? 'has' : ''}`, 'aria-expanded': String(one === current), onclick: () => onopen(one === current ? null : one.id) },
-        pixelIcon(one.id), h('strong', one.name), h('span.chosen-modes', on.length === 1 ? on[0].name : on.length ? `${on.length} chosen` : ''));
+        h('span.big-glyph', glyph(one.id)), h('strong', one.name), h('span.chosen-modes', on.length === 1 ? on[0].name : on.length ? `${on.length} chosen` : ''));
     })),
     current && h('div.mode-kinds', { id: 'mode-kinds', role: 'group', 'aria-label': current.name },
       list.filter((mode) => mode.category === current.id).map((mode) => h('button.card', {
         type: 'button', id: `mode-${mode.id}`, disabled: Boolean(mode.off), 'aria-pressed': String(chosen(mode.id)), onclick: () => onpick(mode.id),
-      }, h('strong', raw(t(mode.name))), h('span.help', mode.off || mode.text))),
+      }, h('span.mode-name', glyph(mode.id) || glyph('own'), h('strong', raw(t(mode.name)))), h('span.help', mode.off || mode.text))),
       extra));
 }
 

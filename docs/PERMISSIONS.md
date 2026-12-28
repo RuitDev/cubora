@@ -250,6 +250,7 @@ to everyone, whatever they may do.
 | Permission | What it is for | Commands |
 |---|---|---|
 | `cubora.bounty.exempt` | Nobody can place a bounty on you |  |
+| `cubora.gearlimits.bypass` | Use gear and enchantments above the limit |  |
 | `cubora.mainrules.bypass` | Go to the Nether and the End while they are closed |  |
 | `cubora.troll.exempt` | Can't be pranked |  |
 | `cubora.unlocks.bypass` | Use gear before its day |  |

@@ -35,8 +35,8 @@ function accentPicker(accent, set) {
     dot.style.background = colour || '#7ccb57';
     return h('button.swatch', { type: 'button', id: `accent-${name.toLowerCase()}`, role: 'radio', 'aria-checked': String(accent === colour), onclick: () => set({ accent: colour }) }, dot, name);
   };
-  return h('div.field', h('span.label', 'Favourite colour'),
-    h('div.row.swatches', { role: 'radiogroup', 'aria-label': 'Favourite colour' }, ACCENTS.map(swatch),
+  return h('div.field', h('span.label', 'Colour of buttons and icons'),
+    h('div.row.swatches', { role: 'radiogroup', 'aria-label': 'Colour of buttons and icons' }, ACCENTS.map(swatch),
       h('label.swatch', 'Your own', h('input', { id: 'accent-own', type: 'color', value: accent || '#7ccb57', onchange: (e) => set({ accent: e.target.value }) }))));
 }
 

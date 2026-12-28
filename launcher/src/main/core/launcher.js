@@ -8,6 +8,7 @@ const archive = require('./archive');
 const categories = require('./categories');
 const discord = require('./discord');
 const drive = require('./drive');
+const gear = require('./gear');
 const hosts = require('./hosts');
 const importing = require('./importing');
 const ownWorld = require('./own-world');
@@ -145,6 +146,7 @@ class Launcher extends EventEmitter {
       worldKinds: worlds.KINDS.filter((one) => !one.retired),
       games: worlds.GAMES.map(({ id, name, text }) => ({ id, name, text })),
       worldExtras: worlds.EXTRAS,
+      gear: { stages: gear.STAGES, waits: gear.WAITS, tiers: gear.TIERS, enchants: gear.ENCHANTS },
       twists: worlds.TWISTS,
       servers: this.installed().map((server) => server.summary()),
       removed: this.store.hidden().map((one) => ({ id: one.id, name: one.name, minecraft: one.paper?.version, root: one.root, there: fs.existsSync(one.root || '') })),

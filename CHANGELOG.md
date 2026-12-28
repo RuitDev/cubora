@@ -11,6 +11,20 @@
 - A message in the suggestions channel becomes a post by the bot with ✅ and ❌, a number and a thread. Off under the bot's settings.
 - When you link your account, your name on the Discord server becomes your Minecraft name, and the bot sends you your head with both skin layers as a profile picture. Each has its own switch.
 - "Playing Cubora" has the Cubora icon.
+### Launcher
+- The game modes, the menu, the setup and the settings have icons. They are green, or the colour you choose on the Launcher page.
+- The banner and the icon with the night landscape are on the start page, the program, the installer and the phone app.
+- The menu groups have an arrow that shows whether they are open.
+- **Anti-cheat** is one switch, in the setup and in Server settings: it adds GrimAC and hides ores from X-ray.
+- Gear can unlock after 10 minutes up to 14 days. **Recommended** opens iron at once, diamond on day 3 and netherite on day 7.
+- **Best gear allowed:** choose the best armor and tools, and how high Protection, Sharpness and other enchantments may go.
+- The Discord pages are green like the rest, only their buttons are blue. Back goes one step back instead of leaving the Discord part.
+- A new survival server starts with money, a starter kit, achievements and combat log protection; the other modes without money and kits.
+- Fixed: the desktop widget could disappear for good after Windows or a wallpaper program restarted the desktop.
+
+### Server
+- New feature `gearlimits`: the best gear and the highest enchantments, for the server or for one world.
+- `unlocks` also counts in minutes.
 
 ## [1.0.0-beta.11] - 2026-12-27
 
