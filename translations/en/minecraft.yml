@@ -2449,6 +2449,7 @@
 "This mine opens at rank {1}. See /rankup.": ""
 "This name has a password already. Type /login <password>.": ""
 "This name needs a code first. The owner gets one in the launcher under Players, or with /password code {1} in the console. Then type /login <code>.": ""
+"This name needs a code first. The owner gets one in the launcher under Players, or with /password code {1}{2}": ""
 "This name needs a code first. The owner of the server gets one in the launcher, under Players.": ""
 "This plot belongs to {1}.": ""
 "This plot is already being reset.": ""

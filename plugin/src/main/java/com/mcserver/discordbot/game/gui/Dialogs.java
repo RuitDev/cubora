@@ -76,6 +76,7 @@ public final class Dialogs implements CommandExecutor, Listener {
         private ItemStack item;
         private Consumer<Player> back;
         private String close = "Close";
+        private boolean stays;
         private int columns;
 
         private Screen(String title) {
@@ -149,6 +150,14 @@ public final class Dialogs implements CommandExecutor, Listener {
             return this;
         }
 
+        /** A screen that Escape does not close, with a bottom button of its own. */
+        public Screen leave(String label, Consumer<Player> action) {
+            close = label;
+            back = action;
+            stays = true;
+            return this;
+        }
+
         public void open(Player player) {
             if (!show(player, this)) chest(player, this);
         }
@@ -215,7 +224,7 @@ public final class Dialogs implements CommandExecutor, Listener {
         int columns = screen.columns > 0 ? screen.columns : count > ONE_COLUMN ? 2 : 1;
         // The screen stays after a click, so that a switch can change without a flicker; a click that leads nowhere closes it.
         Map<String, Object> root = map("type", "minecraft:multi_action", "title", Msg.tr(player, screen.title),
-                "pause", false, "after_action", "none", "columns", columns);
+                "pause", false, "can_close_with_escape", !screen.stays, "after_action", "none", "columns", columns);
         List<Object> body = new ArrayList<>();
         // Minecraft puts everything at the top of the screen. Empty lines above bring it to the middle.
         int empty = blankLines(screen.body.size(), screen.item != null, screen.fields.size(), (Math.max(1, count) + columns - 1) / columns);
@@ -242,7 +251,7 @@ public final class Dialogs implements CommandExecutor, Listener {
             if (b.tooltip != null && !b.tooltip.isBlank()) button.put("tooltip", Msg.tr(player, b.tooltip));
             buttons.add(button);
         }
-        Map<String, Object> exit = button(map("text", Msg.tr(player, screen.back == null ? screen.close : "Back")), 200, key, actions,
+        Map<String, Object> exit = button(map("text", Msg.tr(player, screen.back == null || screen.stays ? screen.close : "Back")), 200, key, actions,
                 (p, values) -> { if (screen.back != null) screen.back.accept(p); }, List.of());
         if (buttons.isEmpty()) buttons.add(exit); // a screen needs a button
         else root.put("exit_action", exit);

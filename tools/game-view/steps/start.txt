@@ -10,13 +10,12 @@ wait 5
 join
 wait 3
 shot 01-password
-key Tab
+click 640 298
 type oneword123
-key Tab
+click 640 384
 type oneword123
 shot 02-typed
-key Tab
-key Return
+click 640 443
 wait 5
 shot 03-logged-in
 console op Viewer

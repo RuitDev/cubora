@@ -71,11 +71,15 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
 
     public static final String CODE = "cubora.login.code";
     private static final String HELD = "cubora-until-logged-in";
-    private static final Set<String> ALLOWED = Set.of("login", "register");
+    private static final Set<String> ALLOWED = Set.of("login", "register", Dialogs.COMMAND); // the client asks about commands it does not know
     private static final long CHANGE_SECONDS = 120;
     private static final long ARRIVING_SECONDS = 600;
     private static final int LOOK_SECONDS = 10;
     private static final int BLIND_TICKS = 80;
+    /** After this the title comes back behind the window, for whoever does not see one. */
+    private static final int WINDOW_SECONDS = 45;
+    /** The network version of Minecraft 1.21.6, the first with windows. An older one can join through ViaVersion. */
+    private static final int DIALOGS = 771;
 
     private enum Step { CODE, NEW, AGAIN, ENTER }
 
@@ -93,6 +97,8 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
         volatile Step step;
         String first;
         boolean busy;
+        /** Until when the window says what to do, and not the title behind it. */
+        long window;
         /** More may be done with this name than with others, and nobody has a password for it yet. */
         boolean special;
         /** See {@link LoginStore#rights(String)}. */
@@ -431,6 +437,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
 
     /** Stays on the screen, renewed every second, until they are logged in. */
     private void title(Player p, Typist t) {
+        if (!t.busy && t.window > now()) return;
         if (t.busy) {
             p.showTitle(Title.title(Component.empty(), text("§e" + Msg.tr(p, "One moment…")), Title.Times.times(Duration.ZERO, Duration.ofSeconds(3), Duration.ZERO)));
             return;
@@ -442,8 +449,8 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
     /** Says what to type now. A guest reads the short form on the screen, so the chat only has what does not fit there. */
     private void ask(Player p, Typist t) {
         if (t.guest) {
-            title(p, t);
             if (window(p, t, null)) return;
+            title(p, t);
         }
         switch (t.step) {
             case CODE -> Msg.info(p, "This name needs a code first. The owner gets one in the launcher under Players, or with /password code " + t.name + " in the console. Then type /login <code>.");
@@ -457,11 +464,11 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
     }
 
     /**
-     * Everything in one window, where Minecraft has windows with fields. Closing it leaves the title on the screen, which
-     * says what to type instead. @param problem what was wrong with the last try, or null @return false on older servers
+     * Everything in one window, where Minecraft has windows with fields. Leaving it brings the title, which says
+     * what to type instead. @param problem what was wrong with the last try, or null @return false on older servers
      */
     private boolean window(Player p, Typist t, String problem) {
-        if (!t.guest || !Dialogs.supported()) return false;
+        if (!t.guest || !Dialogs.supported() || p.getProtocolVersion() < DIALOGS) return false;
         Dialogs.Screen screen = Dialogs.screen(t.step == Step.ENTER ? "Welcome back!" : "Welcome!");
         if (problem != null) screen.text("§c" + Msg.tr(p, problem));
         switch (t.step) {
@@ -479,7 +486,12 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
                         else typed(q, password);
                     });
         }
-        screen.open(p);
+        screen.leave("Type it in chat", q -> {
+            t.window = 0;
+            title(q, t);
+        }).open(p);
+        t.window = now() + WINDOW_SECONDS;
+        p.clearTitle();
         return true;
     }
 
