@@ -76,9 +76,11 @@ async function ask(address, { key, name }) {
   const parsed = ping.parseAddress(address);
   const target = await ping.resolve(parsed);
   const who = url64(Buffer.from(cleanName(name) || 'Somebody'));
+  // A server only listens to those who speak its own version.
+  const { protocol } = await ping.status(address);
   let answer;
   try {
-    answer = await ping.ask(target, [ping.handshake(`${parsed.host}${MARK}${key}.${who}`, target.port, ping.LOGIN)]);
+    answer = await ping.ask(target, [ping.handshake(`${parsed.host}${MARK}${key}.${who}`, target.port, ping.LOGIN, protocol)]);
   } catch (error) {
     // A server without an open door waits for the player to go on, and says nothing.
     if (error.code === 'ETIMEDOUT') throw new UserError('This server takes no requests. Its owner needs the newest Cubora Launcher, with requests switched on.', { cause: error });
@@ -89,6 +91,7 @@ async function ask(address, { key, name }) {
     said = answer.id === 0 ? ping.plain(JSON.parse(answer.reader.string())) : '';
   } catch { /* not from Cubora */ }
   const [, state, given] = /^CUBORA1 (waiting|busy|no|yes)(?: ([A-Za-z0-9_-]+))?$/.exec(said) || [];
+  if (/throttled/i.test(said)) throw new UserError('Wait a few seconds and try again.');
   if (!state) throw new UserError('This server takes no requests. Its owner needs the newest Cubora Launcher, with requests switched on.');
   return { state, answer: given || null };
 }

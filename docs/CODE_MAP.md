@@ -76,6 +76,10 @@ An Electron app in plain JavaScript, without a build step. It only talks to the 
 | `src/main/core/leftover.js` | Ends a helper program that an earlier launcher left running |
 | `src/renderer/pages/work.js` | What is being done, in the middle of the window, with the time left |
 | `src/main/core/archive.js` | A whole server as one zip, without secrets, and unpacking what comes from elsewhere |
+| `src/main/core/ping.js`, `access.js`, `visits.js`, `requests.js`, `src/main/visit-window.js` | Looking at any server by its address, and asking its owner for access. `ping.js` speaks Minecraft's first messages. `access.js` has the keys, digits and locks; `visits.js` is the side that asks, `requests.js` the owner's. The request comes in through `game/ops/AccessDoor.java`, and a yes is an ordinary invitation of `phone.js`, which checks what the invited may do |
+| `src/main/core/doze.js`, `schedule.js`, `crash.js` | A sleeping server's place in the list, waking it for whoever joins and passing them on; the daily restart; why a server fell over, in plain words |
+| `src/main/core/computer.js` | What a computer is made of, our estimate for a server on it, and the text for an AI |
+| `src/main/core/community.js`, `../tools/community-worlds.js`, `../community/` | Worlds sent in by players: making the file, checking it, and the list. **A new world is one zip in `community/worlds/`**; the website publishes it, and the launcher shows it without a release |
 | `src/main/core/setups.js` | A setup as a code or file. Everything read from one is checked, because a stranger may have made it |
 | `src/main/core/turns.js`, `places.js`, `drive.js`, `google.js` | One server that friends run in turns: who has the turn, and where the newest world is (a folder, or one file on Google Drive through its API) |
 | `src/main/core/plugins.js`, `modrinth.js`, `zip.js` | The Plugins page: what a jar says about itself, adding and switching off, and finding plugins on Modrinth |

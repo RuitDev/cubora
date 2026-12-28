@@ -11,6 +11,8 @@ const { run } = require('./run');
 /** The names Windows gives in SMBIOSMemoryType. */
 const MEMORY_TYPES = { 20: 'DDR', 21: 'DDR2', 24: 'DDR3', 26: 'DDR4', 34: 'DDR5', 29: 'LPDDR3', 30: 'LPDDR4', 35: 'LPDDR5' };
 const NEEDED_DISK_GB = 5;
+/** Computers from before about 2015: their single cores are slow, and that is what Minecraft needs most. */
+const OLD = /\bL?P?DDR[23]?\b(?!\d)|\bi[357]-[1-4]\d{3}\b|\b(?:Core ?2|Pentium|Celeron|Atom|FX-\d{4}|Phenom|Athlon)\b/i;
 
 const tidy = (text) => String(text || '').replace(/\((?:R|TM|C)\)/gi, '').replace(/\s+/g, ' ').trim().slice(0, 80);
 
@@ -49,7 +51,7 @@ async function details() {
  * Our own estimate, careful rather than kind: { verdict: good|small|no, players, memoryGb, notes }. `same` means that
  * Minecraft is played on the same computer. The numbers behind it are in docs/PERFORMANCE.md.
  */
-function estimate({ totalMb, threads, disk = '', freeGb = null, same = true, bits64 = true }) {
+function estimate({ totalMb, threads, disk = '', freeGb = null, same = true, bits64 = true, old = false }) {
   const total = Math.round(totalMb / 1024);
   const spare = total - (same ? memoryTable.SYSTEM_GB : 3); // the system alone needs about 3 GB
   const memoryGb = Math.min(8, Math.max(0, spare));
@@ -59,12 +61,14 @@ function estimate({ totalMb, threads, disk = '', freeGb = null, same = true, bit
     return { verdict: 'no', players: 0, memoryGb: 0, notes: [memoryGb < 1 ? (same && total - 3 >= 1 ? 'There is too little memory for the game and the server together. It can work if you play on another computer.' : 'It has too little memory for a server.') : 'The processor can do too little at the same time.'] };
   }
   let players = memoryTable.players(memoryGb * 1024, same ? Math.max(1, threads - 2) : threads);
+  if (old && players > 10) players = 10;
+  if (old) notes.push('It is an older computer. Start with a view distance of 6 to 8.');
   if (memoryGb < 2) players = Math.min(players, 3);
   if (threads < 4) { players = Math.min(players, 5); notes.push('The processor has few threads, so keep the view distance low.'); }
   if (disk === 'HDD') { players = Math.min(players, 10); notes.push('A hard disk is slow at loading new land. An SSD makes the biggest difference.'); }
   if (memoryGb < 2) notes.push('Memory is tight. Close other programs while you play.');
   if (freeGb !== null && freeGb < NEEDED_DISK_GB) notes.push(`Only ${freeGb} GB are free on the disk. Make room for at least ${NEEDED_DISK_GB} GB.`);
-  return { verdict: players >= 10 ? 'good' : 'small', players, memoryGb, notes };
+  return { verdict: players >= 10 ? 'good' : 'small', players, memoryGb: Math.min(memoryGb, players > 20 ? 4 : players > 10 ? 3 : 2), notes };
 }
 
 /** What somebody pastes into ChatGPT, Claude or another AI. `lines` describe the computer. */
@@ -106,7 +110,7 @@ async function check(folder = os.homedir()) {
     System: `${more.system || os.type()} (${process.arch})`,
     ...(more.model && { Model: more.model }),
   };
-  const known = { totalMb, threads, disk: more.disk, freeGb, bits64: ['x64', 'arm64'].includes(process.arch) };
+  const known = { totalMb, threads, disk: more.disk, freeGb, old: OLD.test(`${more.memoryType || ''} ${facts.Processor}`), bits64: ['x64', 'arm64'].includes(process.arch) };
   return {
     facts, same: estimate({ ...known, same: true }), apart: estimate({ ...known, same: false }),
     question: question(Object.entries(facts).map(([name, value]) => `${name}: ${value}`)),
@@ -115,7 +119,7 @@ async function check(folder = os.homedir()) {
 
 /** For another computer, such as an old one in a cupboard: `text` is what the user knows about it. */
 function checkOther({ memoryGb, threads, disk, text }) {
-  const known = { totalMb: Math.max(1, Math.min(1024, Number(memoryGb) || 1)) * 1024, threads: Math.max(1, Math.min(256, Number(threads) || 1)), disk: disk === 'HDD' ? 'HDD' : disk === 'SSD' ? 'SSD' : '' };
+  const known = { totalMb: Math.max(1, Math.min(1024, Number(memoryGb) || 1)) * 1024, threads: Math.max(1, Math.min(256, Number(threads) || 1)), disk: disk === 'HDD' ? 'HDD' : disk === 'SSD' ? 'SSD' : '', old: OLD.test(String(text || '')) };
   const about = String(text || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 600);
   const lines = [about && `What I know about it: ${about}`, `Memory: ${known.totalMb / 1024} GB`, `Processor threads: ${known.threads}`, known.disk && `Disk: ${known.disk}`].filter(Boolean);
   return { same: estimate({ ...known, same: true }), apart: estimate({ ...known, same: false }), question: question(lines) };

@@ -158,6 +158,7 @@ async function status(address) {
       address: parsed.text,
       name: words(said.description, 120) || parsed.text,
       version: words(said.version?.name, 60),
+      protocol: Number.isInteger(said.version?.protocol) ? said.version.protocol : 0,
       players: count(said.players?.online), most: count(said.players?.max),
       who: (Array.isArray(said.players?.sample) ? said.players.sample : []).map((one) => words(one?.name, 20)).filter((name) => /^[\w.]{1,20}$/.test(name)).slice(0, 12),
       picture: /^data:image\/png;base64,[A-Za-z0-9+/=\n]{1,60000}$/.test(said.favicon || '') ? said.favicon.replace(/\n/g, '') : null,

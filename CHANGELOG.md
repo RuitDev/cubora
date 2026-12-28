@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Launcher
+- **Look at a server** by its address, and ask its owner for access. The owner compares eight digits and chooses what you may do, on the Players page.
+- **Can my computer do it?** An estimate for this computer or another one, and a text to ask an AI.
+- **Sleep when nobody plays,** off at first. Whoever joins wakes the server up. A **daily restart** at a time you choose, also off at first.
+- A crash is explained on Home in plain words, with a button to what helps.
+- Connecting phones and consoles is one step at a time, and the launcher notices the copied text by itself.
+- **Made by players:** worlds that others sent in, under Add a world. **Send in a world** makes the file for yours.
+- A world you bring in has its own spawn also on newer Minecraft. `/worlds setspawn <world> <x> <y> <z>` does it from the console.
+- After some time with friends the launcher asks once for a star, and shows where to find us.
+
 ## [1.0.0-beta.11] - 2026-12-27
 
 A new setup, new menus, Crystal SMP and Parkour, and a Discord server that builds itself. Still a **beta**: keep backups.
