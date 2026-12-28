@@ -12,7 +12,7 @@ A sound can have up to ten recordings, for example one from each friend. The gam
 
 ## The challenge: Be the sounds
 
-Choose the twist **Be the sounds** for a world and play as usual with your friends. As soon as somebody hears a sound that nobody has recorded yet:
+Choose the twist **Be the sounds** for a world, press **Start** in the chat there (`/challenge start`), and play as usual with your friends. As soon as somebody hears a sound that nobody has recorded yet:
 
 1. The game stops for everyone in that world: nobody can move, mobs and time stand still, nobody takes damage.
 2. A name is drawn from those who play there.

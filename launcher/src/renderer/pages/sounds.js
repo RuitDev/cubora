@@ -207,7 +207,7 @@ function challengePanel() {
   const own = app.state.sounds.takes.filter((take) => !take.voice).length;
   return h('div.panel', { id: 'challenge' },
     h('h2', 'Challenge: Be the sounds', friends?.playing && h('span.chip', 'Playing now')),
-    h('p.lead', 'You play with the usual sounds. When a new one comes up, everyone stops, and one of you has to make it.'),
+    h('p.lead', 'You play with the usual sounds. When a new one comes up, everyone stops, and one of you has to make it. In the game, press Start in the chat.'),
     h('div.line', h('div', h('strong', 'Friends record in their browser'), tip('Whoever is drawn gets a link in the game. The page opens through a tunnel of Cloudflare, only while you play this, and each link works for one recording.'),
       friends?.playing && friends.friends && h('p.help', friends.problem || word)),
     toggle({ id: 'sound-friends', checked: friends?.friends !== false, label: 'Friends record in their browser', onchange: (e) => act(null, () => call('setSoundFriends', e.target.checked)).then((info) => { if (info) app.values.soundFriends = info; render(); }) })),
