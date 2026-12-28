@@ -15,6 +15,7 @@ const GUIDE = {
   finish: ['Almost done!', 'Write your Minecraft name, pick the memory, tick that you agree, then press “Install”.'],
   installing: ['Now it installs', 'This takes a few minutes. You do not have to do anything.'],
   stopped: ['Your server is ready to start', 'Press the big start button and wait until it says it is ready.'],
+  join: ['Friends and phones', 'For friends on a computer, press “Get an address” and send them what appears. Do they play on a phone? Press “Get a Bedrock address” too, and follow the numbered steps.'],
   running: ['Your server is on!', 'You join in Minecraft with “localhost”. For friends at their own home, press “Get an address”.'],
 };
 
@@ -39,6 +40,7 @@ function guideStep() {
     if (step === 'bot') return draft.botView === 'ask' ? 'ask' : 'bot';
     return GUIDE[step] ? step : null;
   }
+  if (app.page === 'join' && open) return 'join';
   if (app.page === 'home' && open) return server.state === 'running' ? 'running' : server.state === 'stopped' ? 'stopped' : null;
   return null;
 }

@@ -2,8 +2,15 @@
 
 ## [Unreleased]
 
+## [1.0.0-beta.13] - 2026-12-28
+
+Easier for someone who opens Cubora for the first time. Still a **beta**: keep backups.
+
+### Updating from beta 12
+- Update the launcher with the button on its Launcher page. At the next start of your server it brings Cubora on the server up to date by itself, after a backup.
+
 ### Easier for a first server
-- A helper in the corner says what to do, step by step, until you tell it to stop.
+- A helper in the corner says what to do, step by step, until you tell it to stop. It also explains how friends on computers and phones join.
 - **New server** is now called **Run on my PC**.
 - **Get an address** also starts the server.
 
