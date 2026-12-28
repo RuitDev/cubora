@@ -226,8 +226,8 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
             }
         }
         if (menuDuels.bridges()) out.add(new KitEditor.Kit(Duels.BRIDGE, "Bridge", Material.RED_WOOL, p -> Bridge.outfit(p, null, false, 0)));
-        if (menuDuels.fireballs()) for (FireKit f : FireKit.values()) out.add(new KitEditor.Kit(f.id(), "Fireball: " + f.label, f.icon, p -> Bridge.outfit(p, f, false, 0)));
-        if (Arrays.stream(GameKind.values()).anyMatch(g -> g.fights() && g != GameKind.DUEL && on(g))) out.add(new KitEditor.Kit("arena", "Team games and free-for-all", Material.IRON_SWORD, Match::plain));
+        if (menuDuels.fireballs()) for (FireKit f : FireKit.values()) out.add(new KitEditor.Kit(f.id(), f == FireKit.values()[0] ? "Fireball" : "Fireball: " + f.label, f.icon, p -> Bridge.outfit(p, f, false, 0)));
+        if (Arrays.stream(GameKind.values()).anyMatch(g -> g.fights() && g != GameKind.DUEL && on(g))) out.add(new KitEditor.Kit("arena", "Team games", Material.IRON_SWORD, Match::plain));
         return out;
     }
 

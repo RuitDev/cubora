@@ -9,6 +9,9 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.plugin.Plugin;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
 
 /**
@@ -70,7 +73,13 @@ public final class Stage {
     /** Something to stand on until the map has grown up to there. */
     private void hold(World w) {
         GameMap.Spot s = map.spawns.get(0);
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) w.getBlockAt(x + (int) Math.floor(s.x()) + dx, y + (int) s.y() - 1, z + (int) Math.floor(s.z()) + dz).setType(Material.GLASS, false);
+        int cx = x + (int) Math.floor(s.x()), cy = y + (int) s.y() - 1, cz = z + (int) Math.floor(s.z());
+        List<CompletableFuture<?>> ground = new ArrayList<>();
+        for (int ax = cx - 1 >> 4; ax <= cx + 1 >> 4; ax++) for (int az = cz - 1 >> 4; az <= cz + 1 >> 4; az++) ground.add(w.getChunkAtAsync(ax, az));
+        CompletableFuture.allOf(ground.toArray(CompletableFuture[]::new)).thenRun(() -> {
+            if (stands || world != w) return;
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) w.getBlockAt(cx + dx, cy, cz + dz).setType(Material.GLASS, false);
+        });
     }
 
     /** Players begin to change it. After a crash it is put back in order. */

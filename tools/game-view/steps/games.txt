@@ -15,10 +15,10 @@ until 120 Endless Parkour is ready
 wait 5
 join
 console op Viewer
-wait 4
+wait 20
 shot 01-lobby
 chat /worlds go duels
-wait 40
+wait 25
 shot 02-duels-lobby
 chat /games
 wait 1
@@ -28,16 +28,18 @@ chat /kiteditor
 wait 1
 shot 04-kits
 key Escape
+chat /worlds go duels
+chat /duels practice
+wait 12
+shot 04b-bridge
+chat /duels leave
+wait 3
 chat /worlds go parkour
 wait 25
 shot 05-parkour
 chat /worlds go chaos
 wait 25
 shot 06-chaos
-chat /kiteditor
-wait 1
-shot 07-kits
-key Escape
 key 1
 right 640 360
 wait 3

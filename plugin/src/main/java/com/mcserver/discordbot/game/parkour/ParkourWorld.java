@@ -192,7 +192,13 @@ public final class ParkourWorld extends LandGuard {
         w.setGameRule(GameRule.DO_MOB_SPAWNING, false);
         w.setGameRule(GameRule.RANDOM_TICK_SPEED, 0);
         w.setSpawnLocation(home(w, 0));
-        build(w, 0);
+        // The ground first, and not by waiting for it: other worlds may be growing right now.
+        List<java.util.concurrent.CompletableFuture<?>> ground = new ArrayList<>();
+        int x = ParkourIsland.x(0), r = ParkourIsland.RADIUS + 2;
+        for (int cx = x - r >> 4; cx <= x + r >> 4; cx++) for (int cz = -r >> 4; cz <= r >> 4; cz++) ground.add(w.getChunkAtAsync(cx, cz));
+        java.util.concurrent.CompletableFuture.allOf(ground.toArray(java.util.concurrent.CompletableFuture[]::new)).thenRun(() -> {
+            if (known == w) build(w, 0);
+        });
         engine.load();
     }
 

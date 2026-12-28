@@ -210,6 +210,17 @@ public abstract class LobbyWorld extends LandGuard {
         return last != null && now - last < CLICK_MILLIS;
     }
 
+    /** The things of a kit are no progress. */
+    @EventHandler(ignoreCancelled = true)
+    public void onAdvancement(com.destroystokyo.paper.event.player.PlayerAdvancementCriterionGrantEvent e) {
+        if (in(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onRecipe(org.bukkit.event.player.PlayerRecipeDiscoverEvent e) {
+        if (in(e.getPlayer())) e.setCancelled(true);
+    }
+
     @EventHandler(priority = EventPriority.LOWEST)
     public void onUse(PlayerInteractEvent e) {
         Player p = e.getPlayer();

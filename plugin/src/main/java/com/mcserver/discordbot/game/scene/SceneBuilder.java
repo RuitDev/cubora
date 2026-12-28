@@ -9,8 +9,10 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -21,7 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class SceneBuilder {
 
-    private static final long QUIET_NANOS = 6_000_000;
+    private static final long QUIET_NANOS = 12_000_000;
     private static final long EMPTY_NANOS = 30_000_000;
 
     private final class Job {
@@ -31,7 +33,9 @@ public final class SceneBuilder {
         final GameMap.Box box;
         final Runnable done;
         /** Chunks that are not there yet; the job waits for them. */
+        boolean soon;
         final AtomicInteger missing = new AtomicInteger();
+        boolean asked;
         int bx, by, bz;
 
         Job(World world, GameMap map, int x, int y, int z, GameMap.Box box, Runnable done) {
@@ -94,7 +98,7 @@ public final class SceneBuilder {
     }
 
     private final Plugin plugin;
-    private final ArrayDeque<Job> jobs = new ArrayDeque<>();
+    private final List<Job> jobs = new ArrayList<>();
     private final Map<String, BlockData> known = new HashMap<>();
     private BukkitTask task;
 
@@ -122,9 +126,8 @@ public final class SceneBuilder {
     /** @param box the part of the map to put, as the map counts it @param soon before what waits already */
     public void put(World world, GameMap map, int x, int y, int z, GameMap.Box box, boolean soon, Runnable done) {
         Job job = new Job(world, map, x, y, z, box, done);
-        job.chunks(true);
-        if (soon) jobs.addFirst(job);
-        else jobs.addLast(job);
+        job.soon = soon;
+        jobs.add(job);
         if (task == null) task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 1, 1);
     }
 
@@ -132,7 +135,16 @@ public final class SceneBuilder {
         long until = System.nanoTime() + (Bukkit.getOnlinePlayers().isEmpty() ? EMPTY_NANOS : QUIET_NANOS);
         while (System.nanoTime() < until) {
             Job job = null;
+            int near = 0;
+            // Where somebody is waiting comes first, then what is urgent, then in the order it was asked for.
+            jobs.sort(Comparator.comparing((Job j) -> !j.soon || j.world.getPlayers().isEmpty()).thenComparing(j -> !j.soon).thenComparing(j -> j.world.getPlayers().isEmpty()));
             for (Job j : jobs) {
+                // Not every map at once, so the server still has time for the land players walk into.
+                if (++near > 2) break;
+                if (!j.asked && Bukkit.getWorld(j.world.getUID()) != null) {
+                    j.asked = true;
+                    j.chunks(true);
+                }
                 if (j.missing.get() > 0) continue;
                 job = j;
                 break;
@@ -154,7 +166,7 @@ public final class SceneBuilder {
     public void stop() {
         if (task != null) task.cancel();
         task = null;
-        for (Job j : jobs) if (Bukkit.getWorld(j.world.getUID()) != null) j.chunks(false);
+        for (Job j : jobs) if (j.asked && Bukkit.getWorld(j.world.getUID()) != null) j.chunks(false);
         jobs.clear();
     }
 }
