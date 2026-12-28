@@ -35,4 +35,12 @@ class PanelLookTest {
         assertEquals(NamedTextColor.GOLD, PanelLook.colour("nonsense"));
         assertEquals(NamedTextColor.GOLD, PanelLook.colour("#zz"));
     }
+
+    @Test
+    void theTitleIsTheNameOfTheServer() {
+        assertEquals("Our server", PanelLook.title("", "\u00a7aOur server\nsecond line"));
+        assertEquals("&bMine", PanelLook.title(" &bMine ", "Our server"));
+        assertEquals("Cubora", PanelLook.title("", "A Minecraft Server"));
+        assertEquals("Cubora", PanelLook.title("", null));
+    }
 }

@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.home;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.OldName;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.SavedLocation;
@@ -15,7 +16,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Homes per player. Online players' homes live in a memory cache (loaded on join, dropped on quit),
+ * Homes per player and world ({@link Realm}): the homes of the world a player is in are the ones they have. Online players' homes live in a memory cache (loaded on join, dropped on quit),
  * so commands on the Bukkit main thread never wait for the disk; every change is written through
  * {@link Database#async}. Home names are case-insensitive but keep the case they were created with.
  */
@@ -24,21 +25,21 @@ public class HomeStore {
     private final Database db;
     private final Map<UUID, Map<String, SavedLocation>> cache = new ConcurrentHashMap<>();
     private final Set<UUID> loaded = ConcurrentHashMap.newKeySet();
-    /** Players whose homes should be in the cache: set by {@link #loadAsync}, cleared by {@link #unload}. */
-    private final Set<UUID> wanted = ConcurrentHashMap.newKeySet();
+    /** Of which world a player's homes should be in the cache: set by {@link #loadAsync}, cleared by {@link #unload}. */
+    private final Map<UUID, String> wanted = new ConcurrentHashMap<>();
 
     public HomeStore(Database db) {
         this.db = db;
     }
 
-    private Map<String, SavedLocation> read(UUID uuid) {
+    private Map<String, SavedLocation> read(UUID uuid, String realm) {
         Map<String, SavedLocation> homes = new LinkedHashMap<>();
-        db.query("SELECT name, world, x, y, z, yaw, pitch FROM homes WHERE uuid = ? ORDER BY created_at, rowid",
+        db.query("SELECT name, world, x, y, z, yaw, pitch FROM homes WHERE uuid = ? AND realm = ? ORDER BY created_at, rowid",
                 row -> {
                     homes.put(row.getString(1), new SavedLocation(row.getString(2), row.getDouble(3), row.getDouble(4),
                             row.getDouble(5), (float) row.getDouble(6), (float) row.getDouble(7)));
                     return null;
-                }, uuid.toString());
+                }, uuid.toString(), realm);
         return homes;
     }
 
@@ -49,8 +50,9 @@ public class HomeStore {
 
     /** Disk read and publish - call off the main thread. Always publishes; use {@link #loadAsync} for joins. */
     public void load(UUID uuid) {
-        wanted.add(uuid);
-        publish(uuid, read(uuid));
+        String realm = Realm.of(uuid);
+        wanted.put(uuid, realm);
+        publish(uuid, read(uuid, realm));
     }
 
     /**
@@ -58,13 +60,14 @@ public class HomeStore {
      * dropped, so a late load can never leave a stale entry for an offline player.
      */
     public void loadAsync(UUID uuid) {
-        wanted.add(uuid);
+        String realm = Realm.at(uuid);
+        wanted.put(uuid, realm);
         db.async(() -> {
-            Map<String, SavedLocation> homes = read(uuid);
-            if (!wanted.contains(uuid)) return;
+            Map<String, SavedLocation> homes = read(uuid, realm);
+            if (!realm.equals(wanted.get(uuid))) return;
             publish(uuid, homes);
             // unload() may have run between the check and the publish; undo so nothing stays behind.
-            if (!wanted.contains(uuid)) {
+            if (!realm.equals(wanted.get(uuid))) {
                 cache.remove(uuid);
                 loaded.remove(uuid);
             }
@@ -75,6 +78,13 @@ public class HomeStore {
         wanted.remove(uuid);
         cache.remove(uuid);
         loaded.remove(uuid);
+    }
+
+    /** The player is in another world now. */
+    public void reload(UUID uuid) {
+        if (!wanted.containsKey(uuid)) return;
+        unload(uuid);
+        loadAsync(uuid);
     }
 
     public boolean isLoaded(UUID uuid) {
@@ -124,10 +134,11 @@ public class HomeStore {
         String key = existing != null ? existing : name;
         if (homes != null) homes.put(key, where);
         long now = Instant.now().getEpochSecond();
-        db.async(() -> db.update("INSERT INTO homes(uuid, name, world, x, y, z, yaw, pitch, created_at) VALUES (?,?,?,?,?,?,?,?,?)"
-                        + " ON CONFLICT(uuid, name) DO UPDATE SET world=excluded.world, x=excluded.x, y=excluded.y,"
+        String realm = Realm.at(uuid);
+        db.async(() -> db.update("INSERT INTO homes(uuid, realm, name, world, x, y, z, yaw, pitch, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)"
+                        + " ON CONFLICT(uuid, realm, name) DO UPDATE SET world=excluded.world, x=excluded.x, y=excluded.y,"
                         + " z=excluded.z, yaw=excluded.yaw, pitch=excluded.pitch",
-                uuid.toString(), key, where.world(), where.x(), where.y(), where.z(), where.yaw(), where.pitch(), now));
+                uuid.toString(), realm, key, where.world(), where.x(), where.y(), where.z(), where.yaw(), where.pitch(), now));
     }
 
     public boolean delete(UUID uuid, String name) {
@@ -136,7 +147,8 @@ public class HomeStore {
         if (key == null || homes == null) return false;
         homes.remove(key);
         String stored = key;
-        db.async(() -> db.update("DELETE FROM homes WHERE uuid = ? AND name = ? COLLATE NOCASE", uuid.toString(), stored));
+        String realm = Realm.at(uuid);
+        db.async(() -> db.update("DELETE FROM homes WHERE uuid = ? AND realm = ? AND name = ? COLLATE NOCASE", uuid.toString(), realm, stored));
         return true;
     }
 
@@ -157,7 +169,8 @@ public class HomeStore {
             homes.clear();
             homes.putAll(rebuilt);
         }
-        db.async(() -> db.update("UPDATE homes SET name = ? WHERE uuid = ? AND name = ? COLLATE NOCASE", to, uuid.toString(), key));
+        String realm = Realm.at(uuid);
+        db.async(() -> db.update("UPDATE homes SET name = ? WHERE uuid = ? AND realm = ? AND name = ? COLLATE NOCASE", to, uuid.toString(), realm, key));
         return true;
     }
 

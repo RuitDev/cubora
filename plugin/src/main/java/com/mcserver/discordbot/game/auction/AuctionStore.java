@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.auction;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.economy.EconomyStore;
 import com.mcserver.discordbot.game.progress.DeliveryStore;
@@ -23,7 +24,7 @@ public class AuctionStore {
     }
 
     public record Listing(long id, UUID seller, String sellerName, String item, String summary, String kind, long price,
-                          Long bid, UUID bidder, String bidderName, String status, long expiresAt) {
+                          Long bid, UUID bidder, String bidderName, String status, long expiresAt, String realm) {
         public boolean bidding() { return kind.equals("BID"); }
     }
 
@@ -45,23 +46,24 @@ public class AuctionStore {
         boolean hasBid = !r.wasNull();
         String bidder = r.getString(9);
         return new Listing(r.getLong(1), UUID.fromString(r.getString(2)), r.getString(3), r.getString(4), r.getString(5), r.getString(6),
-                r.getLong(7), hasBid ? bid : null, bidder == null ? null : UUID.fromString(bidder), r.getString(10), r.getString(11), r.getLong(12));
+                r.getLong(7), hasBid ? bid : null, bidder == null ? null : UUID.fromString(bidder), r.getString(10), r.getString(11), r.getLong(12), r.getString(13));
     }
 
-    private static final String COLUMNS = "id, seller_uuid, seller_name, item, summary, kind, price, bid, bidder_uuid, bidder_name, status, expires_at";
+    private static final String COLUMNS = "id, seller_uuid, seller_name, item, summary, kind, price, bid, bidder_uuid, bidder_name, status, expires_at, realm";
 
     public Listing find(long id) {
         return db.queryOne("SELECT " + COLUMNS + " FROM mc_auctions WHERE id = ?", AuctionStore::map, id);
     }
 
+    /** What is for sale in the world this is asked for. */
     public List<Listing> active(long now, int limit) {
-        return db.query("SELECT " + COLUMNS + " FROM mc_auctions WHERE status = 'ACTIVE' AND expires_at > ? ORDER BY id DESC LIMIT ?",
-                AuctionStore::map, now, Math.max(1, limit));
+        return db.query("SELECT " + COLUMNS + " FROM mc_auctions WHERE status = 'ACTIVE' AND realm = ? AND expires_at > ? ORDER BY id DESC LIMIT ?",
+                AuctionStore::map, Realm.here(), now, Math.max(1, limit));
     }
 
     public List<Listing> bySeller(UUID seller) {
-        return db.query("SELECT " + COLUMNS + " FROM mc_auctions WHERE seller_uuid = ? AND status = 'ACTIVE' ORDER BY id DESC",
-                AuctionStore::map, seller.toString());
+        return db.query("SELECT " + COLUMNS + " FROM mc_auctions WHERE seller_uuid = ? AND realm = ? AND status = 'ACTIVE' ORDER BY id DESC",
+                AuctionStore::map, seller.toString(), Realm.of(seller));
     }
 
     /** Lists an item, charging {@code feeCents} (0 = free). The item data was already taken from the player. */
@@ -70,7 +72,7 @@ public class AuctionStore {
         Result[] out = new Result[1];
         long[] id = {0};
         db.transaction(() -> {
-            Integer active = db.queryOne("SELECT COUNT(*) FROM mc_auctions WHERE seller_uuid = ? AND status = 'ACTIVE'", r -> r.getInt(1), seller.toString());
+            Integer active = db.queryOne("SELECT COUNT(*) FROM mc_auctions WHERE seller_uuid = ? AND realm = ? AND status = 'ACTIVE'", r -> r.getInt(1), seller.toString(), Realm.of(seller));
             if (active != null && active >= maxActive) {
                 out[0] = new Result(Status.LIMIT, maxActive, -1);
                 return;
@@ -84,9 +86,9 @@ public class AuctionStore {
                 }
                 balance = fee.fromAfter();
             }
-            db.update("INSERT INTO mc_auctions(seller_uuid, seller_name, item, summary, kind, price, status, created_at, expires_at)"
-                            + " VALUES (?,?,?,?,?,?, 'ACTIVE', ?, ?)",
-                    seller.toString(), sellerName, item, summary, bidding ? "BID" : "FIXED", price, now, expiresAt);
+            db.update("INSERT INTO mc_auctions(seller_uuid, seller_name, item, summary, kind, price, status, created_at, expires_at, realm)"
+                            + " VALUES (?,?,?,?,?,?, 'ACTIVE', ?, ?, ?)",
+                    seller.toString(), sellerName, item, summary, bidding ? "BID" : "FIXED", price, now, expiresAt, Realm.of(seller));
             id[0] = db.queryOne("SELECT last_insert_rowid()", r -> r.getLong(1));
             out[0] = new Result(Status.OK, id[0], balance);
         });
@@ -98,7 +100,7 @@ public class AuctionStore {
         Result[] out = new Result[1];
         db.transaction(() -> {
             Listing l = find(id);
-            Status refusal = l == null ? Status.NOT_FOUND : !l.status().equals("ACTIVE") || l.expiresAt() <= now ? Status.NOT_ACTIVE
+            Status refusal = l == null || !l.realm().equals(Realm.of(buyer)) ? Status.NOT_FOUND : !l.status().equals("ACTIVE") || l.expiresAt() <= now ? Status.NOT_ACTIVE
                     : l.bidding() ? Status.WRONG_KIND : l.seller().equals(buyer) ? Status.OWN_LISTING : null;
             if (refusal != null) {
                 out[0] = new Result(refusal, 0, -1);
@@ -110,11 +112,11 @@ public class AuctionStore {
                 return;
             }
             long toSeller = AuctionRules.sellerGets(l.price(), taxPercent);
-            if (toSeller > 0 && !economy.depositWithin(l.seller(), toSeller, "AUCTION_SALE", "system", "#" + id + " " + l.summary()).ok()) {
+            if (toSeller > 0 && !pay(l, l.seller(), toSeller, "AUCTION_SALE", "system", "#" + id + " " + l.summary()).ok()) {
                 throw new IllegalStateException("seller balance is full"); // rolls back the buyer's payment too
             }
             close(id, "SOLD", buyer, now);
-            deliveries.add(buyer, l.item(), "Auction #" + id, now);
+            send(l, buyer, "Auction #" + id, now);
             out[0] = new Result(Status.OK, l.price(), paid.fromAfter());
         });
         return out[0];
@@ -125,7 +127,7 @@ public class AuctionStore {
         Result[] out = new Result[1];
         db.transaction(() -> {
             Listing l = find(id);
-            Status refusal = l == null ? Status.NOT_FOUND : !l.status().equals("ACTIVE") || l.expiresAt() <= now ? Status.NOT_ACTIVE
+            Status refusal = l == null || !l.realm().equals(Realm.of(bidder)) ? Status.NOT_FOUND : !l.status().equals("ACTIVE") || l.expiresAt() <= now ? Status.NOT_ACTIVE
                     : !l.bidding() ? Status.WRONG_KIND : l.seller().equals(bidder) ? Status.OWN_LISTING : null;
             if (refusal != null) {
                 out[0] = new Result(refusal, 0, -1);
@@ -141,7 +143,7 @@ public class AuctionStore {
                 out[0] = new Result(Status.INSUFFICIENT_FUNDS, amount, taken.fromAfter());
                 return;
             }
-            if (l.bid() != null && !economy.depositWithin(l.bidder(), l.bid(), "AUCTION_REFUND", "system", "Outbid on #" + id).ok()) {
+            if (l.bid() != null && !pay(l, l.bidder(), l.bid(), "AUCTION_REFUND", "system", "Outbid on #" + id).ok()) {
                 throw new IllegalStateException("previous bidder's balance is full");
             }
             long expires = AuctionRules.extendedExpiry(l.expiresAt(), now, antiSnipeSeconds);
@@ -157,7 +159,7 @@ public class AuctionStore {
         Result[] out = new Result[1];
         db.transaction(() -> {
             Listing l = find(id);
-            Status refusal = l == null || (!staff && !l.seller().equals(seller)) ? Status.NOT_FOUND
+            Status refusal = l == null || !staff && !l.realm().equals(Realm.of(seller)) || (!staff && !l.seller().equals(seller)) ? Status.NOT_FOUND
                     : !l.status().equals("ACTIVE") ? Status.NOT_ACTIVE : null;
             if (refusal != null) {
                 out[0] = new Result(refusal, 0, -1);
@@ -168,12 +170,12 @@ public class AuctionStore {
                     out[0] = new Result(Status.HAS_BIDS, 0, -1);
                     return;
                 }
-                if (!economy.depositWithin(l.bidder(), l.bid(), "AUCTION_REFUND", "system", "Cancelled #" + id).ok()) {
+                if (!pay(l, l.bidder(), l.bid(), "AUCTION_REFUND", "system", "Cancelled #" + id).ok()) {
                     throw new IllegalStateException("bidder's balance is full");
                 }
             }
             close(id, "CANCELLED", null, now);
-            deliveries.add(l.seller(), l.item(), "Auction #" + id + " cancelled", now);
+            send(l, l.seller(), "Auction #" + id + " cancelled", now);
             out[0] = new Result(Status.OK, 0, -1);
         });
         return out[0];
@@ -189,15 +191,15 @@ public class AuctionStore {
                 db.transaction(() -> {
                     if (l.bid() != null) {
                         long toSeller = AuctionRules.sellerGets(l.bid(), taxPercent);
-                        if (toSeller > 0 && !economy.depositWithin(l.seller(), toSeller, "AUCTION_SALE", "system", "#" + l.id() + " " + l.summary()).ok()) {
+                        if (toSeller > 0 && !pay(l, l.seller(), toSeller, "AUCTION_SALE", "system", "#" + l.id() + " " + l.summary()).ok()) {
                             throw new IllegalStateException("seller balance is full");
                         }
                         close(l.id(), "SOLD", l.bidder(), now);
-                        deliveries.add(l.bidder(), l.item(), "Won auction #" + l.id(), now);
+                        send(l, l.bidder(), "Won auction #" + l.id(), now);
                         done.add(new Settled(l.id(), l.seller(), l.bidder(), l.summary(), l.bid()));
                     } else {
                         close(l.id(), "EXPIRED", null, now);
-                        deliveries.add(l.seller(), l.item(), "Auction #" + l.id() + " expired", now);
+                        send(l, l.seller(), "Auction #" + l.id() + " expired", now);
                         done.add(new Settled(l.id(), l.seller(), null, l.summary(), 0));
                     }
                 });
@@ -206,6 +208,15 @@ public class AuctionStore {
             }
         }
         return done;
+    }
+
+    /** Money and items of a listing stay in its world, wherever the players are now. */
+    private EconomyStore.Result pay(Listing l, UUID to, long cents, String type, String actor, String note) {
+        return Realm.in(l.realm(), () -> economy.depositWithin(to, cents, type, actor, note));
+    }
+
+    private void send(Listing l, UUID to, String source, long now) {
+        Realm.run(l.realm(), () -> deliveries.add(to, l.item(), source, now));
     }
 
     private void close(long id, String status, UUID buyer, long now) {

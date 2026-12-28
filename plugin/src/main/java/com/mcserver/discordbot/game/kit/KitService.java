@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.kit;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.economy.EconomyService;
@@ -155,6 +156,7 @@ public final class KitService implements Listener {
             Msg.err(player, "The " + kit.id() + " kit costs money, and the economy is turned off, so it can't be claimed.");
             return;
         }
+        String realm = Realm.at(uuid);
         economy.withdrawAsync(uuid, price, "KIT", "Kit " + kit.id(), ok -> {
             if (!ok) {
                 busy.remove(uuid);
@@ -164,9 +166,9 @@ public final class KitService implements Listener {
                 }
                 return;
             }
-            if (!player.isOnline() || !Inventories.canFit(player, kit.items())) {
+            if (!player.isOnline() || !realm.equals(Realm.at(uuid)) || !Inventories.canFit(player, kit.items())) {
                 // Space vanished between the check and the payment: give the money back.
-                economy.depositAsync(uuid, price, "REFUND", "system", "Kit " + kit.id(), r -> { });
+                Realm.run(realm, () -> economy.depositAsync(uuid, price, "REFUND", "system", "Kit " + kit.id(), r -> { }));
                 busy.remove(uuid);
                 if (player.isOnline()) Msg.err(player, "Your inventory filled up - you were refunded.");
                 return;

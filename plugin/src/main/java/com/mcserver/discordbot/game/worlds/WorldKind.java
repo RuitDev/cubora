@@ -7,30 +7,41 @@ import java.util.Set;
 
 /** The kinds of world the worlds module can make, and what each starts with. Pure. */
 public enum WorldKind {
-    SURVIVAL("Survival", "An ordinary Minecraft world with its own Nether and End", "villager", "GRASS_BLOCK", null, false, true, Set.of(), Map.of()),
-    LIFESTEAL("Lifesteal", "Survival where every kill takes a heart", "vindicator", "GOLDEN_APPLE", "hearts", false, true, Set.of("claims", "backpacks"), Map.of("pvp", "on")),
+    SURVIVAL("Survival", "An ordinary Minecraft world with its own Nether and End", "villager", "GRASS_BLOCK", null, false, true, Usual.OFF, Map.of()),
+    LIFESTEAL("Lifesteal", "Survival where every kill takes a heart", "vindicator", "GOLDEN_APPLE", "hearts", false, true, Usual.and("claims", "backpacks"), Map.of("pvp", "on")),
     HARDCORE("Hardcore", "Survival with only a few lives", "wither_skeleton", "WITHER_SKELETON_SKULL", "hardcore", false, true,
-            Set.of("homes", "rtp", "backpacks", "economy", "kits", "rewards", "quests", "crates"), Map.of("difficulty", "hard")),
-    CRYSTAL("Crystal SMP", "Fight with crystals, trade, and grow rich", "evoker", "END_CRYSTAL", null, false, true, Set.of("claims", "protection", "sheep", "unlocks", "gearlimits"), Map.of("pvp", "on"),
+            Usual.and("homes", "rtp", "backpacks"), Map.of("difficulty", "hard")),
+    CRYSTAL("Crystal SMP", "Fight with crystals, trade, and grow rich", "evoker", "END_CRYSTAL", null, false, true, Usual.and("claims", "sheep", "unlocks", "gearlimits"), Map.of("pvp", "on"),
             List.of("economy", "shop", "orders", "auction", "bounties", "homes", "tpa", "rtp", "trade", "combatlog", "clans")),
     CREATIVE("Creative", "Flat land where everyone builds freely", "llama", "BRICKS", null, true, false,
-            Set.of("economy", "claims", "protection", "achievements", "kits", "rewards", "quests", "crates"), Map.of("pvp", "off", "monsters", "off", "mob-damage", "off", "always-day", "on", "clear-weather", "on")),
+            Usual.and("claims", "combatlog"), Map.of("pvp", "off", "monsters", "off", "mob-damage", "off", "always-day", "on", "clear-weather", "on")),
     PLOTS("Creative Plots", "Build on a plot of your own", "sheep", "SCAFFOLDING", "plots", true, false,
-            Set.of("economy", "claims", "protection", "achievements", "kits", "rewards", "quests", "crates"), Map.of("pvp", "off", "monsters", "off", "mob-damage", "off", "always-day", "on", "clear-weather", "on")),
+            Usual.and("claims", "protection", "combatlog"), Map.of("pvp", "off", "monsters", "off", "mob-damage", "off", "always-day", "on", "clear-weather", "on")),
     SKYBLOCK("Skyblock", "Grow an island in the sky", "turtle", "OAK_SAPLING", "islands", false, false,
-            Set.of("economy", "claims", "protection", "rtp", "backpacks", "kits", "rewards"), Map.of("islands", "together")),
+            Usual.and("claims", "protection", "rtp", "backpacks"), Map.of("islands", "together")),
     FUN("Challenges", "Survival with a twist: drops x100, tiny players, rising lava", "parrot", "SLIME_BLOCK", "twists", false, true,
-            Set.of("economy", "claims", "protection", "kits", "rewards"), Map.of("twist", "off")),
+            Usual.and("claims"), Map.of("twist", "off")),
     MANHUNT("Manhunt", "Kill the dragon while the others hunt you", "pillager", "COMPASS", "manhunt", false, true,
-            Set.of("homes", "warps", "tpa", "rtp", "economy", "trade", "kits", "claims", "protection", "rewards", "achievements"), Map.of("pvp", "on", "keep-inventory", "off")),
+            Usual.and("homes", "warps", "tpa", "rtp", "trade", "claims", "protection"), Map.of("pvp", "on", "keep-inventory", "off")),
     FACTIONS("Team Land Claims", "Teams claim land and fight over it", "iron_golem", "SHIELD", "factions", false, true,
-            Set.of("claims"), Map.of("pvp", "on")),
+            Usual.and("claims"), Map.of("pvp", "on")),
     PARKOUR("Parkour", "Jump from block to block, alone or in a race against a friend", "frog", "FEATHER", null, false, false,
-            Set.of("homes", "warps", "tpa", "rtp", "economy", "trade", "kits", "claims", "protection", "blocklog", "rewards", "jobs", "quests", "achievements", "workstations", "combatlog", "sheep",
-                    "oldcombat", "orders", "veinminer"),
+            Usual.and("homes", "warps", "tpa", "rtp", "trade", "claims", "protection", "blocklog", "workstations", "sheep", "veinminer"),
             Map.of("pvp", "off", "monsters", "off", "mob-damage", "off", "fall-damage", "off", "explosions", "off", "always-day", "on", "clear-weather", "on", "keep-inventory", "on")),
-    ONEBLOCK("One Block", "One block in the sky that comes back when you break it", "turtle", "DIRT", "oneblock", false, false,
-            Set.of("claims", "protection", "rtp"), Map.of());
+    ONEBLOCK("One Block", "One block in the sky that comes back when you break it", "bee", "DIRT", "oneblock", false, false,
+            Usual.and("claims", "protection", "rtp", "backpacks"), Map.of());
+
+    /** What only the main survival starts with. In every other world it is off until somebody wants it there. */
+    private static final class Usual {
+        static final Set<String> OFF = Set.of("economy", "shop", "orders", "auction", "bounties", "bank", "banknotes", "chestshops", "jobs", "crates",
+                "kits", "rewards", "quests", "seasons", "achievements", "oldcombat");
+
+        static Set<String> and(String... more) {
+            Set<String> out = new java.util.HashSet<>(OFF);
+            out.addAll(List.of(more));
+            return Set.copyOf(out);
+        }
+    }
 
     /** Modules that make a mode of their own: in a new world only the one its kind needs is on. */
     static final Set<String> MODES = Set.of("hearts", "hardcore", "factions", "roleplay", "twists", "oneblock");

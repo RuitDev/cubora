@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.clan;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.game.clan.ClanBook.Clan;
 import com.mcserver.discordbot.game.clan.ClanBook.Flag;
 import com.mcserver.discordbot.game.clan.ClanBook.Member;
@@ -116,7 +117,7 @@ final class ClanMenus {
         screen.button("Members", Material.ARMOR_STAND, p -> members(p, c, 0));
         if (role.manages()) screen.button("Invite someone", Material.EMERALD, p -> Screens.player(p, "Invite to the team", "Invite", o -> clans.clanOf(o.getUniqueId()) == null,
                 (q, name) -> Screens.run(q, "team invite " + name, this::open), this::open));
-        if (settings.getBoolean("clans.bank") && settings.isModuleEnabled("economy")) screen.button("Bank: " + clans.money(c.bank), Material.GOLD_INGOT, p -> bank(p, c));
+        if (settings.getBoolean("clans.bank") && settings.isModuleEnabled("economy")) screen.button("Bank: " + clans.money(c.bank(Realm.at(viewer.getUniqueId()))), Material.GOLD_INGOT, p -> bank(p, c));
         if (settings.getBoolean("clans.chat")) screen.button("Team chat on or off", Material.PAPER, p -> Screens.leave(p, "team chat"));
         screen.button("All teams", Material.BOOKSHELF, p -> all(p, 0));
         screen.button("Latest news", "Shown in chat.", Material.BOOK, p -> Screens.leave(p, "team log"));
@@ -192,7 +193,7 @@ final class ClanMenus {
 
     private void bank(Player viewer, Clan c) {
         if (!in(viewer, c)) return;
-        Dialogs.Screen screen = Dialogs.screen("Team bank").text("In the bank: " + clans.money(c.bank)).field("amount", "Amount", "100")
+        Dialogs.Screen screen = Dialogs.screen("Team bank").text("In the bank: " + clans.money(c.bank(Realm.at(viewer.getUniqueId())))).field("amount", "Amount", "100")
                 .submit("Put in", Material.LIME_DYE, (p, v) -> Screens.run(p, "team deposit " + word(v.get("amount")), q -> bank(q, c)));
         if (ClansModule.mayWithdraw(c, c.member(viewer.getUniqueId()).role())) {
             screen.submit("Take out", Material.ORANGE_DYE, (p, v) -> Screens.run(p, "team withdraw " + word(v.get("amount")), q -> bank(q, c)));

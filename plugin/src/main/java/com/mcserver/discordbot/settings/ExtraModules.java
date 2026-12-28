@@ -14,6 +14,7 @@ public final class ExtraModules {
         module(r, "groups", "Permission groups", "Groups with permissions, also for a limited time: /group. Not needed with LuckPerms.");
         integer(r, "groups.notice-days", 3, 0, 365, "Players hear at joining that a group ends within this many days (0 = on the last day only).");
         r.define(SettingDefinition.string("groups.owner", "groups", "", 20, null, "The player who runs the server. They get the Owner rank, shown before their name. Empty = nobody."));
+        bool(r, "groups.crown", true, "The owner and operators have a golden crown before their name, above their head and in the player list. Works without the groups too.");
 
         module(r, "chestshops", "Chest shops", "Players sell and buy items from a chest with a sign: /chestshop.");
         integer(r, "chestshops.max-per-player", 10, 1, 10_000, "Shops one player may have.");
@@ -27,7 +28,7 @@ public final class ExtraModules {
         module(r, "worlds", "Worlds", "Several worlds on one server, each with its own features, rules and items: /worlds.");
         bool(r, "worlds.lobby", true, "The first extra world also switches on the hub and builds it.");
         bool(r, "worlds.separate-items", true, "Every world has its own items, ender chest, XP and health. Creative worlds always do.");
-        bool(r, "worlds.spawn-figures", true, "Figures for the shop and the orders stand at each world's spawn while those are on, and players who enter a world arrive there.");
+        bool(r, "worlds.spawn-figures", false, "Figures for the shop and the orders stand at each world's spawn while those are on, and players who enter a world arrive there.");
         bool(r, "worlds.show-mode", false, "The player list shows who is in which world, and a title says where you arrive.");
 
         bool(r, "worlds.tab-own-world", false, "The player list shows only who is in the same world. Off: everyone on the server.");
@@ -73,8 +74,9 @@ public final class ExtraModules {
         bool(r, "manhunt.keep-maps", false, "Keeps the map of a round on the disk when the next one gets a new map. Otherwise it is deleted.");
         r.requires("manhunt", "worlds");
 
-        module(r, "oneblock", "One Block", "A single block in the sky that comes back when you break it: one for all, or one for each player.");
-        bool(r, "oneblock.together", true, "One island together: everyone plays on the same block. Off: every player gets a block and an island of their own.");
+        module(r, "oneblock", "One Block", "A single block in the sky that comes back when you break it, in ten phases up to the End: /oneblock.");
+        bool(r, "oneblock.choose", true, "Every player chooses at the first visit: the block everyone shares, or one of their own.");
+        bool(r, "oneblock.together", true, "When nobody is asked: everyone plays on the same block. Off: every player gets a block and an island of their own.");
         bool(r, "oneblock.void-rescue", true, "Who falls into the void is put back on the block with everything they carry, instead of dying.");
         bool(r, "oneblock.chests", true, "Now and then the block is a chest with useful things.");
         bool(r, "oneblock.creatures", true, "Now and then an animal or a monster appears on the block.");
@@ -175,10 +177,11 @@ public final class ExtraModules {
         integer(r, "orders.max-per-player", 5, 1, 100, "Open orders one player can have.");
         r.requires("orders", "economy");
 
-        module(r, "veinminer", "Vein miner", "Sneak and break one ore or log, and the whole vein or trunk comes with it.");
+        module(r, "veinminer", "Vein miner", "Sneak and break one ore or one log of a tree, and the whole vein or tree comes with it.");
         bool(r, "veinminer.ores", true, "Ore veins, with a pickaxe.");
-        bool(r, "veinminer.trees", true, "Tree trunks, with an axe.");
-        integer(r, "veinminer.max-blocks", 64, 2, 256, "Most blocks broken at once.");
+        bool(r, "veinminer.trees", true, "Grown trees, with an axe. Logs of buildings stay.");
+        bool(r, "veinminer.replant", true, "A sapling is planted where the tree stood.");
+        integer(r, "veinminer.max-blocks", 160, 2, 256, "Most blocks broken at once.");
     }
 
     private static void module(ModuleRegistry r, String id, String name, String description) {

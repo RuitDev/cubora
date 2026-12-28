@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.chestshop;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.economy.EconomyStore;
 import com.mcserver.discordbot.game.progress.DeliveryStore;
@@ -52,7 +53,7 @@ public final class ShopStore {
     /** Stores a new shop and takes what it costs. Returns it with its number, or null when the owner can't pay. */
     public ShopBook.Shop create(ShopBook.Shop s, long cost, long now) {
         ShopBook.Shop[] made = new ShopBook.Shop[1];
-        db.transaction(() -> {
+        Realm.run(Realm.ofWorld(s.chest().world()), () -> db.transaction(() -> {
             if (cost > 0 && !money.withdrawWithin(s.owner(), cost, "CHESTSHOP", s.owner().toString(), "New chest shop").ok()) return;
             db.update("INSERT INTO mc_chest_shops(owner_uuid, owner_name, world, x, y, z, sign_x, sign_y, sign_z, item, label, amount, sell_cents, buy_cents, created_at)"
                             + " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -60,7 +61,7 @@ public final class ShopStore {
                     s.item(), s.label(), s.lot(), s.sell(), s.buy(), now);
             long id = db.queryOne("SELECT last_insert_rowid()", r -> r.getLong(1));
             made[0] = new ShopBook.Shop(id, s.owner(), s.ownerName(), s.chest(), s.sign(), s.item(), s.label(), s.lot(), s.sell(), s.buy());
-        });
+        }));
         return made[0];
     }
 
@@ -83,6 +84,11 @@ public final class ShopStore {
      * @param items the traded items, encoded; {@code count} is how many
      */
     public Trade trade(ShopBook.Shop shop, UUID customer, String customerName, boolean customerBuys, String items, int count, long cents, long taxPercent, long startingCents, long now) {
+        // The money of the world the shop stands in.
+        return Realm.in(Realm.ofWorld(shop.chest().world()), () -> tradeHere(shop, customer, customerName, customerBuys, items, count, cents, taxPercent, startingCents, now));
+    }
+
+    private Trade tradeHere(ShopBook.Shop shop, UUID customer, String customerName, boolean customerBuys, String items, int count, long cents, long taxPercent, long startingCents, long now) {
         money.ensureAccount(customer, startingCents);
         money.ensureAccount(shop.owner(), startingCents);
         UUID payer = customerBuys ? customer : shop.owner();
@@ -106,7 +112,7 @@ public final class ShopStore {
     }
 
     private long hold(UUID whose, String items, long now) {
-        db.update("INSERT INTO mc_shop_holds(uuid, item, created_at) VALUES (?,?,?)", whose.toString(), items, now);
+        db.update("INSERT INTO mc_shop_holds(uuid, item, created_at, realm) VALUES (?,?,?,?)", whose.toString(), items, now, Realm.of(whose));
         return db.queryOne("SELECT last_insert_rowid()", r -> r.getLong(1));
     }
 
@@ -118,7 +124,10 @@ public final class ShopStore {
     /** The items could not be handed over: they wait in {@code /collect}. {@code left} is what is left of them. */
     public void deliver(long hold, UUID whose, String left, long now) {
         db.transaction(() -> {
-            if (db.update("DELETE FROM mc_shop_holds WHERE id = ?", hold) > 0) deliveries.add(whose, left, "Chest shop", now);
+            String realm = db.queryOne("SELECT realm FROM mc_shop_holds WHERE id = ?", r -> r.getString(1), hold);
+            if (realm == null) return;
+            db.update("DELETE FROM mc_shop_holds WHERE id = ?", hold);
+            Realm.run(realm, () -> deliveries.add(whose, left, "Chest shop", now));
         });
     }
 
@@ -131,8 +140,8 @@ public final class ShopStore {
     public int recover(long now) {
         int[] n = new int[1];
         db.transaction(() -> {
-            for (String[] row : db.query("SELECT uuid, item FROM mc_shop_holds ORDER BY id", r -> new String[] {r.getString(1), r.getString(2)})) {
-                deliveries.add(UUID.fromString(row[0]), row[1], "Chest shop", now);
+            for (String[] row : db.query("SELECT uuid, item, realm FROM mc_shop_holds ORDER BY id", r -> new String[] {r.getString(1), r.getString(2), r.getString(3)})) {
+                Realm.run(row[2], () -> deliveries.add(UUID.fromString(row[0]), row[1], "Chest shop", now));
                 n[0]++;
             }
             db.update("DELETE FROM mc_shop_holds");

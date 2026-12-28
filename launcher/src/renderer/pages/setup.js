@@ -6,7 +6,7 @@
 function usualExtras() {
   const { worldKinds } = app.state;
   const fights = worldKinds.some((kind) => isPicked(kind.id) && kind.category !== 'creative') || draft.own.some((one) => isPicked(one.id));
-  return ['homes', 'spawn', 'tpa', 'claims', 'veinminer', ...(fights ? ['combatlog'] : []), ...(hasSurvival() ? ['economy', 'kits', 'achievements'] : [])];
+  return ['homes', 'spawn', 'tpa', 'claims', 'veinminer', 'levels', 'protection', ...(fights ? ['combatlog'] : []), ...(hasSurvival() ? ['economy', 'kits', 'achievements'] : [])];
 }
 
 /** Nobody gets this one together with everything else: it changes how all fights work. */

@@ -89,7 +89,11 @@ public final class ChatModule implements Listener, CommandExecutor, TabCompleter
         });
     }
 
+    /** Who has a rank from Discord before their name, or the owner's mark: one rank is enough. Any thread. */
+    public static final java.util.Set<java.util.UUID> MARKED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
     private String rankName(Player player) {
+        if (MARKED.contains(player.getUniqueId()) || com.mcserver.discordbot.game.perm.GroupsModule.ownerMarked(player.getUniqueId())) return "";
         try {
             Optional<Rank> rank = ranks.rankOf(player);
             return rank.map(Rank::display).orElse("");

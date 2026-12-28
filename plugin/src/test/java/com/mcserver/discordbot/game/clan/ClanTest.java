@@ -41,7 +41,7 @@ class ClanTest {
     }
 
     private long total(long clan) {
-        Long bank = db.queryOne("SELECT bank FROM mc_clans WHERE id = ?", r -> r.getLong(1), clan);
+        Long bank = db.queryOne("SELECT COALESCE(SUM(balance), 0) FROM mc_clan_money WHERE clan_id = ?", r -> r.getLong(1), clan);
         return bank + economy.find(a) + (economy.find(b) == null ? 0 : economy.find(b));
     }
 
@@ -143,7 +143,7 @@ class ClanTest {
         assertEquals("B", back.leader().name(), "A leads another clan now, so the officer takes over");
         assertEquals(2, back.members().size());
         assertEquals(500, back.xp);
-        assertEquals(0, back.bank);
+        assertEquals(0, back.bank());
         assertEquals("Bears", book.of(a).name);
         assertEquals(Status.GONE, store.restore("Wolves", "staff", 44).status());
     }
@@ -156,7 +156,7 @@ class ClanTest {
         economy.set(a, Money.MAX_CENTS, "test", "");
         assertEquals(Status.FULL, store.disband(id, "A", 2).status());
         assertNotNull(store.load().byId(id));
-        assertEquals(1000, store.load().byId(id).bank);
+        assertEquals(1000, store.load().byId(id).bank());
     }
 
     @Test
@@ -182,7 +182,7 @@ class ClanTest {
         Clan x = book.add(new Clan(1, "Xen", "ONE"));
         Clan y = book.add(new Clan(2, "ONE", "YY"));
         x.xp = 10;
-        y.bank = 5;
+        y.banks.put("survival", 5L);
         book.put(y, new Member(a, "A", Role.LEADER));
         assertEquals(y, book.find("one"), "a name goes before a tag");
         assertEquals(y, book.find("yy"));

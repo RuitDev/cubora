@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.progress;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.util.Inventories;
 import com.mcserver.discordbot.game.util.JoinNotes;
@@ -58,6 +59,7 @@ public final class Deliveries implements CommandExecutor, Listener {
     public void collect(Player player, boolean sayIfEmpty) {
         UUID id = player.getUniqueId();
         if (!busy.add(id)) return;
+        String realm = Realm.at(id);
         Tasks.db(plugin, db, () -> store.take(id, 36), rows -> {
             busy.remove(id);
             if (rows == null) {
@@ -68,8 +70,8 @@ public final class Deliveries implements CommandExecutor, Listener {
                 if (sayIfEmpty) Msg.info(player, "Your delivery box is empty.");
                 return;
             }
-            if (!player.isOnline()) {
-                db.async(() -> store.restore(id, rows, Instant.now().getEpochSecond()));
+            if (!player.isOnline() || !realm.equals(Realm.at(id))) {
+                db.async(() -> Realm.run(realm, () -> store.restore(id, rows, Instant.now().getEpochSecond())));
                 return;
             }
             List<ItemStack> items = new ArrayList<>();

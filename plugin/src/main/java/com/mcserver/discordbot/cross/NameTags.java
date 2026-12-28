@@ -1,5 +1,7 @@
 package com.mcserver.discordbot.cross;
 
+import com.mcserver.discordbot.game.admin.Crown;
+import com.mcserver.discordbot.game.chat.ChatModule;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.util.Tasks;
 import io.papermc.paper.chat.ChatRenderer;
@@ -66,6 +68,7 @@ public final class NameTags extends ListenerAdapter implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         shown.remove(event.getPlayer().getUniqueId());
+        ChatModule.MARKED.remove(event.getPlayer().getUniqueId());
         leaveTeam(event.getPlayer().getName());
     }
 
@@ -136,6 +139,7 @@ public final class NameTags extends ListenerAdapter implements Listener {
         if (player == null) return;
         if (tag == null) {
             shown.remove(uuid);
+            ChatModule.MARKED.remove(uuid);
             player.playerListName(LegacyComponentSerializer.legacySection().deserialize(player.getDisplayName()));
             leaveTeam(player.getName());
             return;
@@ -144,17 +148,20 @@ public final class NameTags extends ListenerAdapter implements Listener {
         if (!tag.label().isEmpty() && com.mcserver.discordbot.game.perm.GroupsModule.ownerMarked(uuid)) {
             tag = new Tag("", tag.rgb(), "", tag.inCall());
             if (!tag.inCall()) {
-                shown.remove(uuid);
+                if (shown.remove(uuid) != null) player.playerListName(LegacyComponentSerializer.legacySection().deserialize(player.getDisplayName()));
+                ChatModule.MARKED.remove(uuid);
                 leaveTeam(player.getName());
                 return;
             }
         }
         shown.put(uuid, tag);
+        if (tag.label().isEmpty()) ChatModule.MARKED.remove(uuid);
+        else ChatModule.MARKED.add(uuid);
         // The display name, so a /nick stays.
         Component name = LegacyComponentSerializer.legacySection().deserialize(player.getDisplayName());
         if (!tag.label().isEmpty()) name = prefix(tag).append(Component.empty().color(TextColor.color(tag.rgb())).append(name));
         if (tag.inCall()) name = name.append(Component.text(" \u266a", NamedTextColor.GREEN));
-        player.playerListName(name);
+        player.playerListName(Crown.with(player, name));
 
         Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
         Team current = board.getEntryTeam(player.getName());

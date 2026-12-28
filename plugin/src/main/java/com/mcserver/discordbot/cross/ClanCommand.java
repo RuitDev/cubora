@@ -134,7 +134,7 @@ public final class ClanCommand implements CrossCommand, SlashCapable {
                 case LEVEL -> "level " + level(c) + ", " + c.xp + " XP";
                 case MEMBERS -> c.members().size() + " members";
                 case KILLS -> c.kills + " kills";
-                case BANK -> Money.format(c.bank, ctx.game.config().currencySymbol());
+                case BANK -> Money.format(c.bank(), ctx.game.config().currencySymbol());
             };
             sb.append(n).append(". **[").append(c.tag).append("] ").append(plain(c.name)).append("** ").append(score).append('\n');
         }

@@ -170,7 +170,7 @@ public final class GroupsModule implements CommandExecutor, TabCompleter, Listen
 
     // ---- the owner
 
-    private boolean isOwner(String name) {
+    public boolean isOwner(String name) {
         return isOwner(settings.get("groups.owner"), name);
     }
 
@@ -228,7 +228,7 @@ public final class GroupsModule implements CommandExecutor, TabCompleter, Listen
 
     private void unbadge(Player p) {
         String mark = badges.remove(p.getUniqueId());
-        if (mark != null && plain(p.playerListName()).startsWith(mark))
+        if (mark != null && plain(p.playerListName()).contains(mark))
             p.playerListName(LegacyComponentSerializer.legacySection().deserialize(p.getDisplayName()));
     }
 

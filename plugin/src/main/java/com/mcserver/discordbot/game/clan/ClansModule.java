@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.clan;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.SavedLocation;
@@ -435,7 +436,7 @@ public final class ClansModule implements CommandExecutor, TabCompleter, Listene
             return;
         }
         if (sub.equals("bank")) {
-            Msg.info(p, "Team bank: §a" + money(c.bank) + "§7. /team deposit <amount>" + (mayWithdraw(c, role) ? " | /team withdraw <amount>" : ""));
+            Msg.info(p, "Team bank" + Realm.label(Realm.at(p.getUniqueId())) + ": §a" + money(c.bank(Realm.at(p.getUniqueId()))) + "§7. /team deposit <amount>" + (mayWithdraw(c, role) ? " | /team withdraw <amount>" : ""));
             return;
         }
         OptionalLong amount = Money.parse(arg);
@@ -447,6 +448,7 @@ public final class ClansModule implements CommandExecutor, TabCompleter, Listene
             long id = c.id;
             UUID uuid = p.getUniqueId();
             String name = p.getName();
+            String realm = Realm.at(uuid);
             Tasks.db(plugin, db, () -> in ? store.deposit(id, uuid, name, cents, now()) : store.withdraw(id, uuid, name, cents, now()), r -> {
                 if (r == null) {
                     Msg.err(p, "The bank could not be reached (database error). Nothing changed.");
@@ -456,8 +458,8 @@ public final class ClansModule implements CommandExecutor, TabCompleter, Listene
                     case OK -> {
                         Clan live = book.byId(id);
                         if (live != null) {
-                            live.bank = r.value();
-                            tell(live, name + (in ? " put " : " took ") + money(cents) + (in ? " into" : " out of") + " the team bank. It holds " + money(r.value()) + ".");
+                            live.banks.put(realm, r.value());
+                            tell(live, name + (in ? " put " : " took ") + money(cents) + (in ? " into" : " out of") + " the team bank" + Realm.label(realm) + ". It holds " + money(r.value()) + ".");
                         }
                     }
                     case NO_MONEY -> Msg.err(p, in ? "You don't have that much." : "The bank only holds " + money(r.value()) + ".");
@@ -535,7 +537,7 @@ public final class ClansModule implements CommandExecutor, TabCompleter, Listene
         switch (sub) {
             case "disband" -> {
                 if (!confirm.check(p.getUniqueId(), "disband " + c.id)) {
-                    Msg.info(p, "This ends " + c.name + " for its " + c.members().size() + " members." + (c.bank > 0 ? " The bank (" + money(c.bank) + ") goes to you." : "")
+                    Msg.info(p, "This ends " + c.name + " for its " + c.members().size() + " members." + (c.bank() > 0 ? " The bank (" + money(c.bank()) + ") goes to you." : "")
                             + " Type it again within 30 seconds to confirm.");
                     return;
                 }
@@ -674,7 +676,7 @@ public final class ClansModule implements CommandExecutor, TabCompleter, Listene
                 case LEVEL -> "level " + level(c) + ", " + c.xp + " XP";
                 case MEMBERS -> c.members().size() + " members";
                 case KILLS -> c.kills + " kills";
-                case BANK -> money(c.bank);
+                case BANK -> money(c.bank());
             };
             Msg.raw(to, "§7" + n + ". §3[" + c.tag + "] §f" + c.name + " §7- " + score);
         }
@@ -701,7 +703,7 @@ public final class ClansModule implements CommandExecutor, TabCompleter, Listene
             members.add((m.role() == Role.LEADER ? "§6" : m.role() == Role.OFFICER ? "§e" : "§f") + m.name() + (seen ? " §a(online)" : ""));
         }
         Msg.raw(to, "§7Members (" + members.size() + " of " + room(c) + "): " + String.join("§7, ", members));
-        if (c == mine && settings.getBoolean("clans.bank")) Msg.raw(to, "§7Bank: §a" + money(c.bank));
+        if (c == mine && settings.getBoolean("clans.bank")) Msg.raw(to, "§7Bank" + Realm.label(Realm.of(to)) + ": §a" + money(c.bank(Realm.of(to))));
         if (c.is(Flag.OPEN)) Msg.raw(to, "§7Anyone can join: /team join " + c.name);
     }
 

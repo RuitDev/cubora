@@ -51,6 +51,7 @@ public final class PanelModule implements CommandExecutor, Listener {
     /** The names of the teams that hold the lines; no other team starts like this. */
     private static final String LINE = "cbl_";
     private static final int LINES = 15;
+    private static final Component MADE = Component.text("Cubora by Ruit", NamedTextColor.DARK_GRAY);
 
     private final Plugin plugin;
     private final SettingsService settings;
@@ -151,6 +152,7 @@ public final class PanelModule implements CommandExecutor, Listener {
         List<Component> who = parts.get(0);
         if (settings.getBoolean("panel.name")) who.add(bar(accent).append(Component.text(p.getName(), NamedTextColor.WHITE, TextDecoration.BOLD)));
         if (settings.getBoolean("panel.rank")) add(who, accent, p, "Rank", fact(p, "rank"));
+        if (settings.getBoolean("panel.level")) add(who, accent, p, "Level", fact(p, "level"));
         if (settings.getBoolean("panel.playtime")) add(who, accent, p, "Played", fact(p, "playtime"));
         if (settings.getBoolean("panel.kills") && !atLobby) add(who, accent, p, "Kills", fact(p, "kills"));
         if (settings.getBoolean("panel.deaths") && !atLobby) add(who, accent, p, "Deaths", fact(p, "deaths"));
@@ -167,7 +169,11 @@ public final class PanelModule implements CommandExecutor, Listener {
             lines.add(Component.empty());
             lines.addAll(part);
         }
-        return lines.size() > LINES ? lines.subList(0, LINES) : lines;
+        // The last two lines stay free for who made it.
+        if (lines.size() > LINES - 2) lines = new ArrayList<>(lines.subList(0, LINES - 2));
+        lines.add(Component.empty());
+        lines.add(MADE);
+        return lines;
     }
 
     /** What stands for a word such as {@code money}; empty when there is nothing to show here. */
@@ -184,6 +190,7 @@ public final class PanelModule implements CommandExecutor, Listener {
                 String rank = group == null || group.isEmpty() ? facts.value(p, "rank") : group;
                 yield rank == null ? "" : rank.replaceAll("[\u00a7&].", "");
             }
+            case "level" -> facts.value(p, "level");
             case "kills", "deaths", "playtime" -> off.test(p.getWorld().getName(), "stats") ? "" : facts.value(p, key);
             default -> null;
         };
@@ -200,8 +207,7 @@ public final class PanelModule implements CommandExecutor, Listener {
     }
 
     private Component title() {
-        String text = settings.get("panel.title").strip();
-        if (text.isEmpty()) text = "Cubora";
+        String text = PanelLook.title(settings.get("panel.title"), Bukkit.getMotd());
         return text.contains("&") ? LegacyComponentSerializer.legacyAmpersand().deserialize(text)
                 : Component.text(text, PanelLook.colour(settings.get("panel.colour")), TextDecoration.BOLD);
     }

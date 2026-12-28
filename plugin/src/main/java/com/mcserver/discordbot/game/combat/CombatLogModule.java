@@ -1,5 +1,14 @@
 package com.mcserver.discordbot.game.combat;
 
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDamageByBlockEvent;
+import org.bukkit.event.block.Action;
+import org.bukkit.entity.TNTPrimed;
+import org.bukkit.entity.EnderCrystal;
+import org.bukkit.Material;
+import org.bukkit.Location;
+import org.bukkit.Bukkit;
 import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.settings.SettingsService;
 import org.bukkit.entity.Entity;
@@ -28,6 +37,12 @@ public final class CombatLogModule implements Listener {
 
     private final SettingsService settings;
     private final Map<UUID, Long> until = new HashMap<>();
+    private static final double BLAST_REACH = 12;
+
+    /** The last explosion somebody caused. @param what the crystal, or null for a respawn anchor */
+    private record Blast(UUID what, Player by, Location at, int tick) { }
+
+    private Blast blast;
     private Predicate<Player> exempt = p -> false;
 
     public CombatLogModule(SettingsService settings) {
@@ -46,12 +61,16 @@ public final class CombatLogModule implements Listener {
 
     public void stop() {
         until.clear();
+        blast = null;
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHit(EntityDamageByEntityEvent event) {
         if (!(event.getEntity() instanceof Player victim)) return;
-        Player attacker = attacker(event.getDamager());
+        fight(attacker(event.getDamager()), victim);
+    }
+
+    private void fight(Player attacker, Player victim) {
         if (attacker == null || attacker == victim || exempt.test(victim) || exempt.test(attacker)) return;
         tag(victim);
         tag(attacker);
@@ -64,9 +83,36 @@ public final class CombatLogModule implements Listener {
         until.put(p.getUniqueId(), System.currentTimeMillis() + seconds * 1000);
     }
 
-    private static Player attacker(Entity damager) {
+    private Player attacker(Entity damager) {
         if (damager instanceof Player p) return p;
-        return damager instanceof Projectile shot && shot.getShooter() instanceof Player p ? p : null;
+        if (damager instanceof Projectile shot) return shot.getShooter() instanceof Player p ? p : null;
+        if (damager instanceof TNTPrimed tnt) return tnt.getSource() instanceof Player p ? p : null;
+        return blast != null && damager.getUniqueId().equals(blast.what()) ? blast.by() : null;
+    }
+
+    // ---- crystals and anchors blow up in somebody's name
+
+    /** Whoever hits a crystal is behind its explosion, which follows at once. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onCrystal(EntityDamageByEntityEvent event) {
+        if (!(event.getEntity() instanceof EnderCrystal crystal)) return;
+        Player by = attacker(event.getDamager());
+        if (by != null) blast = new Blast(crystal.getUniqueId(), by, crystal.getLocation(), Bukkit.getCurrentTick());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onAnchor(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK || event.getClickedBlock().getType() != Material.RESPAWN_ANCHOR) return;
+        blast = new Blast(null, event.getPlayer(), event.getClickedBlock().getLocation(), Bukkit.getCurrentTick());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlast(EntityDamageByBlockEvent event) {
+        if (event.getCause() != EntityDamageEvent.DamageCause.BLOCK_EXPLOSION || !(event.getEntity() instanceof Player victim)) return;
+        Blast now = blast;
+        if (now == null || now.what() != null || now.tick() != Bukkit.getCurrentTick() || !now.at().getWorld().equals(victim.getWorld())
+                || now.at().distanceSquared(victim.getLocation()) > BLAST_REACH * BLAST_REACH) return;
+        fight(now.by(), victim);
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

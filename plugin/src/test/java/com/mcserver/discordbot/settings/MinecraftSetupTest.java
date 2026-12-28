@@ -44,7 +44,7 @@ class MinecraftSetupTest {
     private static final int LOGIN = 1;
     /** Skins stay as they are, and nobody gets the old way of fighting or locked or limited gear without asking. */
     private static final int LOOKS = 4;
-    private static final int ON_BY_DEFAULT = 21;
+    private static final int ON_BY_DEFAULT = 23;
     /** The modes; no setup preset turns them on, a profile does. */
     private static final int MODES = 8;
     /** The modules; presets leave them as they are. One of them, the API, ships switched on. */
@@ -321,7 +321,7 @@ class MinecraftSetupTest {
     void moduleIdListHasTheMinecraftModulesInOrder() {
         assertEquals(List.of("homes", "warps", "spawn", "tpa", "rtp", "economy", "trade", "kits", "stats", "moderation", "activity", "announcements", "protection",
                 "adminutils", "social", "mail", "chat", "chatfilter", "visuals", "staff", "reports", "appeals", "claims", "blocklog",
-                "rewards", "banknotes", "shop", "bounties", "bank", "auction", "jobs", "quests", "achievements", "seasons", "crates", "backpacks", "workstations", "panel", "combatlog",
+                "rewards", "banknotes", "shop", "bounties", "bank", "auction", "jobs", "quests", "achievements", "seasons", "crates", "backpacks", "workstations", "panel", "levels", "combatlog",
                 "worldrules", "hearts", "hardcore", "plots", "islands", "mines", "factions", "roleplay", "friends", "parties", "clans", "arenas", "gameevents", "bundles", "menus", "automation", "customcommands", "health", "backups", "security", "joinguard", "privacy",
                 "vault", "placeholders", "luckperms", "bedrock", "worldedit", "regions", "api", "language", "datamove", "groups", "chestshops", "worlds", "hub", "twists", "manhunt", "oneblock", "sheep", "troll", "sounds", "login", "skins", "oldcombat", "mainrules", "unlocks", "gearlimits", "orders", "veinminer"), setup.moduleIdList());
     }

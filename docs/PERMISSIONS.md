@@ -63,6 +63,7 @@ to everyone, whatever they may do.
 | `cubora.islands` | Have an island | `/island` `/skillissue` |
 | `cubora.jobs` | Have jobs and earn from them | `/jobs` |
 | `cubora.kit` | Use /kit and /kits | `/kit` `/kits` |
+| `cubora.level` | See server levels | `/level` |
 | `cubora.link` | Use /link to link your Discord account | `/link` |
 | `cubora.lives` | See lives | `/lives` |
 | `cubora.lives.give` | Give one of your lives to someone |  |
@@ -90,7 +91,7 @@ to everyone, whatever they may do.
 | `cubora.sheep` | Play hide among the sheep | `/sheep` |
 | `cubora.shop` | Open and buy from the server shop | `/shop` |
 | `cubora.shop.sell` | Sell items to the server shop | `/sell` |
-| `cubora.skyblock` | Use /skyblock | `/skyblock` |
+| `cubora.skyblock` | Use /skyblock and /oneblock | `/skyblock` `/oneblock` |
 | `cubora.social.ignore` | Use /ignore | `/ignore` |
 | `cubora.social.msg` | Send private messages and use /reply and /msgtoggle | `/msg` `/reply` `/msgtoggle` |
 | `cubora.spawn` | Use /spawn | `/spawn` |
@@ -110,7 +111,7 @@ to everyone, whatever they may do.
 |---|---|---|
 | `cubora.*` | Everything Cubora offers |  |
 | `cubora.activity` | Use /activity to read a player's activity log | `/activity` |
-| `cubora.admin` | /cubora <reload/check/report> | `/integrations` |
+| `cubora.admin` | Open the admin menu with /admin; each button still needs its own permission | `/admin` `/integrations` |
 | `cubora.adminutils.anvil` | Use /anvil |  |
 | `cubora.adminutils.enderchest` | Use /enderchest |  |
 | `cubora.adminutils.enderchest.others` | Use /enderchest on other players |  |
@@ -158,7 +159,6 @@ to everyone, whatever they may do.
 | `cubora.claims.bypass` | Build and open containers in anyone's claim |  |
 | `cubora.claims.unlimited` | No limit on claimed chunks |  |
 | `cubora.clans.admin` | Disband, restore and rename teams, and set their leader |  |
-| `cubora.combatlog.bypass` | Leave or teleport in the middle of a fight |  |
 | `cubora.crates.admin` | Give crate keys |  |
 | `cubora.customcommands.admin` | Make and change custom commands | `/customcommand` |
 | `cubora.datamove` | Bring in homes, warps and money from other plugins and export everyone's. Whoever has this can overwrite balances | `/datamove` |
@@ -250,6 +250,7 @@ to everyone, whatever they may do.
 |---|---|---|
 | `cubora.bounty.exempt` | Nobody can place a bounty on you |  |
 | `cubora.gearlimits.bypass` | Use gear and enchantments above the limit |  |
+| `cubora.combatlog.bypass` | Leave or teleport in the middle of a fight |  |
 | `cubora.mainrules.bypass` | Go to the Nether and the End while they are closed |  |
 | `cubora.troll` | Prank players with /troll, besides the owner of the server |  |
 | `cubora.troll.exempt` | Can't be pranked |  |

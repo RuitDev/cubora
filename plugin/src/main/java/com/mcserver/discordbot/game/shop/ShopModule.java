@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.shop;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.economy.EconomyService;
 import com.mcserver.discordbot.game.gui.Dialogs;
@@ -235,14 +236,15 @@ public final class ShopModule implements CommandExecutor, TabCompleter {
         UUID id = player.getUniqueId();
         if (!busy.add(id)) return;
         String note = amount + "x " + item.material();
+        String realm = Realm.at(id);
         economy.withdrawAsync(id, cost, "SHOP_BUY", note, ok -> {
             busy.remove(id);
             if (!ok) {
                 then.accept("§cYou can't afford " + fmt(cost) + ".");
                 return;
             }
-            if (!player.isOnline()) {
-                economy.depositAsync(id, cost, "SHOP_REFUND", "system", note + " (buyer left)", r -> { });
+            if (!player.isOnline() || !realm.equals(Realm.at(id))) {
+                Realm.run(realm, () -> economy.depositAsync(id, cost, "SHOP_REFUND", "system", note + " (buyer left)", r -> { }));
                 return;
             }
             Inventories.giveOrDrop(player, goods);

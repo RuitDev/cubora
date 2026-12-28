@@ -10,7 +10,7 @@
     {"id":"tpa","name":"Teleport to friends","text":"Ask a friend to let you come to them: /tpa."},
     {"id":"claims","name":"Land Claims","text":"Claim land so others can not build there: /claim.","clashes":["factions"]},
     {"id":"kits","name":"Starter Kit","text":"Items for everyone who joins the first time, and kits to claim now and then: /kit."},
-    {"id":"veinminer","name":"Vein Miner","text":"Sneak to mine a whole ore vein or tree at once."},
+    {"id":"veinminer","name":"Vein Miner","text":"Sneak to mine a whole ore vein or tree at once. A sapling takes its place."},
     {"id":"rtp","name":"Random teleport","text":"Start somewhere new, far from the others: /rtp."},
     {"id":"warps","name":"Warps","text":"Places you choose that everyone can go to: /warp."},
     {"id":"backpacks","name":"Double ender chest","text":"An ender chest with twice the room: /enderchest."},
@@ -33,6 +33,7 @@
     {"id":"quests","name":"Daily quests","text":"A few new tasks every day: /quests.","needs":["economy"]},
     {"id":"crates","name":"Crates","text":"Open them with keys. The odds are always shown: /crate.","needs":["economy"]},
     {"id":"achievements","name":"Achievements","text":"Goals to reach once: /achievements.","needs":["economy"]},
+    {"id":"levels","name":"Server level","text":"Playing anywhere on the server earns a level and a rank: /level."},
     {"id":"seasons","name":"Seasons","text":"A reward track that starts again each season: /season.","needs":["economy"]}
   ]},
   {"id":"social","name":"Friends and chat","text":"Messages, teams and a nicer chat.", "features": [

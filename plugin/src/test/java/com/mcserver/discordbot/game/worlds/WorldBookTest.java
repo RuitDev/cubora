@@ -45,6 +45,16 @@ class WorldBookTest {
         assertTrue(WorldBook.FEATURES.containsAll(WorldKind.NOT_WITH_FREE_ITEMS));
     }
 
+    /** A new world starts plain: only Crystal SMP has a market of its own, and fights can't be left in survival. */
+    @Test
+    void whatEachKindStartsWith() {
+        for (WorldKind k : WorldKind.values()) {
+            for (String market : List.of("economy", "shop", "orders")) assertEquals(k != WorldKind.CRYSTAL, k.without.contains(market) && !k.with.contains(market), k.id() + " " + market);
+            for (String main : List.of("kits", "achievements", "oldcombat")) assertTrue(k.without.contains(main) && !k.with.contains(main), k.id() + " " + main);
+            assertEquals(k.creative, k.without.contains("combatlog"), k.id());
+        }
+    }
+
     @Test
     void knowsWhichWorldBelongsWhere() {
         WorldBook b = book();

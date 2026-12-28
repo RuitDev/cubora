@@ -461,6 +461,10 @@ commands:
     description: "Your achievements"
     usage: "/achievements"
     permission: cubora.achievements
+  level:
+    description: "Your server level and rank"
+    usage: "/level [player | top]"
+    permission: cubora.level
   season:
     description: "The seasonal reward track"
     usage: "/season [claim|top]"
@@ -533,6 +537,7 @@ commands:
     permission: cubora.mainrules
   unlocks:
     description: "On which day which gear unlocks"
+    aliases: [unlock]
     usage: "/unlocks [restart]"
     permission: cubora.unlocks
   hearts:
@@ -549,8 +554,13 @@ commands:
     aliases: [plots]
     permission: cubora.plots
   skyblock:
-    description: "Play OneBlock or Skyblock"
-    usage: "/skyblock [oneblock | island | choose]"
+    description: "Go to your Skyblock island"
+    usage: "/skyblock"
+    permission: cubora.skyblock
+  oneblock:
+    description: "Go to your One Block, or change which block you play on"
+    usage: "/oneblock [shared | own]"
+    aliases: [ob]
     permission: cubora.skyblock
   island:
     description: "Your skyblock island"
@@ -626,6 +636,14 @@ commands:
     usage: "/hub [back | menu | parkour | top | help | npc ... | mob <figure> <mob>]"
     aliases: [lobby]
     permission: cubora.hub
+  leave:
+    description: "Leave whatever you play and go back to the lobby"
+    usage: "/leave"
+    aliases: [l]
+  admin:
+    description: "The admin menu: players, game modes, time, weather and settings"
+    usage: "/admin"
+    permission: cubora.admin
   parkour:
     description: "The endless parkour, alone or as a race against a friend"
     usage: "/parkour [race <player> | accept <player> | deny <player>]"
@@ -791,6 +809,7 @@ permissions:
       cubora.messages: true
       cubora.datamove: true
       cubora.settings: true
+      cubora.admin: true
       cubora.setup: true
       cubora.mute: true
       cubora.unmute: true
@@ -881,6 +900,7 @@ permissions:
       cubora.jobs: true
       cubora.quests: true
       cubora.achievements: true
+      cubora.level: true
       cubora.season: true
       cubora.crates: true
       cubora.crates.open: true
@@ -892,7 +912,7 @@ permissions:
       cubora.orders: true
       cubora.orders.admin: true
       cubora.veinminer: true
-      cubora.combatlog.bypass: true
+      cubora.combatlog.bypass: false
       cubora.profiles: true
       cubora.worldrules: true
       cubora.mainrules: true
@@ -1087,6 +1107,9 @@ permissions:
     default: true
   cubora.admin:
     description: "/cubora <reload|check|report>"
+    default: op
+  cubora.admin:
+    description: "Open the admin menu with /admin; each button still needs its own permission"
     default: op
   cubora.settings:
     description: "Use /settings: switch features, change their settings and those of your Discord server"
@@ -1372,6 +1395,9 @@ permissions:
   cubora.achievements:
     description: "See achievements"
     default: true
+  cubora.level:
+    description: "See server levels"
+    default: true
   cubora.season:
     description: "See and claim the season track"
     default: true
@@ -1395,7 +1421,7 @@ permissions:
     default: true
   cubora.combatlog.bypass:
     description: "Leave or teleport in the middle of a fight"
-    default: op
+    default: false
   cubora.backpack.large:
     description: "A second ender chest page"
     default: op
@@ -1457,7 +1483,7 @@ permissions:
     description: "Build on every plot"
     default: op
   cubora.skyblock:
-    description: "Use /skyblock"
+    description: "Use /skyblock and /oneblock"
     default: true
   cubora.islands:
     description: "Have an island"

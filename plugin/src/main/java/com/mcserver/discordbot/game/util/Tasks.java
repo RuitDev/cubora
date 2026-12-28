@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.util;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
@@ -13,7 +14,8 @@ public final class Tasks {
     private Tasks() { }
 
     /** Runs {@code work} on the database thread and hands its result to {@code then} on the main thread. */
-    public static <T> void db(Plugin plugin, Database db, Supplier<T> work, Consumer<T> then) {
+    public static <T> void db(Plugin plugin, Database db, Supplier<T> job, Consumer<T> then) {
+        Supplier<T> work = Realm.kept(job);
         db.async(() -> {
             T result;
             try {

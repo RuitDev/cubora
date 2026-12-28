@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.clan;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.clan.ClanBook.Clan;
 import com.mcserver.discordbot.game.clan.ClanBook.Flag;
@@ -10,6 +11,7 @@ import com.mcserver.discordbot.game.util.Money;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -20,7 +22,7 @@ public class ClanStore {
 
     public enum Status { OK, NAME_TAKEN, TAG_TAKEN, IN_A_CLAN, NO_MONEY, FULL, NOT_ALLOWED, GONE }
 
-    /** {@code value} is the new clan's id, or the bank balance afterwards. */
+    /** {@code value} is the new clan's id, or the balance of the bank in that world afterwards. */
     public record Result(Status status, long value) {
         public boolean ok() { return status == Status.OK; }
     }
@@ -38,14 +40,18 @@ public class ClanStore {
     /** Every clan that is not disbanded, as a new book. */
     public ClanBook load() {
         ClanBook book = new ClanBook();
-        db.query("SELECT id, name, tag, description, flags, bank, xp, kills FROM mc_clans WHERE deleted_at IS NULL ORDER BY id", r -> {
+        db.query("SELECT id, name, tag, description, flags, xp, kills FROM mc_clans WHERE deleted_at IS NULL ORDER BY id", r -> {
             Clan c = new Clan(r.getLong(1), r.getString(2), r.getString(3));
             c.description = r.getString(4);
             for (String f : r.getString(5).split(",")) if (Flag.find(f) != null) c.flags.add(Flag.find(f));
-            c.bank = r.getLong(6);
-            c.xp = r.getLong(7);
-            c.kills = r.getLong(8);
+            c.xp = r.getLong(6);
+            c.kills = r.getLong(7);
             return book.add(c);
+        });
+        db.query("SELECT clan_id, realm, balance FROM mc_clan_money", r -> {
+            Clan c = book.byId(r.getLong(1));
+            if (c != null) c.banks.put(r.getString(2), r.getLong(3));
+            return 0;
         });
         db.query("SELECT uuid, clan_id, name, role FROM mc_clan_members ORDER BY joined_at, rowid", r -> {
             Clan c = book.byId(r.getLong(2));
@@ -65,6 +71,7 @@ public class ClanStore {
         db.transaction(() -> {
             db.update("DELETE FROM mc_clan_homes WHERE clan_id IN (SELECT id FROM mc_clans WHERE deleted_at < ?)", clansDeletedBefore);
             db.update("DELETE FROM mc_clan_log WHERE created_at < ? OR clan_id IN (SELECT id FROM mc_clans WHERE deleted_at < ?)", logBefore, clansDeletedBefore);
+            db.update("DELETE FROM mc_clan_money WHERE clan_id IN (SELECT id FROM mc_clans WHERE deleted_at < ?)", clansDeletedBefore);
             db.update("DELETE FROM mc_clans WHERE deleted_at < ?", clansDeletedBefore);
         });
     }
@@ -155,20 +162,26 @@ public class ClanStore {
 
     // ---- bank: the wallet and the bank move in one transaction, and the right to do it is read there too
 
-    private long bank(long clan) {
-        Long b = db.queryOne("SELECT bank FROM mc_clans WHERE id = ? AND deleted_at IS NULL", r -> r.getLong(1), clan);
+    private long bank(long clan, String realm) {
+        Long b = db.queryOne("SELECT m.balance FROM mc_clan_money m JOIN mc_clans c ON c.id = m.clan_id WHERE m.clan_id = ? AND m.realm = ? AND c.deleted_at IS NULL",
+                r -> r.getLong(1), clan, realm);
         return b == null ? 0 : b;
+    }
+
+    private void bank(long clan, String realm, long cents) {
+        db.update("INSERT INTO mc_clan_money(clan_id, realm, balance) VALUES (?,?,?) ON CONFLICT(clan_id, realm) DO UPDATE SET balance = excluded.balance", clan, realm, cents);
     }
 
     public Result deposit(long clan, UUID who, String name, long cents, long now) {
         Result[] out = new Result[1];
         db.transaction(() -> {
-            long before = bank(clan);
+            String realm = Realm.of(who);
+            long before = bank(clan, realm);
             if (cents <= 0 || role(clan, who) == null) out[0] = new Result(Status.NOT_ALLOWED, before);
             else if (before + cents > Money.MAX_CENTS) out[0] = new Result(Status.FULL, before);
             else if (!economy.withdrawWithin(who, cents, "CLAN_DEPOSIT", who.toString(), "Into the clan bank").ok()) out[0] = new Result(Status.NO_MONEY, before);
             else {
-                db.update("UPDATE mc_clans SET bank = ? WHERE id = ?", before + cents, clan);
+                bank(clan, realm, before + cents);
                 log(clan, name, "deposit", Money.format(cents, ""), now);
                 out[0] = new Result(Status.OK, before + cents);
             }
@@ -179,7 +192,8 @@ public class ClanStore {
     public Result withdraw(long clan, UUID who, String name, long cents, long now) {
         Result[] out = new Result[1];
         db.transaction(() -> {
-            long before = bank(clan);
+            String realm = Realm.of(who);
+            long before = bank(clan, realm);
             Role role = role(clan, who);
             String flags = db.queryOne("SELECT flags FROM mc_clans WHERE id = ?", r -> r.getString(1), clan);
             boolean officers = flags != null && List.of(flags.split(",")).contains(Flag.OFFICER_BANK.key());
@@ -187,7 +201,7 @@ public class ClanStore {
             else if (before < cents) out[0] = new Result(Status.NO_MONEY, before);
             else if (!economy.depositWithin(who, cents, "CLAN_WITHDRAW", who.toString(), "Out of the clan bank").ok()) out[0] = new Result(Status.FULL, before);
             else {
-                db.update("UPDATE mc_clans SET bank = ? WHERE id = ?", before - cents, clan);
+                bank(clan, realm, before - cents);
                 log(clan, name, "withdraw", Money.format(cents, ""), now);
                 out[0] = new Result(Status.OK, before - cents);
             }
@@ -197,20 +211,28 @@ public class ClanStore {
 
     // ---- ending and bringing back
 
-    /** Ends the clan. What is in the bank goes to the leader; when their wallet cannot hold it, nothing happens. */
+    /** Ends the clan. What is in the bank of each world goes to the leader there; when a wallet cannot hold it, nothing happens. */
     public Result disband(long clan, String actor, long now) {
         Result[] out = new Result[1];
         db.transaction(() -> {
-            long money = bank(clan);
+            Map<String, Long> banks = new java.util.LinkedHashMap<>();
+            db.query("SELECT realm, balance FROM mc_clan_money WHERE clan_id = ? AND balance > 0", r -> banks.put(r.getString(1), r.getLong(2)), clan);
+            long money = banks.values().stream().mapToLong(Long::longValue).sum();
             List<String> roster = db.query("SELECT uuid, role, name FROM mc_clan_members WHERE clan_id = ? ORDER BY joined_at, rowid",
                     r -> r.getString(1) + ":" + r.getString(2) + ":" + r.getString(3), clan);
             String leader = db.queryOne("SELECT uuid FROM mc_clan_members WHERE clan_id = ? AND role = 'LEADER'", r -> r.getString(1), clan);
-            if (money > 0 && (leader == null || !economy.depositWithin(UUID.fromString(leader), money, "CLAN_DISBAND", actor, "Team bank").ok())) {
-                out[0] = new Result(Status.FULL, money);
-                return;
+            // First look whether every purse can hold its share: a refusal must leave nothing half paid.
+            for (Map.Entry<String, Long> b : banks.entrySet()) {
+                Long has = leader == null ? null : economy.find(UUID.fromString(leader), b.getKey());
+                if (leader == null || (has == null ? 0 : has) + b.getValue() > Money.MAX_CENTS) {
+                    out[0] = new Result(Status.FULL, money);
+                    return;
+                }
             }
+            banks.forEach((realm, cents) -> Realm.run(realm, () -> economy.depositWithin(UUID.fromString(leader), cents, "CLAN_DISBAND", actor, "Team bank")));
+            db.update("DELETE FROM mc_clan_money WHERE clan_id = ?", clan);
             db.update("DELETE FROM mc_clan_members WHERE clan_id = ?", clan);
-            db.update("UPDATE mc_clans SET deleted_at = ?, bank = 0, roster = ? WHERE id = ? AND deleted_at IS NULL", now, String.join(",", roster), clan);
+            db.update("UPDATE mc_clans SET deleted_at = ?, roster = ? WHERE id = ? AND deleted_at IS NULL", now, String.join(",", roster), clan);
             log(clan, actor, "disband", roster.size() + " members", now);
             out[0] = new Result(Status.OK, money);
         });

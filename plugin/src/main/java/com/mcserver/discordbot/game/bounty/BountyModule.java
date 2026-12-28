@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.bounty;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.util.Money;
@@ -134,7 +135,7 @@ public final class BountyModule implements CommandExecutor, TabCompleter, Listen
     }
 
     private void list(CommandSender sender) {
-        Tasks.db(plugin, db, () -> store.top(10), rows -> {
+        Tasks.db(plugin, db, () -> Realm.in(Realm.of(sender), () -> store.top(10)), rows -> {
             if (rows == null) {
                 Msg.err(sender, "Could not load the bounties.");
                 return;
@@ -156,7 +157,7 @@ public final class BountyModule implements CommandExecutor, TabCompleter, Listen
             Msg.info(sender, "Usage: /bounty check <player>");
             return;
         }
-        resolve(sender, args[1], (target, name) -> Tasks.db(plugin, db, () -> store.total(target), t -> {
+        resolve(sender, args[1], (target, name) -> Tasks.db(plugin, db, () -> Realm.in(Realm.of(sender), () -> store.total(target)), t -> {
             if (t == null) Msg.err(sender, "Could not load that bounty.");
             else if (t.count() == 0) Msg.info(sender, name + " has no bounty.");
             else Msg.info(sender, name + " has " + fmt(t.amount()) + " on their head (" + t.count() + " bounties).");

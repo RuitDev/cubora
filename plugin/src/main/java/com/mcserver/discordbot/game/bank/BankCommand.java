@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.bank;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.util.Money;
@@ -118,7 +119,7 @@ public final class BankCommand implements CommandExecutor, TabCompleter {
     }
 
     private void top(CommandSender sender) {
-        Tasks.db(plugin, db, () -> store.top(10), rows -> {
+        Tasks.db(plugin, db, () -> Realm.in(Realm.of(sender), () -> store.top(10)), rows -> {
             if (rows == null || rows.isEmpty()) {
                 Msg.info(sender, rows == null ? "Could not load the savers." : "Nobody has money in the bank yet.");
                 return;

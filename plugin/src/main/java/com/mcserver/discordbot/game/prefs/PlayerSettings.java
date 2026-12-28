@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.prefs;
 
+import com.mcserver.discordbot.game.admin.AdminMenu;
 import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.promo.Promo;
 import com.mcserver.discordbot.settings.SettingsService;
@@ -60,6 +61,7 @@ public final class PlayerSettings implements Listener {
                 screen.button(c.name, c.icon, p -> open(p, c));
             }
         }
+        if (player.hasPermission(AdminMenu.PERMISSION)) screen.button("Admin menu", Material.GOLDEN_HELMET, p -> p.performCommand("admin"));
         if (manages.test(player)) screen.button("Server settings", Material.COMPARATOR, p -> {
             if (manages.test(p)) serverSettings.accept(p);
         });

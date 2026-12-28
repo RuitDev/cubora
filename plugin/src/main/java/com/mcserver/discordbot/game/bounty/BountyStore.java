@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.bounty;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.economy.EconomyStore;
 
@@ -8,7 +9,7 @@ import java.util.UUID;
 
 /**
  * Bounties held in escrow: placing one takes the money from the setter and opens a row; killing the target pays every
- * open bounty on them to the killer; cancelling refunds the setter's own open bounties. Each step is one transaction
+ * open bounty on them in that world to the killer; cancelling refunds the setter's own open bounties. Each step is one transaction
  * with its ledger lines, and only {@code OPEN} rows ever move money. Blocking: database thread only.
  */
 public class BountyStore {
@@ -38,8 +39,8 @@ public class BountyStore {
                 out[0] = new Result(Status.INSUFFICIENT_FUNDS, cents, taken.fromAfter(), 0);
                 return;
             }
-            db.update("INSERT INTO mc_bounties(target_uuid, target_name, setter_uuid, setter_name, amount, status, created_at)"
-                    + " VALUES (?,?,?,?,?, 'OPEN', ?)", target.toString(), targetName, setter.toString(), setterName, cents, now);
+            db.update("INSERT INTO mc_bounties(target_uuid, target_name, setter_uuid, setter_name, amount, status, created_at, realm)"
+                    + " VALUES (?,?,?,?,?, 'OPEN', ?, ?)", target.toString(), targetName, setter.toString(), setterName, cents, now, Realm.of(setter));
             out[0] = new Result(Status.OK, cents, taken.fromAfter(), 1);
         });
         return out[0];
@@ -50,7 +51,7 @@ public class BountyStore {
         if (target.equals(killer)) return new Result(Status.NONE, 0, -1, 0);
         Result[] out = new Result[1];
         db.transaction(() -> {
-            long[] open = openTotal(target, null);
+            long[] open = openTotal(target, null, Realm.of(killer));
             if (open[1] == 0) {
                 out[0] = new Result(Status.NONE, 0, -1, 0);
                 return;
@@ -60,8 +61,8 @@ public class BountyStore {
                 out[0] = new Result(Status.RECEIVER_FULL, open[0], -1, (int) open[1]);
                 return;
             }
-            db.update("UPDATE mc_bounties SET status = 'CLAIMED', closed_by = ?, closed_at = ? WHERE target_uuid = ? AND status = 'OPEN'",
-                    killer.toString(), now, target.toString());
+            db.update("UPDATE mc_bounties SET status = 'CLAIMED', closed_by = ?, closed_at = ? WHERE target_uuid = ? AND realm = ? AND status = 'OPEN'",
+                    killer.toString(), now, target.toString(), Realm.of(killer));
             out[0] = new Result(Status.OK, open[0], paid.toAfter(), (int) open[1]);
         });
         return out[0];
@@ -71,7 +72,7 @@ public class BountyStore {
     public Result cancel(UUID setter, UUID target, long now) {
         Result[] out = new Result[1];
         db.transaction(() -> {
-            long[] open = openTotal(target, setter);
+            long[] open = openTotal(target, setter, Realm.of(setter));
             if (open[1] == 0) {
                 out[0] = new Result(Status.NONE, 0, -1, 0);
                 return;
@@ -82,31 +83,31 @@ public class BountyStore {
                 return;
             }
             db.update("UPDATE mc_bounties SET status = 'CANCELLED', closed_by = ?, closed_at = ?"
-                    + " WHERE target_uuid = ? AND setter_uuid = ? AND status = 'OPEN'", setter.toString(), now, target.toString(), setter.toString());
+                    + " WHERE target_uuid = ? AND setter_uuid = ? AND realm = ? AND status = 'OPEN'", setter.toString(), now, target.toString(), setter.toString(), Realm.of(setter));
             out[0] = new Result(Status.OK, open[0], back.toAfter(), (int) open[1]);
         });
         return out[0];
     }
 
     /** {sum, count} of open bounties on {@code target}, only those by {@code setter} when it is non-null. */
-    private long[] openTotal(UUID target, UUID setter) {
+    private long[] openTotal(UUID target, UUID setter, String realm) {
         long[] t = setter == null
-                ? db.queryOne("SELECT COALESCE(SUM(amount), 0), COUNT(*) FROM mc_bounties WHERE target_uuid = ? AND status = 'OPEN'",
-                        r -> new long[]{r.getLong(1), r.getLong(2)}, target.toString())
-                : db.queryOne("SELECT COALESCE(SUM(amount), 0), COUNT(*) FROM mc_bounties WHERE target_uuid = ? AND setter_uuid = ? AND status = 'OPEN'",
-                        r -> new long[]{r.getLong(1), r.getLong(2)}, target.toString(), setter.toString());
+                ? db.queryOne("SELECT COALESCE(SUM(amount), 0), COUNT(*) FROM mc_bounties WHERE target_uuid = ? AND realm = ? AND status = 'OPEN'",
+                        r -> new long[]{r.getLong(1), r.getLong(2)}, target.toString(), realm)
+                : db.queryOne("SELECT COALESCE(SUM(amount), 0), COUNT(*) FROM mc_bounties WHERE target_uuid = ? AND setter_uuid = ? AND realm = ? AND status = 'OPEN'",
+                        r -> new long[]{r.getLong(1), r.getLong(2)}, target.toString(), setter.toString(), realm);
         return t == null ? new long[]{0, 0} : t;
     }
 
     public Total total(UUID target) {
-        long[] t = openTotal(target, null);
+        long[] t = openTotal(target, null, Realm.of(target));
         return new Total(target, "", t[0], (int) t[1]);
     }
 
     /** Largest open bounties, summed per target. */
     public List<Total> top(int limit) {
-        return db.query("SELECT target_uuid, MAX(target_name), SUM(amount), COUNT(*) FROM mc_bounties WHERE status = 'OPEN'"
+        return db.query("SELECT target_uuid, MAX(target_name), SUM(amount), COUNT(*) FROM mc_bounties WHERE status = 'OPEN' AND realm = ?"
                         + " GROUP BY target_uuid ORDER BY SUM(amount) DESC, target_uuid LIMIT ?",
-                r -> new Total(UUID.fromString(r.getString(1)), r.getString(2), r.getLong(3), r.getInt(4)), Math.max(1, limit));
+                r -> new Total(UUID.fromString(r.getString(1)), r.getString(2), r.getLong(3), r.getInt(4)), Realm.here(), Math.max(1, limit));
     }
 }
