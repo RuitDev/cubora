@@ -46,7 +46,7 @@ public enum WorldKind {
                 "kits", "rewards", "quests", "seasons", "achievements", "oldcombat");
 
         /** Worlds of games: the game hands out everything and decides who has won or lost. */
-        static final Set<String> GAME = and("homes", "warps", "tpa", "rtp", "trade", "claims", "protection", "blocklog", "backpacks", "workstations", "combatlog", "sheep",
+        static final Set<String> GAME = and("homes", "warps", "tpa", "rtp", "trade", "claims", "protection", "blocklog", "backpacks", "workstations", "sheep",
                 "unlocks", "gearlimits", "veinminer");
 
         static Set<String> and(String... more) {
