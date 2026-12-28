@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- A new server is open to friends and phones from the start: whitelist and online mode off, password login, Bedrock and moderation on.
+- The banner is shown whole, “Can my computer do it?” is a clear button, and its text for an AI says more.
+- The e-mail field for inviting a friend no longer starts with “[object Object]”.
+
 ## [1.0.0-beta.13] - 2026-12-28
 
 Easier for someone who opens Cubora for the first time. Still a **beta**: keep backups.

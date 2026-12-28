@@ -14,13 +14,13 @@ const NOT_IN_ALL = ['oldcombat'];
 
 const newDraft = () => ({
   step: 0, several: false, one: 'survival', picked: new Set(['survival']), openGroup: 'survival', own: [], plotLimit: 0, seed: '',
-  wantBot: null, language: 'en', world: null, onlineMode: true, passwords: true, bedrock: false, java: null, javaFor: null, found: null, setup: null, shared: null,
-  me: '', name: 'My server', moderation: false, keepInventory: false,
+  wantBot: null, language: 'en', world: null, onlineMode: false, passwords: true, bedrock: true, java: null, javaFor: null, found: null, setup: null, shared: null,
+  me: '', name: 'My server', moderation: true, keepInventory: false,
   // What opens when: { mode: open | later | locked, minutes }.
   opens: Object.fromEntries(app.state.gear.stages.map(({ id, advised }) => [id, { mode: 'open', minutes: advised || 24 * 60 }])),
   limits: { armor: 'netherite', tools: 'netherite', enchants: {} }, antiCheat: false, botView: 'ask',
   features: new Set(), extrasChosen: false, extraTab: 'basics', root: null, rootFor: null, rootChosen: false, version: null,
-  maxPlayers: 10, difficulty: 'normal', whitelist: true, owner: '', memoryMb: null, token: '', bot: null, discordGuilds: null, discordGuild: null, discordFresh: true, discordBuild: false, discordUses: null, eula: false, versions: null, versionsError: null,
+  maxPlayers: 10, difficulty: 'normal', whitelist: false, owner: '', memoryMb: null, token: '', bot: null, discordGuilds: null, discordGuild: null, discordFresh: true, discordBuild: false, discordUses: null, eula: false, versions: null, versionsError: null,
 });
 let draft = null;
 
@@ -405,11 +405,11 @@ function playersStep() {
     toggle({ id, checked: draft[key], label: title, onchange: (e) => { draft[key] = e.target.checked; render(); } }));
   return h('div.form',
     h('div.panel.lines',
+      line('bedrock', 'phone', 'Phones and consoles can join (Bedrock)', 'bedrock'),
       line('whitelist', 'lock', 'Only people I allow can join (whitelist)', 'whitelist'),
       line('online-mode', 'account', 'Only Microsoft accounts can join (online mode)', 'onlineMode', MICROSOFT_HELP),
       !draft.onlineMode && h('div.sub', line('password-login', 'key', 'Password login (strongly recommended)', 'passwords')),
       !draft.onlineMode && !draft.passwords && h('p.hint.warn', 'Without passwords anyone can join under your name.'),
-      line('bedrock', 'phone', 'Phones and consoles can join (Bedrock)', 'bedrock'),
       line('anti-cheat', 'shield', 'Anti-cheat', 'antiCheat', ANTI_CHEAT_HELP),
       !draft.setup && line('keep-inventory', 'keep', 'Keep inventory', 'keepInventory', 'Everyone keeps their items and XP when they die.'),
       !draft.setup && line('moderation', 'moderation', 'Moderation', 'moderation', 'Mute and warn, a chat filter, reports from players, and AutoMod for Discord. Good when strangers can join.'),
