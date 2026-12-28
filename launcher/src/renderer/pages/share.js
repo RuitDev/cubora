@@ -98,17 +98,17 @@ function inviteField() {
   if (google.waiting) return googleWaiting();
   if (busy === 'share' && !shared) return workLine();
   const invite = (event) => act(event, async () => {
-    const email = (app.values.invite || '').trim();
+    const email = (app.values.shareEmail || '').trim();
     if (email && !(await confirmFirst({ title: `Invite ${email}?`, text: 'Check the address: whoever owns it can run this server and see its world.', yes: 'Yes, invite' }))) return;
     await call('shareWith', email);
-    app.values.invite = '';
+    app.values.shareEmail = '';
     notice('ok', `${email.trim()} can run this server now. Google sent them an email that says how.`);
     render();
     await readPeople();
   });
   return [
     field(shared ? 'Invite another friend' : 'Email address of your friend’s Google account', h('div.row',
-      h('input', { id: 'invite', type: 'text', placeholder: 'friend@gmail.com', value: app.values.invite || '', oninput: (e) => { app.values.invite = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') $('send-invite').click(); } }),
+      h('input', { id: 'invite', type: 'text', placeholder: 'friend@gmail.com', value: app.values.shareEmail || '', oninput: (e) => { app.values.shareEmail = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') $('send-invite').click(); } }),
       h(`button${shared ? '' : '.primary'}`, { id: 'send-invite', disabled: Boolean(busy) || ['starting', 'stopping'].includes(server.state), onclick: invite }, 'Invite')),
     !google.account ? 'You sign in with Google in your browser, once. The world is kept in your Google Drive; the launcher sees nothing else there.'
       : !shared && `Signed in as ${google.account}. The world is kept in your Google Drive.`),

@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [1.0.0-beta.14] - 2026-12-28
+
+Small things that make a new server easier. Still a **beta**: keep backups.
+
+- `/hub` takes you to the lobby at once, unless you are in a fight.
+- **Popular** extras: teleports, warps, trading, friends and chat, troll commands and the staff tools; no starter kit, rewards or achievements.
+- Own sounds is now **Own sounds survival** and hide among the sheep is the **Sheep challenge**, both with the game modes.
+- The bot's status line names Cubora and its GitHub page.
+
+- A new server is open to friends and phones from the start: whitelist and online mode off, password login, Bedrock and moderation on.
+- The banner is shown whole, “Can my computer do it?” is a clear button, and its text for an AI says more.
+- The e-mail field for inviting a friend no longer starts with “[object Object]”.
+
 ## [1.0.0-beta.13] - 2026-12-28
 
 Easier for someone who opens Cubora for the first time. Still a **beta**: keep backups.

@@ -79,7 +79,7 @@ function addPage() {
       way('choose-import', 'folder', 'I already have a server', 'Bring in its worlds and plugins.', () => go('bring')),
       way('choose-friend', 'friends', 'From a friend', 'Copy their setup, or run one together.', () => go('friend')),
       way('choose-host', 'skyblock', 'Hosting provider', 'Your server runs somewhere else.', () => go('hosting'))),
-    h('div.row', h('button.link', { id: 'choose-computer', onclick: () => go('computer') }, 'Can my computer do it?'),
+    h('div.row', h('button.primary', { id: 'choose-computer', onclick: () => go('computer') }, 'Can my computer do it?'),
       first && h('button.link', { id: 'choose-address', onclick: () => go('visit') }, 'Look at a server by its address')),
     !first && h('div.row', h('button', { id: 'back', onclick: () => go(startPage()) }, 'Back')),
     h('p.small.foot', link('project', 'Cubora is open source'), h('span', ' · '), h('span', 'Not an official Minecraft product')));

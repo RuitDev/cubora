@@ -74,17 +74,17 @@ function estimate({ totalMb, threads, disk = '', freeGb = null, same = true, bit
 /** What somebody pastes into ChatGPT, Claude or another AI. `lines` describe the computer. */
 function question(lines, { minecraft = '' } = {}) {
   return [
-    'I want to run a Minecraft server for my friends on this computer. Tell me honestly whether it can.',
+    'I want to run a Minecraft server for my friends on my own computer, and usually play Minecraft on it myself at the same time. Can it do that?',
     '',
     'The computer:',
     ...lines.map((line) => `- ${line}`),
     '',
     'What will run on it:',
-    `- Cubora, a free program that sets up a Paper server${minecraft ? ` (Minecraft ${minecraft})` : ' (the newest Minecraft Java Edition)'} with one plugin, on Java 21 or newer.`,
+    `- Cubora, a free program that sets up a Paper server${minecraft ? ` (Minecraft ${minecraft})` : ' (the newest Minecraft Java Edition)'} with one plugin, on Java 21 or newer. It is open source: https://github.com/RuitDev/cubora`,
     '- Measured: with 10 players the server needs about 2 GB of memory, with 20 about 3 GB. The system and the game itself need about 6 GB more if I play on the same computer.',
     '- Minecraft does most of its work on one processor core, so the speed of a single core counts more than how many there are.',
     '',
-    'Please answer in simple words:',
+    'Please answer in simple, friendly words, short, and do not make it sound worse than it is:',
     '1. Can it run the server: yes, just about, or no?',
     '2. How many friends can play at once, if I play on this computer too, and if I play on another one?',
     '3. How much memory should I give the server, and which view distance should I choose (3 to 32)?',

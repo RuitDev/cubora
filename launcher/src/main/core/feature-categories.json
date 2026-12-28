@@ -60,7 +60,9 @@
     {"id":"login","name":"Password login","text":"Everyone types their own password when they join. The first time /register, then /login. For servers with online mode off."},
     {"id":"skins","name":"Skins","text":"With online mode off, everyone gets the skin of the Minecraft account with their name."}
   ]},
-  {"id":"modes","name":"Game modes","text":"The modes themselves. Add them as worlds on the Worlds page.", "features": [
+  {"id":"modes","name":"Game modes","text":"Ways to play. Most are added as worlds on the Worlds page.", "features": [
+    {"id":"sounds","name":"Own sounds survival","text":"Normal survival, with sounds you and your friends record, such as your own oink."},
+    {"id":"sheep","name":"Sheep challenge","text":"Hide among the sheep: look like one and don't get found: /sheep."},
     {"id":"hearts","name":"Lifesteal","text":"Every kill takes a heart. Lose the last one and you are out.","clashes":["hardcore"]},
     {"id":"hardcore","name":"Hardcore lives","text":"Three lives, then you can only watch.","clashes":["hearts"]},
     {"id":"factions","name":"Land wars","text":"Teams fight over land and power: /landclaim.","clashes":["claims"]},
@@ -72,11 +74,9 @@
     {"id":"mines","name":"Prison mines","text":"Mines that refill, and ranks to climb: /mine.","later":true},
     {"id":"hub","name":"Lobby","text":"A village where players choose where to go: /hub.","later":true}
   ]},
-  {"id":"games","name":"Games and fun","text":"Duels, events, pranks and your own sounds.", "features": [
+  {"id":"games","name":"Games and fun","text":"Duels, events and pranks.", "features": [
     {"id":"arenas","name":"Duels","text":"One against one, Bridge, Fireball, Spleef, TNT Run and team fights: /duels."},
-    {"id":"sheep","name":"Hide among the sheep","text":"Look like a sheep and don't get found: /sheep."},
     {"id":"gameevents","name":"Events","text":"Tournaments, treasure hunts and bosses: /gameevent."},
-    {"id":"sounds","name":"Own sounds","text":"Players hear sounds you recorded, such as your own oink. Record them from the Worlds page."},
     {"id":"troll","name":"Troll commands","text":"30 harmless pranks, for you and whoever you allow: /troll."}
   ]},
   {"id":"staff","name":"Staff","text":"Tools for you and your helpers.", "features": [

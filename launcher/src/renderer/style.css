@@ -228,7 +228,7 @@ section.console { max-width: none; height: calc(100vh - 88px); }
 /* first screens */
 .welcome { min-height: calc(100vh - 88px); justify-content: center; }
 .logo { width: 84px; }
-.start-banner { display: block; width: 100%; max-height: 40vh; object-fit: cover; border-radius: 12px; }
+.start-banner { display: block; max-width: 100%; max-height: 40vh; width: auto; height: auto; margin: 0 auto; border-radius: 12px; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 8px 0; }
 .choices.three { grid-template-columns: repeat(3, 1fr); }
 .choice { display: flex; flex-direction: column; gap: 6px; padding: 22px; text-align: left; background: var(--panel); }
