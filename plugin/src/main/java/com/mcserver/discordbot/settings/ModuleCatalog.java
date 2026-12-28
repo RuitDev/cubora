@@ -194,7 +194,7 @@ public final class ModuleCatalog {
         r.suggests("profiles", "leveling");
         r.suggests("applications", "tickets");
         r.define(SettingDefinition.bool("statusboard.presence", "statusboard", true, null, "The bot shows what it is \"playing\" under its name."));
-        r.define(SettingDefinition.string("statusboard.activity", "statusboard", "Minecraft with Cubora ({players} online)", 100, null,
+        r.define(SettingDefinition.string("statusboard.activity", "statusboard", "Cubora, {players} online | github.com/RuitDev/cubora", 100, null,
                 "What the bot is \"playing\" on Discord. {players} and {max} are filled in."));
         r.suggests("cases", "logs");
         // one identity on both sides. See CrossModules for the switches of each.

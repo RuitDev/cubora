@@ -99,10 +99,12 @@ Keep builds, items and fights fair.
 
 ## Game modes
 
-The modes themselves. Add them as worlds on the Worlds page.
+Ways to play. Most are added as worlds on the Worlds page.
 
 | Feature | What it does | Module |
 |---|---|---|
+| Own sounds survival | Normal survival, with sounds you and your friends record, such as your own oink. | `sounds` |
+| Sheep challenge | Hide among the sheep: look like one and don't get found: /sheep. | `sheep` |
 | Lifesteal | Every kill takes a heart. Lose the last one and you are out. | `hearts` |
 | Hardcore lives | Three lives, then you can only watch. | `hardcore` |
 | Land wars | Teams fight over land and power: /landclaim. | `factions` |
@@ -116,14 +118,12 @@ The modes themselves. Add them as worlds on the Worlds page.
 
 ## Games and fun
 
-Duels, events, pranks and your own sounds.
+Duels, events and pranks.
 
 | Feature | What it does | Module |
 |---|---|---|
 | Duels | One against one, Bridge, Fireball, Spleef, TNT Run and team fights: /duels. | `arenas` |
-| Hide among the sheep | Look like a sheep and don't get found: /sheep. | `sheep` |
 | Events | Tournaments, treasure hunts and bosses: /gameevent. | `gameevents` |
-| Own sounds | Players hear sounds you recorded, such as your own oink. Record them from the Worlds page. | `sounds` |
 | Troll commands | 30 harmless pranks, for you and whoever you allow: /troll. | `troll` |
 
 ## Staff

@@ -1002,8 +1002,9 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         });
     }
 
+    /** No standing still first: the lobby is where one goes to choose, and it is closed to anyone in a fight. */
     private void go(Player p) {
-        go(p, worlds.calm(p));
+        go(p, true);
     }
 
     /** To the lobby without standing still first. Not out of a fight. */
