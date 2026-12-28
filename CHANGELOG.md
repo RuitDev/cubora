@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Easier for a first server
+- A helper in the corner says what to do, step by step, until you tell it to stop.
+- **New server** is now called **Run on my PC**.
+- **Get an address** also starts the server.
+
+### Skins and updates
+- With online mode off, the server remembers skins, and `/skin` or `/skin <name>` brings one back.
+- On Windows and the Linux AppImage the launcher updates itself when it opens. At the next start of the server it brings Cubora on it up to date, after a backup. Worlds, settings and players stay.
+
 ## [1.0.0-beta.12] - 2026-12-28
 
 Money and homes for every world by itself, a lobby for all duels, Crystal Chaos, parkour courses, and a smaller, tidier Discord server. Still a **beta**: keep backups.

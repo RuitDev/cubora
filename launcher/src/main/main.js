@@ -21,6 +21,7 @@ const sounds = require('./core/sounds');
 const { GameSounds } = require('./core/game-sounds');
 const { SoundTurns } = require('./core/sound-turns');
 const selfUpdate = require('./core/self-update');
+const releases = require('./core/releases');
 const places = require('./core/places');
 const presence = require('./core/presence');
 const { Launcher } = require('./core/launcher');
@@ -545,6 +546,27 @@ function applyTheme(id) {
   window?.setBackgroundColor(theme(id).window);
 }
 
+/**
+ * A newer launcher is fetched and takes this one's place as soon as it opens, without anyone pressing anything. Each
+ * version is tried once, so an update that does not go through never turns into a launcher that keeps closing itself.
+ */
+async function updateByItself() {
+  // A .deb asks for the password of the computer, so it waits for the button.
+  if (!launcher.canUpdate || (process.platform === 'linux' && !process.env.APPIMAGE)) return;
+  const release = await releases.latest();
+  if (!release || releases.compare(release.version, app.getVersion()) <= 0) return;
+  const marker = path.join(app.getPath('userData'), 'update-tried.txt');
+  if (await fs.promises.readFile(marker, 'utf8').catch(() => '') === release.version) return;
+  if (launcher.running().length || launcher.busy()) return;
+  await fs.promises.writeFile(marker, release.version);
+  send('update-by-itself', true);
+  try {
+    await actions.updateLauncher();
+  } finally {
+    send('update-by-itself', false);
+  }
+}
+
 function connect() {
   launcher.on('state', (state) => {
     send('state', state);
@@ -722,5 +744,6 @@ if (!app.requestSingleInstanceLock()) {
     phone.on('changed', (info) => send('phone', info));
     visitWindows = new VisitWindows({ visits: launcher.visits, version: app.getVersion(), links: Object.values(LINKS) });
     phone.start().then(() => send('phone', phone.info()));
+    updateByItself().catch(() => {}); // the button on the Launcher page stays for another try
   });
 }

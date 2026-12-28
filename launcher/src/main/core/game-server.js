@@ -1056,6 +1056,8 @@ class GameServer extends EventEmitter {
     if (javaPath !== data.javaPath) this.store.set({ javaPath });
     if (!fs.existsSync(this.file(data.paper.jar))) this.store.set({ paper: await this.installPaper(data.paper.version, options('paper')) });
     if (!fs.existsSync(this.file('plugins', 'cubora.jar')) || fs.existsSync(this.file(oldName.JAR))) this.store.set({ plugin: await this.placeBundledPlugin() });
+    // A newer launcher brings a newer Cubora. Worlds, settings and players stay; a copy is made first all the same.
+    if (releases.compare(this.version, this.store.data.plugin.version) > 0) await this.bringPluginAlong().catch((error) => this.complain(error));
     if (data.dailyBackup && this.hasWorld() && !this.doze) { // whoever waits at the door should not wait for a backup
       const last = backups.list(this.store.backupDir).find((one) => one.kind === 'automatic');
       if (!last || Date.now() - last.created > DAY) {
@@ -2468,6 +2470,13 @@ class GameServer extends EventEmitter {
       this.store.set({ plugin: { version: release.version, sha256: release.jar.sha256 } });
     });
     await this.checkUpdates();
+  }
+
+  /** Puts the plugin that came with this launcher in place of an older one. */
+  async bringPluginAlong() {
+    await this.backupBeforeUpdate();
+    this.store.set({ plugin: await this.placeBundledPlugin() });
+    this.notice('ok', `Cubora on the server is now ${this.version}. Your worlds, settings and players are as they were.`);
   }
 
   async backupBeforeUpdate() {

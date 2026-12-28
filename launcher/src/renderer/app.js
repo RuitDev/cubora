@@ -193,6 +193,11 @@ window.cubora.on('phone', (info) => {
 });
 window.cubora.on('record', (id) => { if (app.state?.sounds) recordAsked(id); });
 window.cubora.on('sound-turn', showTurn);
+window.cubora.on('update-by-itself', (on) => {
+  app.updatingLauncher = on;
+  app.progress = on ? { step: 'launcher' } : null;
+  drawWork();
+});
 window.cubora.on('sound-friends', (info) => {
   app.values.soundFriends = info;
   if (app.page === 'sounds') render();
