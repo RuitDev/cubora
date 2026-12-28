@@ -27,7 +27,7 @@ class ServerMatchTest {
             new ServerMatch.Thing("3", Type.TEXT, "általános", "1"), new ServerMatch.Thing("4", Type.VOICE, "Általános", "2"));
 
     private static SetupPlanner.Plan plan(SetupPlanner.Existing existing, String look) {
-        SetupChoices choices = SetupChoices.usual(Blueprint.Audience.FRIENDS, Blueprint.Size.SMALL).withLook(look);
+        SetupChoices choices = SetupChoices.usual(Blueprint.Audience.FRIENDS).withLook(look);
         Look found = ThemeLoader.bundled().stream().filter(l -> l.id().equals(look)).findFirst().orElseThrow();
         return SetupPlanner.plan(Blueprint.compose(choices, found), Set.copyOf(Theme.FEATURES), existing);
     }

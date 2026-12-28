@@ -28,9 +28,16 @@ final class ServerAddress {
 
     /** {@code host:port} as the two things a Bedrock player types. */
     static String bedrockWords(String address) {
+        String[] parts = split(address);
+        return "address `" + parts[0] + "`" + (parts[1].isEmpty() ? "" : ", port `" + parts[1] + "`");
+    }
+
+    /** The host and the port, which is blank when there is none. */
+    static String[] split(String address) {
         String clean = address.replace("`", "");
         int colon = clean.lastIndexOf(':');
-        return colon < 0 ? "address `" + clean + "`" : "address `" + clean.substring(0, colon) + "`, port `" + clean.substring(colon + 1) + "`";
+        // The colons inside [2001:db8::1] belong to the host.
+        return colon < 0 || clean.endsWith("]") ? new String[] {clean, ""} : new String[] {clean.substring(0, colon), clean.substring(colon + 1)};
     }
 
     /** Tells everyone. @param ids what /setup made there. @param first there was none before */
@@ -52,20 +59,24 @@ final class ServerAddress {
     }
 
     /**
-     * The locked channel at the very top. It is made with the first address, or by a build without one. One an admin
-     * deleted is not made again.
+     * The locked channels at the very top: where Java players join, and under it where phones and consoles do, on a
+     * server that lets them in. One an admin deleted is not made again.
      */
     static void show(Guild guild, SetupService service, String address) {
-        String name = address.isEmpty() ? "📍 IP: not set yet" : "📍 IP: " + address;
-        if (address.isEmpty() && !service.isConfigured(guild.getId()) && service.infoChannel(guild.getId(), SetupService.ADDRESS_CHANNEL).isBlank()) return;
-        locked(guild, service, SetupService.ADDRESS_CHANNEL, name, 0);
+        String id = guild.getId();
+        if (address.isEmpty() && !service.isConfigured(id) && service.infoChannel(id, SetupService.ADDRESS_CHANNEL).isBlank()) return;
+        locked(guild, service, SetupService.ADDRESS_CHANNEL, address.isEmpty() ? "📍 IP: not set yet" : "📍 IP: " + address, 0);
+        String bedrock = service.bedrock(id);
+        if (!bedrock.isEmpty() || service.phones() || !service.infoChannel(id, SetupService.BEDROCK_CHANNEL).isBlank()) {
+            locked(guild, service, SetupService.BEDROCK_CHANNEL, "📱 Bedrock: " + (!bedrock.isEmpty() ? bedrock : service.phones() ? "not set yet" : "off"), 1);
+        }
     }
 
     /**
      * Makes or renames one of the locked voice channels at the top: everyone sees it, nobody can join. Returns false when
-     * there is nothing to change or the bot may not.
+     * there is nothing to change or the bot may not. One at a time: two calls at once would each make a channel.
      */
-    static boolean locked(Guild guild, SetupService service, String key, String wanted, int position) {
+    static synchronized boolean locked(Guild guild, SetupService service, String key, String wanted, int position) {
         String name = wanted.length() > 100 ? wanted.substring(0, 100) : wanted;
         String id = service.infoChannel(guild.getId(), key);
         if (!id.isBlank()) {
@@ -75,7 +86,6 @@ final class ServerAddress {
             return true;
         }
         if (!guild.getSelfMember().hasPermission(Permission.MANAGE_CHANNEL, Permission.MANAGE_ROLES, Permission.VOICE_CONNECT)) return false;
-        // Stored at once, so that a second call while Discord still answers does not make a second one.
         VoiceChannel made = guild.createVoiceChannel(name).setPosition(position)
                 .addPermissionOverride(guild.getSelfMember(), EnumSet.of(Permission.VOICE_CONNECT, Permission.MANAGE_CHANNEL), EnumSet.noneOf(Permission.class))
                 .addPermissionOverride(guild.getPublicRole(), EnumSet.of(Permission.VIEW_CHANNEL), EnumSet.of(Permission.VOICE_CONNECT))

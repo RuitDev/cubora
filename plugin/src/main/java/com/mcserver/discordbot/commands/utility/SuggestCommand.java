@@ -1,27 +1,20 @@
 package com.mcserver.discordbot.commands.utility;
 
 import com.mcserver.discordbot.commands.BotCommand;
+import com.mcserver.discordbot.guild.suggest.SuggestionBox;
 import com.mcserver.discordbot.support.SupportService;
 import com.mcserver.discordbot.util.ArgsUtil;
-import com.mcserver.discordbot.util.EmbedUtil;
-import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
-import net.dv8tion.jda.api.entities.emoji.Emoji;
 import com.mcserver.discordbot.commands.CommandContext;
 
 public class SuggestCommand implements BotCommand {
 
     private final SupportService support;
-    private final com.mcserver.discordbot.guild.suggest.SuggestionStore store;
+    private final SuggestionBox box;
 
-    public SuggestCommand(SupportService support) {
-        this(support, null);
-    }
-
-    /** With a store, every suggestion gets a number staff can decide on with {@code /suggestion}. */
-    public SuggestCommand(SupportService support, com.mcserver.discordbot.guild.suggest.SuggestionStore store) {
+    public SuggestCommand(SupportService support, SuggestionBox box) {
         this.support = support;
-        this.store = store;
+        this.box = box;
     }
 
     @Override public String getName() { return "suggest"; }
@@ -40,31 +33,15 @@ public class SuggestCommand implements BotCommand {
             return;
         }
 
-        EmbedBuilder embed = EmbedUtil.base()
-                .setTitle("\uD83D\uDCA1 New Suggestion")
-                .setDescription(verdict.text())
-                .setFooter("Suggested by " + event.getAuthor().getName());
-
         // The configured suggestion channel, else the channel the command was used in.
         String channelId = support.settings().suggestionChannelId(guildId);
         TextChannel configured = channelId.isEmpty() ? null : event.getGuild().getTextChannelById(channelId);
 
         event.deleteInvocation();
-        var send = configured != null ? configured.sendMessageEmbeds(embed.build()) : event.getChannel().sendMessageEmbeds(embed.build());
-        send.queue(message -> {
-            if (store != null) {
-                long number = store.create(guildId, message.getChannel().getId(), message.getId(), userId, verdict.text());
-                message.editMessageEmbeds(embed.setFooter("Suggestion #" + number + " · by " + event.getAuthor().getName()).build())
-                        .queue(ok -> { }, err -> { });
-            }
-            message.addReaction(Emoji.fromUnicode("\uD83D\uDC4D")).queue();
-            message.addReaction(Emoji.fromUnicode("\uD83D\uDC4E")).queue();
+        box.post(guildId, configured != null ? configured : event.getChannel(), event.getAuthor(), verdict.text(), null, () -> {
             if (configured != null) event.getAuthor().openPrivateChannel().queue(
                     dm -> dm.sendMessage("Your suggestion was posted in " + configured.getAsMention() + ".").queue(ok -> { }, e -> { }),
                     e -> { });
-        }, error -> {
-            support.suggestionFailed(guildId, userId);
-            event.replyPrivate("Couldn't post that suggestion: " + error.getMessage());
-        });
+        }, reason -> event.replyPrivate("Couldn't post that suggestion: " + reason));
     }
 }

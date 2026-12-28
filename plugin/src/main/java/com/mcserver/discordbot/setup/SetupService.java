@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -39,11 +40,12 @@ public class SetupService {
     static final String ADDRESS_AUTO = "server.address-auto";
     /** The locked voice channel whose name is the address. */
     static final String ADDRESS_CHANNEL = "setup.address-channel-id";
-    /** The locked voice channels under it: the version, and how many are playing. */
+    /** The locked voice channels under it: the address for phones and consoles, the version, and how many are playing. */
+    static final String BEDROCK_CHANNEL = "setup.bedrock-channel-id";
     static final String VERSION_CHANNEL = "setup.version-channel-id";
     static final String PLAYERS_CHANNEL = "setup.players-channel-id";
     /** The channels the bot renames by itself. */
-    public static final List<String> INFO_CHANNEL_KEYS = List.of(ADDRESS_CHANNEL, VERSION_CHANNEL, PLAYERS_CHANNEL);
+    public static final List<String> INFO_CHANNEL_KEYS = List.of(ADDRESS_CHANNEL, BEDROCK_CHANNEL, VERSION_CHANNEL, PLAYERS_CHANNEL);
     /** Whether the bot answers when somebody asks for the address or the version: {@code on} unless switched off. */
     public static final String ANSWERS_KEY = "server.answers";
     static final String TICKET_TOPICS = "Help | Report a player | Something is broken | Idea | Something else";
@@ -53,12 +55,22 @@ public class SetupService {
     private final CommunitySettings community;
     private final ChatBridge bridge;
     private final Supplier<String> configLinkedRole;
+    private volatile BooleanSupplier phones = () -> false;
 
     public SetupService(SettingsStore settings, CommunitySettings community, ChatBridge bridge, Supplier<String> configLinkedRole) {
         this.settings = settings;
         this.community = community;
         this.bridge = bridge;
         this.configLinkedRole = configLinkedRole;
+    }
+
+    /** @param phones whether this Minecraft server lets phones and consoles in */
+    public void phones(BooleanSupplier phones) {
+        this.phones = phones;
+    }
+
+    boolean phones() {
+        return phones.getAsBoolean();
     }
 
     public boolean isConfigured(String guildId) {
@@ -116,7 +128,7 @@ public class SetupService {
         settings.set(guildId, key, channelId);
     }
 
-    /** The locked channels: they are ours, and so never "old". @param fresh whether #cubora is made again with the rest */
+    /** The locked channels: they are ours, and so never "old". @param fresh whether the Cubora channel is made again with the rest */
     Set<String> infoChannels(String guildId, boolean fresh) {
         // The console channel is no part of a build either, and never "old".
         return java.util.stream.Stream.concat(INFO_CHANNEL_KEYS.stream(), fresh ? java.util.stream.Stream.of(ConsoleChannel.CHANNEL_KEY)
@@ -215,7 +227,13 @@ public class SetupService {
                 }
                 case "log-channel" -> fillBlank(id, "log-channel-id", target, "Moderation log: <#" + target + ">", lines);
                 case "event-log-channel" -> fillBlank(id, LogsCommand.CHANNEL, target, "Server log: <#" + target + ">", lines);
-                case "suggestion-channel" -> fillBlank(id, SupportSettings.SUGGESTION_CHANNEL, target, "Suggestions go to <#" + target + ">", lines);
+                case "suggestion-channel" -> {
+                    fillBlank(id, SupportSettings.SUGGESTION_CHANNEL, target, "Suggestions go to <#" + target + ">", lines);
+                    // Only in the channel made for it: in a chat an admin chose, every message would become a vote.
+                    if (target.equals(settings.get(id, SupportSettings.SUGGESTION_CHANNEL, "")) && settings.get(id, SupportSettings.SUGGESTION_MESSAGES, "").isBlank()) {
+                        settings.set(id, SupportSettings.SUGGESTION_MESSAGES, "true");
+                    }
+                }
                 case "report-channel" -> fillBlank(id, "report-channel-id", target, "Reports go to <#" + target + ">", lines);
                 case "rules-channel" -> fillBlank(id, RULES_CHANNEL_KEY, target, "Rules channel: <#" + target + ">", lines);
                 case "ticket-category" -> {
@@ -252,8 +270,8 @@ public class SetupService {
         if (owner != null && canHandOut(guild, owner.id())) {
             guild.addRoleToMember(UserSnowflake.fromId(guild.getOwnerId()), guild.getRoleById(owner.id())).queue(ok -> { }, err -> { });
         }
-        // The live status moves into its own channel, where it is posted again within a minute.
-        if (result.fresh().contains(Blueprint.STATUS)) {
+        // The live status is posted again under the new welcome message.
+        if (result.fresh().contains(Blueprint.WELCOME)) {
             deleteMessage(guild, ServerCounter.STATUS_PLACE);
             settings.remove(id, ServerCounter.STATUS_PLACE);
         }

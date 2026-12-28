@@ -58,12 +58,6 @@ function botSteps(value, oninput) {
         }, 'Paste'), tip('It stays on this computer and is only sent to Discord.'))));
 }
 
-/** What a build does to a Discord server that has channels already. */
-const confirmDiscordBuild = (name) => confirmFirst({
-  title: `Build ${name} from zero?`, danger: true, yes: 'Delete and build',
-  text: `Every channel in ${name} is deleted, with all its messages, and new ones are made. Invite links to the old channels stop working. This can not be undone.`,
-});
-
 /** The invite link is made by the launcher; `open(smaller)` opens it in the browser. */
 function inviteBox(open, { button = 'Invite the bot', main = true } = {}) {
   const smaller = Boolean(app.values.smallerRights);

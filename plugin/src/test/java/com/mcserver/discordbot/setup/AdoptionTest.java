@@ -36,14 +36,19 @@ class AdoptionTest {
     @Test
     void everythingIsFoundAndNothingIsNew() {
         SetupChoices original = new SetupSession("t", "g", null).choices.withAudience(Blueprint.Audience.COMMUNITY)
-                .withSize(Blueprint.Size.MEDIUM).withUses(Blueprint.Audience.COMMUNITY.usualUses());
+                .withUses(Set.of("bridge", "voice", "tickets", "suggestions", "modlog", "memes", "events"));
         Adoption.Found found = Adoption.match(library, built(original));
         assertEquals(original.audience(), found.choices().audience());
-        assertEquals(original.size(), found.choices().size());
         assertEquals(original.uses(), found.choices().uses());
         assertEquals(original.look(), found.choices().look());
         assertEquals(0, found.plan().toCreate());
         assertTrue(found.result().ids().containsKey("tickets"));
+    }
+
+    @Test
+    void whatWasLostOnTheWayComesBackWithTheNextBuild() {
+        SetupChoices noTickets = SetupChoices.usual(Blueprint.Audience.FRIENDS).withUses(Set.of("bridge", "voice"));
+        assertTrue(Adoption.match(library, built(noTickets)).choices().uses().containsAll(Set.of("tickets", "suggestions")));
     }
 
     @Test
@@ -59,6 +64,7 @@ class AdoptionTest {
     void theLockedChannelsAreKnownByName() {
         assertEquals(SetupService.ADDRESS_CHANNEL, Adoption.infoKey("📍 IP: play.example.com"));
         assertEquals(SetupService.PLAYERS_CHANNEL, Adoption.infoKey("🔴 Offline"));
+        assertEquals(SetupService.BEDROCK_CHANNEL, Adoption.infoKey("📱 Bedrock: phone.example.com:4321"));
         assertNull(Adoption.infoKey("Voice I"));
     }
 }

@@ -11,19 +11,20 @@ import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.requests.ErrorResponse;
 
 import java.util.EnumSet;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * The message in the #cubora channel of a built Discord server: where to find Cubora. The build makes the channel; a
+ * The message in the Cubora channel of a built Discord server: where to find Cubora. The build makes the channel; a
  * deleted channel or message is put back at the next look, once a minute.
  */
 public final class SocialLinks {
 
     static final String CHANNEL_KEY = "setup.links-channel-id";
     static final String MESSAGE_KEY = "setup.links-message-id";
-    static final String NAME = "cubora";
+    static final String NAME = "made-with-cubora";
 
     private final Supplier<JDA> jda;
     private final SetupService service;
@@ -37,17 +38,23 @@ public final class SocialLinks {
         this.warn = warn;
     }
 
+    /** Every address is written out, so that people see where it leads and can copy it. */
     static MessageEmbed embed() {
-        return EmbedUtil.base().setTimestamp(null).setTitle("Made with Cubora", "https://github.com/RuitDev/cubora")
+        return EmbedUtil.base().setTimestamp(null).setTitle("💠 Made with Cubora")
                 .setDescription("""
-                        This server runs on Cubora, free and open source.
+                        This Minecraft server and its Discord bot run on **Cubora**. It is free and open source, and it runs on your own computer. Want a server like this one?
 
-                        ▶️ [YouTube](https://www.youtube.com/@getcubora)
-                        🎵 [TikTok](https://www.tiktok.com/@getcubora)
-                        📸 [Instagram](https://www.instagram.com/getcubora/)
-                        💬 [Discord](https://discord.gg/YEbB3juR5r)
-                        💻 [GitHub](https://github.com/RuitDev/cubora)""")
-                .build();
+                        **Download it**
+                        https://github.com/RuitDev/cubora
+
+                        **Ask us, or tell us what is missing**
+                        https://discord.gg/YEbB3juR5r
+
+                        **Videos**
+                        https://www.youtube.com/@getcubora
+                        https://www.tiktok.com/@getcubora
+                        https://www.instagram.com/getcubora""")
+                .setFooter("Cubora by Ruit").build();
     }
 
     /** Timer thread. */
@@ -65,14 +72,17 @@ public final class SocialLinks {
         }
     }
 
-    private void keep(Guild guild) {
+    /** Blocking. Makes, posts or corrects what is missing or out of date. */
+    void keep(Guild guild) {
         String id = service.infoChannel(guild.getId(), CHANNEL_KEY);
         TextChannel channel = id.isBlank() ? null : guild.getTextChannelById(id);
         if (channel == null) {
             if (!guild.getSelfMember().hasPermission(Permission.MANAGE_CHANNEL, Permission.MANAGE_ROLES)) return;
             MadeItems.Made info = service.made(guild.getId()).items().get(Blueprint.INFO);
             Category home = info == null ? null : guild.getCategoryById(info.id());
-            channel = guild.createTextChannel(NAME, home)
+            // With the name the build gave it, so that it looks like the others.
+            MadeItems.Made before = service.made(guild.getId()).items().get(Blueprint.LINKS);
+            channel = guild.createTextChannel(before == null || before.name().isBlank() ? NAME : before.name(), home)
                     .addPermissionOverride(guild.getSelfMember(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_EMBED_LINKS), EnumSet.noneOf(Permission.class))
                     .addPermissionOverride(guild.getPublicRole(), EnumSet.of(Permission.VIEW_CHANNEL), EnumSet.of(Permission.MESSAGE_SEND))
                     .complete();
@@ -83,7 +93,8 @@ public final class SocialLinks {
         String message = service.setting(guild.getId(), MESSAGE_KEY);
         if (!message.isBlank()) {
             try {
-                channel.retrieveMessageById(message).complete();
+                List<MessageEmbed> now = channel.retrieveMessageById(message).complete().getEmbeds();
+                if (now.isEmpty() || !embed().getDescription().equals(now.get(0).getDescription())) channel.editMessageEmbedsById(message, embed()).complete();
                 return;
             } catch (ErrorResponseException e) {
                 if (e.getErrorResponse() != ErrorResponse.UNKNOWN_MESSAGE) return; // again at the next look

@@ -247,9 +247,10 @@ public final class ServerBuilder {
      * Deletes old channels, categories and roles after a build. A channel that stays but stood in an old category moves
      * to its new one first.
      *
-     * @param old what the admin saw in the list and agreed to
+     * @param old  what the admin saw in the list and agreed to
+     * @param ours channels of the bot that are no part of the plan, such as the console; they move to the staff category
      */
-    static Cleaned clean(Guild guild, SetupPlanner.Plan plan, Result built, List<OldThings.Old> old, BuildControl control) {
+    static Cleaned clean(Guild guild, SetupPlanner.Plan plan, Result built, List<OldThings.Old> old, Set<String> ours, BuildControl control) {
         BuildReport report = new BuildReport();
         BuildRun run = new BuildRun(control, report, ServerBuilder::errorCode, null);
         Set<String> going = new HashSet<>();
@@ -260,6 +261,13 @@ public final class ServerBuilder {
             if (home != null && guild.getGuildChannelById(item.match().id()) instanceof ICategorizableChannel channel
                     && channel.getParentCategoryId() != null && going.contains(channel.getParentCategoryId())) {
                 run.call(item.type(), () -> channel.getManager().setParent(home).complete());
+            }
+        }
+        String staff = built.ids().get(Blueprint.STAFF);
+        for (String id : ours) {
+            if (guild.getGuildChannelById(id) instanceof ICategorizableChannel channel && channel.getParentCategoryId() != null
+                    && going.contains(channel.getParentCategoryId())) {
+                run.call(SetupPlanner.Type.TEXT, () -> channel.getManager().setParent(staff == null ? null : guild.getCategoryById(staff)).complete());
             }
         }
         boolean rules = guild.getRulesChannel() != null && going.contains(guild.getRulesChannel().getId());

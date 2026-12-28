@@ -13,6 +13,8 @@ import java.util.function.BiFunction;
 public final class SupportSettings {
 
     public static final String SUGGESTION_CHANNEL = "suggestion-channel-id";
+    /** Whether a message written in the suggestion channel becomes a suggestion. */
+    public static final String SUGGESTION_MESSAGES = "suggestion-from-messages";
     public static final String SUGGESTION_COOLDOWN = "suggestion-cooldown-seconds";
     public static final String REPORT_COOLDOWN = "report-cooldown-seconds";
     public static final String TICKET_MAX = "ticket-max-per-member";
@@ -32,6 +34,10 @@ public final class SupportSettings {
         if (raw == null || raw.isBlank()) return "";
         String id = raw.trim();
         return ConfigValidator.isValidOptionalId(id) ? id : "";
+    }
+
+    public boolean suggestionsFromMessages(String guildId) {
+        return "true".equalsIgnoreCase(lookup.apply(guildId, SUGGESTION_MESSAGES));
     }
 
     /** Seconds between two suggestions by one member, 0..3600, default 60 (0 switches the cooldown off). */

@@ -1,5 +1,7 @@
 package com.mcserver.discordbot.cross;
 
+import com.mcserver.discordbot.linking.LinkEffects;
+import com.mcserver.discordbot.linking.NicknameSync;
 import com.mcserver.discordbot.automod.Action;
 import com.mcserver.discordbot.automod.AutoModConfig;
 import com.mcserver.discordbot.automod.Rule;
@@ -79,10 +81,10 @@ public final class GuildOptions {
                     on("bridge.server-silent", "Server online and offline without a sound", "For every Discord server.", false),
                     on("bridge.join-quit-silent", "Joins and leaves without a sound", "For every Discord server.", false),
                     choice(ConsoleChannel.SETTING, "Console channel", ConsoleChannel.ABOUT, "off", List.of("off", "staff", "everyone"))),
-            group(null, "Joining Minecraft", "Shown in the chat and at the top of the channel list. Everyone gets a message when it changes.",
+            group(null, "Joining Minecraft", "Shown in the first channel and at the top of the channel list. Everyone gets a message when it changes.",
                     text(SetupService.ADDRESS_KEY, "Server address", "What people type into Minecraft.", "", 100),
                     on(SetupService.ANSWERS_KEY, "Answer questions about the address", "When someone writes \"ip?\" or \"version?\", the bot replies.", true)),
-            group(null, "Live status", "One message in the announcements channel that is edited while the server runs.",
+            group(null, "Live status", "One message under the server address that is edited while the server runs.",
                     on(ServerCounter.STATUS_KEY, "Keep the status message", "Needs a channel built by the setup.", true)),
             group(null, "Welcome and goodbye", "What the bot says when someone comes or goes. {name}, {mention}, {server} and {count} are filled in; \\n starts a new line.",
                     on("welcome.enabled", "Welcome new members", "", false),
@@ -103,6 +105,9 @@ public final class GuildOptions {
                     role(CommunitySettings.AUTOROLE_BOT_ROLE, "Role for new bots", ""),
                     role(LinkedRoleCommand.SETTING_KEY, "Role for linked players", "For members who connected their Minecraft account."),
                     new Option(Staff.ROLES_KEY, "Staff roles", "They may work with tickets, applications and cases.", Type.ROLES, "", 0, 20, List.of(), Use.ANY)),
+            group(null, "Linked players", "For members who connected their Minecraft account.",
+                    on(NicknameSync.SETTING, "Use the Minecraft name on Discord", "The owner of a Discord server has to do it by hand: Discord lets no bot rename them.", true),
+                    on(LinkEffects.PICTURE, "Send players their head", "A picture for their profile, in a direct message when they link.", true)),
             group("logs", "Log", "What is written down, and where.", logs()),
             group("automod", "AutoMod", "Stops unwanted messages on Discord. Staff are never checked.", autoMod()),
             group("cases", "Moderation cases", "",
@@ -131,6 +136,7 @@ public final class GuildOptions {
                     text(TicketDesk.TOPICS, "Topics to choose from", "Up to " + TicketForm.MAX_TOPICS + ", with | between them. Post the panel again to show them.", TicketForm.DEFAULT_TOPIC, 300)),
             group("suggestions", "Suggestions and reports", "",
                     channel(SupportSettings.SUGGESTION_CHANNEL, "Channel for suggestions", "Without one they appear where they were written.", Use.POST),
+                    on(SupportSettings.SUGGESTION_MESSAGES, "Turn messages into suggestions", "What members write in that channel becomes a vote. On in a channel the setup made.", false),
                     number(SupportSettings.SUGGESTION_COOLDOWN, "Seconds between two suggestions", "", SupportSettings.DEFAULT_SUGGESTION_COOLDOWN, 0, UserCooldown.MAX_SECONDS),
                     channel("report-channel-id", "Channel for reported members", "", Use.STAFF),
                     number(SupportSettings.REPORT_COOLDOWN, "Seconds between two reports", "", SupportSettings.DEFAULT_REPORT_COOLDOWN, 0, UserCooldown.MAX_SECONDS)),

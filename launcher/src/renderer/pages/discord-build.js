@@ -2,7 +2,7 @@
 
 /* Building the Discord server from the launcher: the questions, the preview and the old channels of /setup. */
 
-const PART_NAMES = { welcome: 'Welcome', rules: 'Rules', tutorial: 'Tutorial', help: 'Support', tickets: 'Ticket buttons', 'staff-chat': 'Staff chat' };
+const PART_NAMES = { welcome: 'Welcome', rules: 'Rules', tutorial: 'Tutorial', help: 'Questions', suggestions: 'Suggestions', tickets: 'Ticket buttons', 'staff-chat': 'Staff chat' };
 
 const plan = () => (app.values.plan ||= {});
 
@@ -89,7 +89,7 @@ function lastBuild(last) {
     last.fields.map((one) => h('details', h('summary', one.name), h('p.lines', plainText(one.text)))));
 }
 
-function questions({ choices, audiences, sizes, uses, looks }) {
+function questions({ choices, audiences, uses, looks }) {
   const cards = (key, list) => h('div.cards', { role: 'group' }, list.map((one) => h('button.card', {
     id: `plan-${key}-${one.key}`, 'aria-pressed': String(choices[key] === one.key), onclick: () => readPlan({ [key]: one.key }),
   }, h('strong', `${one.emoji} ${one.label}`), h('span.help', one.about))));
@@ -97,12 +97,11 @@ function questions({ choices, audiences, sizes, uses, looks }) {
     h('h2', 'Style'), h('p.help', 'This is how the general channel looks.'),
     h('div.cards.looks', { role: 'group' }, looks.map((look) => h('button.card', { id: `plan-look-${look.id}`, title: look.name, 'aria-pressed': String(choices.look === look.id), onclick: () => readPlan({ look: look.id }) }, h('strong', look.sample)))),
     h('h2', 'Who is it for?'), cards('audience', audiences),
-    h('h2', 'How many people?'), cards('size', sizes),
     h('h2', 'What do you want in it?'),
-    uses.map((use) => h('label.line.setting', h('span', `${use.emoji} ${use.label}`, h('span.help', ` ${use.about}`)), toggle({
+    [...new Set(uses.map((use) => use.group))].map((group) => [h('h3', group === 'Basics' ? group : `Extras: ${group}`), uses.filter((use) => use.group === group).map((use) => h('label.line.setting', h('span', `${use.emoji} ${use.label}`, h('span.help', ` ${use.about}`)), toggle({
       id: `plan-use-${use.key}`, checked: choices.uses.includes(use.key), label: use.label,
       onchange: (e) => readPlan({ uses: e.target.checked ? [...choices.uses, use.key] : choices.uses.filter((one) => one !== use.key) }),
-    }))));
+    })))]));
 }
 
 function preview(setup) {

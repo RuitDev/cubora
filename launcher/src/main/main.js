@@ -149,7 +149,7 @@ const forServer = {
   placeBuild: (server, id, file) => server.placeBuild(String(id), String(file)),
   villageLobby: (server) => server.villageLobby(),
   startOver: (server, seed) => server.startOver(seed),
-  buildDiscordNow: (server, id, fresh) => server.buildDiscordNow(String(id), fresh !== false),
+  buildDiscordNow: (server, id, fresh, uses) => server.buildDiscordNow(String(id), fresh !== false, Array.isArray(uses) ? uses.map(String) : undefined),
   connectBot: (server, token) => server.connectBot(token),
   checkBot: (server) => server.checkBot(),
   forgetBot: (server) => server.forgetBot(),

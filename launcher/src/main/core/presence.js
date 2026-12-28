@@ -7,6 +7,8 @@ const path = require('node:path');
 
 /** The public id of the Discord application named Cubora. */
 const APP_ID = '1586747649015414869';
+/** The picture beside the status. Discord fetches it itself. */
+const ICON = 'https://raw.githubusercontent.com/RuitDev/cubora/main/launcher/src/renderer/icon.png';
 
 const sockets = () => Array.from({ length: 10 }, (_, i) => (process.platform === 'win32'
   ? `\\\\?\\pipe\\discord-ipc-${i}`
@@ -23,6 +25,7 @@ function frame(op, data) {
 const activity = (since) => ({
   details: 'Playing Minecraft with Cubora',
   timestamps: { start: since },
+  assets: { large_image: ICON, large_text: 'Cubora' },
   buttons: [{ label: 'Get Cubora', url: 'https://github.com/RuitDev/cubora' }],
 });
 

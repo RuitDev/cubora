@@ -27,9 +27,10 @@ class SupportWiringSourceTest {
         String s = source("commands/utility/SuggestCommand.java");
         assertTrue(s.contains("SupportService support"));
         assertTrue(s.contains("support.suggest("));
-        assertTrue(s.contains(".setDescription(verdict.text())"), "the embed shows the cleaned text");
+        String box = source("guild/suggest/SuggestionBox.java");
+        assertTrue(s.contains("event.getAuthor(), verdict.text()") && box.contains("event.getAuthor(), verdict.text()"), "the cleaned text is posted");
         assertFalse(s.contains("setDescription(suggestion)"));
-        assertTrue(s.contains("support.suggestionFailed("), "a failed post gives the turn back");
+        assertTrue(box.contains("support.suggestionFailed("), "a failed post gives the turn back");
         assertTrue(s.contains("suggestionChannelId("), "the configured channel is used");
     }
 
@@ -73,7 +74,7 @@ class SupportWiringSourceTest {
     void thePluginBuildsOneSharedServiceForAllThree() throws IOException {
         String s = source("DiscordBotPlugin.java");
         assertEquals(1, count(s, "new SupportService("));
-        assertTrue(s.contains("new SuggestCommand(support, communityWiring.suggestions())"));
+        assertTrue(s.contains("new SuggestCommand(support, suggestionBox)"));
         assertTrue(s.contains("new ReportCommand(reportChannel, support)"));
         assertTrue(s.contains("communityWiring.ticketDesk(support, ticketCategory)"));
         assertTrue(s.contains("new TicketCommand(ticketDesk)"));

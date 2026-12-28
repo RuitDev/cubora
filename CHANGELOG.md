@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Discord
+- The whole server is built in one go: channels, messages, the version and player count at the top, and the live status. Nothing is added minutes later.
+- A new server is smaller: IP, rules, news, chat, suggestions, tickets, three voice rooms and a staff area. **Extras** are switched on by category, before you press Build: memes, questions, events, giveaways, videos, fan art, trading, more voice rooms and others.
+- The first channel shows how to join from Java and from Bedrock, each with its address and port. Bedrock has its own line at the top too.
+- `cubora` is now `made-with-cubora`, in the first category with rules and announcements. Only admins and the bot write there, and every link is written out.
+- Tickets are always part of a server that a new Minecraft server takes over, also when the channel was gone.
+- A message in the suggestions channel becomes a post by the bot with ✅ and ❌, a number and a thread. Off under the bot's settings.
+- When you link your account, your name on the Discord server becomes your Minecraft name, and the bot sends you your head with both skin layers as a profile picture. Each has its own switch.
+- "Playing Cubora" has the Cubora icon.
+
 ## [1.0.0-beta.11] - 2026-12-27
 
 A new setup, new menus, Crystal SMP and Parkour, and a Discord server that builds itself. Still a **beta**: keep backups.

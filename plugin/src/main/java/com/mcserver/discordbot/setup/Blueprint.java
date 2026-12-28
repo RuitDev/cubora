@@ -37,165 +37,152 @@ public final class Blueprint {
         public String label() { return label; }
         public String about() { return about; }
 
-        /** What is ticked before the admin changes anything. */
+        /** What is ticked before the admin changes anything: the small server, and the extras such a server usually wants. */
         public Set<String> usualUses() {
-            return switch (this) {
-                case FRIENDS -> ordered("bridge", "voice", "tickets");
-                case COMMUNITY -> ordered("bridge", "voice", "tickets", "suggestions", "events", "market");
-                case FANS -> ordered("bridge", "voice", "suggestions", "events");
-            };
+            Set<String> out = new LinkedHashSet<>();
+            USES.stream().filter(Use::basic).forEach(use -> out.add(use.key()));
+            switch (this) {
+                case FRIENDS -> { }
+                case COMMUNITY -> out.addAll(List.of("help", "events", "modlog"));
+                case FANS -> out.addAll(List.of("videos", "fanart", "events"));
+            }
+            return out;
         }
     }
 
-    public enum Size {
-        SMALL("small", "🌱", "Up to 20 people", "Just the channels you will really use."),
-        MEDIUM("medium", "🌳", "20 to 200 people", "More rooms, and moderators."),
-        LARGE("large", "🏙️", "More than 200", "Everything, with helpers and extra voice rooms.");
-
-        private final String key;
-        private final String emoji;
-        private final String label;
-        private final String about;
-
-        Size(String key, String emoji, String label, String about) {
-            this.key = key;
-            this.emoji = emoji;
-            this.label = label;
-            this.about = about;
+    /** One thing the admin can switch. The key is one of {@link Theme#FEATURES}, the group is the heading it stands under. */
+    public record Use(String key, String emoji, String label, String about, String group) {
+        /** Part of every new server unless it is switched off; all others are extras. */
+        public boolean basic() {
+            return group.equals(BASICS);
         }
-
-        public String key() { return key; }
-        public String emoji() { return emoji; }
-        public String label() { return label; }
-        public String about() { return about; }
     }
 
-    /** One thing the admin can tick under "What will you use?". The key is one of {@link Theme#FEATURES}. */
-    public record Use(String key, String emoji, String label, String about) { }
+    public static final String BASICS = "Basics";
 
     public static final List<Use> USES = List.of(
-            new Use("bridge", "⛏️", "Minecraft chat", "Game chat and Discord chat in one channel"),
-            new Use("voice", "🔊", "Voice rooms", "Places to talk while you play"),
-            new Use("suggestions", "💡", "Suggestions", "Members send ideas and vote"),
-            new Use("tickets", "🎫", "Support tickets", "Buttons that open a private chat with staff"),
-            new Use("events", "🎉", "Events and giveaways", "News about what is coming up"),
-            new Use("market", "💰", "Trading", "Buy and sell with other players"));
-
-    private static final Set<Audience> ALL = Set.of(Audience.values());
-    private static final Set<Audience> OPEN = Set.of(Audience.COMMUNITY, Audience.FANS);
-    private static final Set<Audience> FANS_ONLY = Set.of(Audience.FANS);
+            new Use("bridge", "⛏️", "Minecraft chat", "Game chat and Discord chat in one channel", BASICS),
+            new Use("suggestions", "💡", "Suggestions", "Members write an idea and everyone votes", BASICS),
+            new Use("tickets", "🎫", "Tickets", "A button that opens a private chat with staff", BASICS),
+            new Use("voice", "🔊", "Voice rooms", "Three rooms to talk in while you play", BASICS),
+            new Use("memes", "😂", "Memes", "A channel for funny pictures", "Community"),
+            new Use("help", "❓", "Questions", "A public channel to ask for help", "Community"),
+            new Use("commands", "🤖", "Bot commands", "Keeps commands out of the chat", "Community"),
+            new Use("team", "🤝", "Find a team", "Look for people to play with", "Minecraft"),
+            new Use("market", "💰", "Trading", "Buy and sell with other players", "Minecraft"),
+            new Use("events", "🎉", "Events", "What is coming up", "Events"),
+            new Use("giveaways", "🎁", "Giveaways", "Win something", "Events"),
+            new Use("videos", "📺", "Videos and streams", "New videos, and who is live", "Videos"),
+            new Use("fanart", "🎨", "Fan art", "Viewers show what they made", "Videos"),
+            new Use("morevoice", "🎧", "More voice rooms", "Two more rooms", "Bigger server"),
+            new Use("helpers", "🧭", "Helper rank", "A rank below moderator", "Bigger server"),
+            new Use("modlog", "🧾", "Moderation log", "Its own staff channel, apart from the server log", "Bigger server"));
 
     /** The key of the one shared chat channel. */
     public static final String CHAT = "chat";
-    /** The first category, with the bot's own messages: how to join, how the server is, and where to find Cubora. */
+    /** The first category. Only the bot and admins write in it. */
     static final String INFO = "info";
+    /** The first channel: how to join, and how the server is. */
     static final String WELCOME = "welcome";
+    /** The live status had a channel of its own in older builds. Now it stands under the welcome message. */
     static final String STATUS = "status";
     static final String LINKS = "links";
+    static final String SUGGESTIONS = "suggestions";
     /** The category that holds the chat. */
     public static final String TALK = "talk";
     /** The category of the voice rooms, and its first room. */
     public static final String VOICE = "voice-rooms";
     public static final String FIRST_VOICE = "lounge";
+    static final String STAFF = "staff";
 
-    /** When a part is used: for these audiences, from this size up. */
-    private record When(Set<Audience> audiences, Size from) {
-        boolean fits(SetupChoices c) {
-            return audiences.contains(c.audience()) && c.size().ordinal() >= from.ordinal();
-        }
-    }
+    /** Parts of older builds. A theme file may still name them; it changes nothing. */
+    private static final Set<String> RETIRED = Set.of(STATUS);
 
-    private record RolePart(String key, String name, String emoji, String color, boolean hoist, boolean staff,
-                            List<String> permissions, When... when) { }
+    /** What some parts were called before, to find them on a server an older version built. */
+    static final java.util.Map<String, String> OLD_NAMES = java.util.Map.of(LINKS, "cubora", "help", "support", INFO, "start-here");
 
-    private record ChannelPart(String key, String name, String emoji, Theme.Kind kind, Theme.Access access, String use,
-                               String topic, When... when) { }
+    /** @param use the {@link Use} it belongs to, or blank for a part every server has */
+    private record RolePart(String key, String name, String emoji, String color, boolean hoist, boolean staff, String use,
+                            List<String> permissions) { }
+
+    private record ChannelPart(String key, String name, String emoji, Theme.Kind kind, Theme.Access access, String use, String topic) { }
 
     private record CategoryPart(String key, String name, String emoji, Theme.Access access, List<ChannelPart> channels) { }
-
-    private static final When ALWAYS = new When(ALL, Size.SMALL);
-    private static final When OPEN_ALWAYS = new When(OPEN, Size.SMALL);
-    private static final When FROM_MEDIUM = new When(ALL, Size.MEDIUM);
-    private static final When FROM_LARGE = new When(ALL, Size.LARGE);
 
     /** The owner is red in every look. */
     static final String OWNER_COLOR = "#e74c3c";
 
     private static final List<RolePart> ROLES = List.of(
-            new RolePart("owner", "Owner", "👑", OWNER_COLOR, true, true, List.of(), ALWAYS),
-            new RolePart("admin", "Admin", "🛡️", "#e67e22", true, true,
-                    List.of("MESSAGE_MANAGE", "KICK_MEMBERS", "BAN_MEMBERS", "MODERATE_MEMBERS", "VIEW_AUDIT_LOGS", "NICKNAME_MANAGE"), ALWAYS),
-            new RolePart("moderator", "Moderator", "🔨", "#3498db", true, true,
-                    List.of("MESSAGE_MANAGE", "KICK_MEMBERS", "MODERATE_MEMBERS"), ALWAYS),
-            new RolePart("helper", "Helper", "🤝", "#1abc9c", true, true, List.of("MESSAGE_MANAGE"), FROM_MEDIUM),
-            new RolePart("vip", "VIP", "💎", "#ffd54a", true, false, List.of(), ALWAYS),
-            new RolePart("linked", "Linked", "🔗", "#2ecc71", false, false, List.of(), ALWAYS),
-            new RolePart("member", "Member", "🌿", "#a8b5c2", false, false, List.of(), ALWAYS),
-            new RolePart("bot", "Bot", "🤖", "#9b59b6", false, false, List.of(), ALWAYS));
+            new RolePart("owner", "Owner", "👑", OWNER_COLOR, true, true, "", List.of()),
+            new RolePart("admin", "Admin", "🛡️", "#e67e22", true, true, "",
+                    List.of("MESSAGE_MANAGE", "KICK_MEMBERS", "BAN_MEMBERS", "MODERATE_MEMBERS", "VIEW_AUDIT_LOGS", "NICKNAME_MANAGE")),
+            new RolePart("moderator", "Moderator", "🔨", "#3498db", true, true, "",
+                    List.of("MESSAGE_MANAGE", "KICK_MEMBERS", "MODERATE_MEMBERS")),
+            new RolePart("helper", "Helper", "🤝", "#1abc9c", true, true, "helpers", List.of("MESSAGE_MANAGE")),
+            new RolePart("vip", "VIP", "💎", "#ffd54a", true, false, "", List.of()),
+            new RolePart("linked", "Linked", "🔗", "#2ecc71", false, false, "", List.of()),
+            new RolePart("member", "Member", "🌿", "#a8b5c2", false, false, "", List.of()),
+            new RolePart("bot", "Bot", "🤖", "#9b59b6", false, false, "", List.of()));
 
     private static final List<CategoryPart> CATEGORIES = List.of(
-            new CategoryPart(INFO, "Start here", "📌", Theme.Access.PUBLIC, List.of(
-                    read(WELCOME, "welcome", "👋", "", "How to join, and where everything is.", ALWAYS),
-                    read("rules", "rules", "📜", "", "Short and fair. Read them once.", OPEN_ALWAYS, FROM_MEDIUM),
-                    read("events", "events", "🎉", "events", "What is coming up.", ALWAYS),
-                    read("giveaways", "giveaways", "🎁", "events", "Win something.", new When(OPEN, Size.MEDIUM)),
-                    read(STATUS, "server-status", "📊", "", "Is the Minecraft server on, and who is playing?", ALWAYS),
-                    read(LINKS, "cubora", "💠", "", "Where to find Cubora.", ALWAYS))),
-            new CategoryPart("videos", "Channel", "🎬", Theme.Access.PUBLIC, List.of(
-                    read("new-videos", "new-videos", "📺", "", "New videos land here.", new When(FANS_ONLY, Size.SMALL)),
-                    read("live-now", "live-now", "🔴", "", "Streams that are on right now.", new When(FANS_ONLY, Size.SMALL)),
-                    text("fan-art", "fan-art", "🎨", "", "Show what you made.", new When(FANS_ONLY, Size.SMALL)))),
+            new CategoryPart(INFO, "Info", "📌", Theme.Access.PUBLIC, List.of(
+                    news(WELCOME, "server-ip", "📍", "How to join, on a PC, phone or console."),
+                    news("rules", "rules", "📜", "Short and fair. Read them once."),
+                    news("announcements", "announcements", "📣", "News about the server. Only admins write here."),
+                    news(LINKS, "made-with-cubora", "💠", "What this server runs on, and how to get your own."))),
+            new CategoryPart("event-area", "Events", "🎉", Theme.Access.PUBLIC, List.of(
+                    read("events", "events", "🎉", "events", "What is coming up."),
+                    read("giveaways", "giveaways", "🎁", "giveaways", "Win something."))),
+            new CategoryPart("videos", "Videos", "🎬", Theme.Access.PUBLIC, List.of(
+                    read("new-videos", "new-videos", "📺", "videos", "New videos land here."),
+                    read("live-now", "live-now", "🔴", "videos", "Streams that are on right now."),
+                    text("fan-art", "fan-art", "🎨", "fanart", "Show what you made."))),
             new CategoryPart(TALK, "Social", "💬", Theme.Access.PUBLIC, List.of(
-                    news("announcements", "announcements", "📣", "News about the server. Only admins write here.", ALWAYS),
-                    text(CHAT, "general", "💬", "", "The main chat, and where new people are greeted. With Minecraft chat on, players in the game read and write here too.", ALWAYS),
-                    text("memes", "memes", "😂", "", "Only the good ones.", ALWAYS),
-                    text("commands", "commands", "🤖", "", "Bot commands go here, so the chat stays clean.", OPEN_ALWAYS, FROM_MEDIUM))),
+                    text(CHAT, "general", "💬", "", "The main chat, and where new people are greeted. With Minecraft chat on, players in the game read and write here too."),
+                    text(SUGGESTIONS, "suggestions", "💡", "suggestions", "Write your idea here. The bot turns it into a vote."),
+                    text("memes", "memes", "😂", "memes", "Only the good ones."),
+                    text("commands", "commands", "🤖", "commands", "Bot commands go here, so the chat stays clean."))),
             new CategoryPart("game", "Minecraft", "⛏️", Theme.Access.PUBLIC, List.of(
-                    text("find-a-team", "find-a-team", "🤝", "", "Look for people to play with.", new When(OPEN, Size.MEDIUM)),
-                    text("market", "market", "💰", "market", "Buy, sell and trade.", ALWAYS),
-                    text("suggestions", "suggestions", "💡", "suggestions", "Ideas for the server. Send one with /suggest.", ALWAYS))),
+                    text("find-a-team", "find-a-team", "🤝", "team", "Look for people to play with."),
+                    text("market", "market", "💰", "market", "Buy, sell and trade."))),
             new CategoryPart("support", "Support", "🛟", Theme.Access.PUBLIC, List.of(
-                    text("help", "support", "❓", "", "Ask, and somebody will answer.", ALWAYS),
-                    read("tickets", "tickets", "🎫", "tickets", "Need staff in private? Press a button.", ALWAYS))),
+                    read("tickets", "tickets", "🎫", "tickets", "Need staff in private? Press a button."),
+                    text("help", "questions", "❓", "help", "Ask, and somebody will answer."))),
             new CategoryPart(VOICE, "Voice", "🔊", Theme.Access.PUBLIC, List.of(
-                    voice(FIRST_VOICE, "Voice I", "🔊", ALWAYS),
-                    voice("mining", "Voice II", "🔊", ALWAYS),
-                    voice("building", "Voice III", "🔊", ALWAYS),
-                    voice("adventure", "Voice IV", "🔊", FROM_LARGE))),
-            new CategoryPart("staff", "Staff", "🔒", Theme.Access.STAFF, List.of(
-                    staff("staff-chat", "staff-chat", "🗝️", "Only staff can see this.", OPEN_ALWAYS, FROM_MEDIUM),
-                    staff("mod-logs", "mod-logs", "🧾", "Moderation and AutoMod.", OPEN_ALWAYS, FROM_MEDIUM),
-                    staff("logs", "logs", "🗂️", "Everything that happens on this Discord server.", ALWAYS))));
+                    voice(FIRST_VOICE, "Voice I", "🔊", "voice"),
+                    voice("mining", "Voice II", "🔊", "voice"),
+                    voice("building", "Voice III", "🔊", "voice"),
+                    voice("adventure", "Voice IV", "🔊", "morevoice"),
+                    voice("fifth-room", "Voice V", "🔊", "morevoice"))),
+            new CategoryPart(STAFF, "Staff", "🔒", Theme.Access.STAFF, List.of(
+                    staff("staff-chat", "staff-chat", "🗝️", "", "Only staff can see this."),
+                    staff("mod-logs", "mod-logs", "🧾", "modlog", "Moderation and AutoMod."),
+                    staff("logs", "logs", "🗂️", "", "Everything that happens on this Discord server."))));
 
     private Blueprint() { }
 
-    private static ChannelPart text(String key, String name, String emoji, String use, String topic, When... when) {
-        return new ChannelPart(key, name, emoji, Theme.Kind.TEXT, Theme.Access.PUBLIC, use, topic, when);
+    private static ChannelPart text(String key, String name, String emoji, String use, String topic) {
+        return new ChannelPart(key, name, emoji, Theme.Kind.TEXT, Theme.Access.PUBLIC, use, topic);
     }
 
-    private static ChannelPart read(String key, String name, String emoji, String use, String topic, When... when) {
-        return new ChannelPart(key, name, emoji, Theme.Kind.TEXT, Theme.Access.READ_ONLY, use, topic, when);
+    private static ChannelPart read(String key, String name, String emoji, String use, String topic) {
+        return new ChannelPart(key, name, emoji, Theme.Kind.TEXT, Theme.Access.READ_ONLY, use, topic);
     }
 
-    private static ChannelPart news(String key, String name, String emoji, String topic, When... when) {
-        return new ChannelPart(key, name, emoji, Theme.Kind.TEXT, Theme.Access.NEWS, "", topic, when);
+    private static ChannelPart news(String key, String name, String emoji, String topic) {
+        return new ChannelPart(key, name, emoji, Theme.Kind.TEXT, Theme.Access.NEWS, "", topic);
     }
 
-    private static ChannelPart staff(String key, String name, String emoji, String topic, When... when) {
-        return new ChannelPart(key, name, emoji, Theme.Kind.TEXT, Theme.Access.STAFF, "", topic, when);
+    private static ChannelPart staff(String key, String name, String emoji, String use, String topic) {
+        return new ChannelPart(key, name, emoji, Theme.Kind.TEXT, Theme.Access.STAFF, use, topic);
     }
 
-    private static ChannelPart voice(String key, String name, String emoji, When... when) {
-        return new ChannelPart(key, name, emoji, Theme.Kind.VOICE, Theme.Access.PUBLIC, "voice", "", when);
+    private static ChannelPart voice(String key, String name, String emoji, String use) {
+        return new ChannelPart(key, name, emoji, Theme.Kind.VOICE, Theme.Access.PUBLIC, use, "");
     }
 
-    private static boolean fits(SetupChoices choices, When... when) {
-        for (When w : when) if (w.fits(choices)) return true;
-        return false;
-    }
-
-    private static Set<String> ordered(String... keys) {
-        return new LinkedHashSet<>(List.of(keys));
+    private static boolean wanted(SetupChoices choices, String use) {
+        return use.isEmpty() || choices.uses().contains(use);
     }
 
     public static Set<String> roleKeys() {
@@ -211,6 +198,7 @@ public final class Blueprint {
             keys.add(c.key());
             c.channels().forEach(ch -> keys.add(ch.key()));
         });
+        keys.addAll(RETIRED);
         return keys;
     }
 
@@ -230,7 +218,7 @@ public final class Blueprint {
     public static Theme compose(SetupChoices choices, Look look) {
         List<Theme.RoleDef> roles = new ArrayList<>();
         for (RolePart part : ROLES) {
-            if (!fits(choices, part.when())) continue;
+            if (!wanted(choices, part.use())) continue;
             roles.add(new Theme.RoleDef(part.key(), look.role(part.key(), part.emoji(), part.name()),
                     part.key().equals("owner") ? ThemeLoader.color(OWNER_COLOR) : look.roleColor(part.key(), part.color()), part.hoist(), part.staff(), part.permissions()));
         }
@@ -239,7 +227,7 @@ public final class Blueprint {
         for (CategoryPart category : CATEGORIES) {
             List<Theme.ChannelDef> channels = new ArrayList<>();
             for (ChannelPart part : category.channels()) {
-                if (!fits(choices, part.when()) || !(part.use().isEmpty() || choices.uses().contains(part.use()))) continue;
+                if (!wanted(choices, part.use())) continue;
                 channels.add(new Theme.ChannelDef(part.key(), channelName(look, part), part.kind(), part.topic(), part.access(), ""));
                 kept.add(part.key());
             }
@@ -258,7 +246,7 @@ public final class Blueprint {
         bind(bindings, kept, "log-channel", "mod-logs", "logs");
         bind(bindings, kept, "event-log-channel", "logs");
         bind(bindings, kept, "report-channel", "mod-logs", "logs");
-        bind(bindings, kept, "suggestion-channel", "suggestions");
+        bind(bindings, kept, "suggestion-channel", SUGGESTIONS);
         if (kept.contains("tickets")) bind(bindings, kept, "ticket-category", "support");
         bind(bindings, kept, "ticket-staff-role", "moderator", "admin");
         bind(bindings, kept, "member-role", "member");

@@ -12,7 +12,7 @@ const newDraft = () => ({
   // What opens when: { mode: open | day | locked, day }.
   opens: { nether: { mode: 'open', day: 3 }, end: { mode: 'open', day: 7 }, iron: { mode: 'open', day: 2 }, diamond: { mode: 'open', day: 3 }, netherite: { mode: 'open', day: 7 }, elytra: { mode: 'open', day: 10 } },
   features: new Set(POPULAR), extraTab: 'basics', root: null, rootFor: null, rootChosen: false, version: null,
-  maxPlayers: 10, difficulty: 'normal', whitelist: true, owner: '', memoryMb: null, token: '', bot: null, discordGuilds: null, discordGuild: null, discordFresh: true, discordBuild: false, eula: false, versions: null, versionsError: null,
+  maxPlayers: 10, difficulty: 'normal', whitelist: true, owner: '', memoryMb: null, token: '', bot: null, discordGuilds: null, discordGuild: null, discordFresh: true, discordBuild: false, discordUses: null, eula: false, versions: null, versionsError: null,
 });
 let draft = newDraft();
 
@@ -433,7 +433,9 @@ function discordChoice() {
     })),
     h('button.primary.big.wide', {
       type: 'button', id: 'discord-build', disabled: !name, onclick: async () => {
-        if (!(await confirmDiscordBuild(name))) return;
+        const answer = await confirmDiscordBuild(name, draft.discordUses);
+        if (!answer) return;
+        draft.discordUses = answer.uses;
         draft.discordBuild = true;
         render();
       },
@@ -521,7 +523,7 @@ async function install(event) {
   const { world, onlineMode, passwords, bedrock, language, wantBot } = draft;
   const fresh = !(found || setup || shared);
   const options = {
-    discordBuild: draft.discordBuild ? { guild: draft.discordGuild, fresh: draft.discordFresh } : undefined,
+    discordBuild: draft.discordBuild ? { guild: draft.discordGuild, fresh: draft.discordFresh, uses: draft.discordUses } : undefined,
     onlineMode, passwordLogin: passwords, bedrock, world: world?.folder,
     root, version, memoryMb, name, maxPlayers, difficulty, whitelist, owner, eula, from: found?.from, games: chosenGames(),
     plotLimit: fresh ? draft.plotLimit : undefined, seed: fresh && hasSurvival() ? draft.seed : undefined,

@@ -47,6 +47,7 @@ public final class ServerCounter {
     private final Supplier<JDA> jda;
     private final SetupService service;
     private final Predicate<String> on;
+    private final Predicate<String> building;
     private final Supplier<Now> now;
     private final Consumer<String> warn;
     private final Map<String, String> last = new ConcurrentHashMap<>();
@@ -54,11 +55,15 @@ public final class ServerCounter {
     private final Set<String> posting = ConcurrentHashMap.newKeySet();
     private volatile boolean stopped;
 
-    /** @param on whether status boards are on in this Discord server */
-    public ServerCounter(Supplier<JDA> jda, SetupService service, Predicate<String> on, Supplier<Now> now, Consumer<String> warn) {
+    /**
+     * @param on       whether status boards are on in this Discord server
+     * @param building whether a build runs there now, which does all of this itself
+     */
+    public ServerCounter(Supplier<JDA> jda, SetupService service, Predicate<String> on, Predicate<String> building, Supplier<Now> now, Consumer<String> warn) {
         this.jda = jda;
         this.service = service;
         this.on = on;
+        this.building = building;
         this.now = now;
         this.warn = warn;
     }
@@ -96,12 +101,11 @@ public final class ServerCounter {
         Now current = null;
         for (Guild guild : bot.getGuilds()) {
             String id = guild.getId();
-            if (!service.isConfigured(id) || !on.test(id)) continue;
+            if (!service.isConfigured(id) || !on.test(id) || building.test(id)) continue;
             if (current == null) current = now.get();
             if (current == null) return;
             try {
-                if (current.version() != null) ServerAddress.locked(guild, service, SetupService.VERSION_CHANNEL, version(current.version()), 1);
-                players(guild, playing(current.online(), current.max()));
+                channels(guild, current);
                 message(guild, current);
             } catch (RuntimeException e) {
                 warn.accept("Could not show the player count in " + guild.getName() + ": " + e.getMessage());
@@ -109,11 +113,30 @@ public final class ServerCounter {
         }
     }
 
+    private void channels(Guild guild, Now current) {
+        if (current.version() != null) ServerAddress.locked(guild, service, SetupService.VERSION_CHANNEL, version(current.version()), 2);
+        players(guild, playing(current.online(), current.max()));
+    }
+
+    /** Part of a build: the locked channels at the top. Blocking. */
+    void buildChannels(Guild guild) {
+        ServerAddress.show(guild, service, service.address(guild.getId()));
+        Now current = on.test(guild.getId()) ? now.get() : null;
+        if (current != null) channels(guild, current);
+    }
+
+    /** Part of a build: the status message. Blocking. */
+    void buildMessage(Guild guild) {
+        Now current = on.test(guild.getId()) ? now.get() : null;
+        CompletableFuture<?> sent = current == null ? null : message(guild, current);
+        if (sent != null) sent.orTimeout(20, TimeUnit.SECONDS).join();
+    }
+
     private void players(Guild guild, String wanted) {
         String id = service.infoChannel(guild.getId(), SetupService.PLAYERS_CHANNEL);
         VoiceChannel channel = id.isBlank() ? null : guild.getVoiceChannelById(id);
         if (id.isBlank()) {
-            ServerAddress.locked(guild, service, SetupService.PLAYERS_CHANNEL, wanted, 2);
+            ServerAddress.locked(guild, service, SetupService.PLAYERS_CHANNEL, wanted, 3);
         } else if (channel != null && !channel.getName().equals(wanted) && guild.getSelfMember().hasPermission(channel, Permission.MANAGE_CHANNEL)) {
             List<Long> before = renames(guild.getId());
             long time = System.currentTimeMillis();
@@ -139,7 +162,7 @@ public final class ServerCounter {
         service.setSetting(guildId, RENAMES, before.stream().map(String::valueOf).collect(Collectors.joining(",")));
     }
 
-    /** One message in the status channel (announcements on a server built before there was one) that always says how the server is. Posted once; a deleted one stays gone. */
+    /** One message under the one that says how to join that always says how the server is. Posted once; a deleted one stays gone. */
     private CompletableFuture<?> message(Guild guild, Now current) {
         String g = guild.getId();
         if ("false".equals(service.setting(g, STATUS_KEY))) return null;
@@ -159,14 +182,13 @@ public final class ServerCounter {
             });
         }
         var items = service.made(g).items();
-        var made = items.getOrDefault(Blueprint.STATUS, items.getOrDefault(SetupContent.JOIN, items.get("announcements")));
+        var made = items.getOrDefault(Blueprint.STATUS, items.getOrDefault(Blueprint.WELCOME, items.getOrDefault(SetupContent.JOIN, items.get("announcements"))));
         TextChannel channel = made == null ? null : guild.getTextChannelById(made.id());
         if (current == null || !place.isBlank() || channel == null || !channel.canTalk() || !posting.add(g)) return null;
-        channel.sendMessageEmbeds(embed).queue(sent -> {
-            service.setSetting(g, STATUS_PLACE, channel.getId() + "/" + sent.getId());
+        return channel.sendMessageEmbeds(embed).submit().whenComplete((sent, error) -> {
+            if (sent != null) service.setSetting(g, STATUS_PLACE, channel.getId() + "/" + sent.getId());
             posting.remove(g);
-        }, error -> posting.remove(g));
-        return null;
+        });
     }
 
     /**

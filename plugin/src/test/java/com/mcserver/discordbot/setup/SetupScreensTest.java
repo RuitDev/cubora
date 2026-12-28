@@ -40,24 +40,22 @@ class SetupScreensTest {
     void everyScreenOfEveryThemeAndAnswerIsAcceptable() {
         for (Look look : LIBRARY.looks()) {
             for (Blueprint.Audience audience : Blueprint.Audience.values()) {
-                for (Blueprint.Size size : Blueprint.Size.values()) {
-                    SetupChoices choices = SetupChoices.usual(audience, size).withLook(look.id()).withUses(Theme.FEATURES);
-                    SetupSession s = new SetupSession("abc", "1", choices);
-                    s.editor = new CustomThemeEditor(LIBRARY.base(choices));
-                    s.listed = OLD;
-                    for (SetupSession.Step step : SetupSession.Step.values()) {
-                        s.step = step;
-                        SetupScreens.Screen screen = screens.draw(s, draft(choices, (type, key, name) -> null, List.of()));
-                        assertTrue(screen.embed().getLength() <= 6000, step + " " + screen.embed().getLength());
-                        assertTrue(screen.rows().size() <= 5);
-                        List<String> ids = buttons(screen).stream().map(Button::getCustomId).toList();
-                        assertEquals(ids.size(), Set.copyOf(ids).size(), step + " repeats a button");
-                    }
-                    for (CustomThemeEditor.Item section : s.editor.sections()) {
-                        s.section = section.key();
-                        s.selected = s.editor.itemsIn(s.section).get(0).key();
-                        screens.draw(s, null);
-                    }
+                SetupChoices choices = SetupChoices.usual(audience).withLook(look.id()).withUses(Theme.FEATURES);
+                SetupSession s = new SetupSession("abc", "1", choices);
+                s.editor = new CustomThemeEditor(LIBRARY.base(choices));
+                s.listed = OLD;
+                for (SetupSession.Step step : SetupSession.Step.values()) {
+                    s.step = step;
+                    SetupScreens.Screen screen = screens.draw(s, draft(choices, (type, key, name) -> null, List.of()));
+                    assertTrue(screen.embed().getLength() <= 6000, step + " " + screen.embed().getLength());
+                    assertTrue(screen.rows().size() <= 5);
+                    List<String> ids = buttons(screen).stream().map(Button::getCustomId).toList();
+                    assertEquals(ids.size(), Set.copyOf(ids).size(), step + " repeats a button");
+                }
+                for (CustomThemeEditor.Item section : s.editor.sections()) {
+                    s.section = section.key();
+                    s.selected = s.editor.itemsIn(s.section).get(0).key();
+                    screens.draw(s, null);
                 }
             }
         }
@@ -110,14 +108,18 @@ class SetupScreensTest {
             assertEquals(null, ServerAddress.problem(good), good);
         }
         for (String bad : List.of("two words", "a`b", "@everyone", "https://x.y", "x:port", "-a.com")) assertTrue(ServerAddress.problem(bad) != null, bad);
-        String how = SetupContent.welcome(java.util.Map.of("chat", "5"), "play.example.com", "", "1.21.11");
+        String how = SetupContent.welcome(java.util.Map.of("chat", "5"), "play.example.com", "", false, "1.21.11");
         assertTrue(how.contains("\nplay.example.com\n") && how.contains("1.21.11") && how.contains("Add Server"));
-        assertTrue(SetupContent.welcome(java.util.Map.of("chat", "5"), "", "phone.example.com:4321", "1.21.11").contains("port `4321`"));
+        String both = SetupContent.welcome(java.util.Map.of("chat", "5"), "pc.example.com:25570", "phone.example.com:4321", true, "1.21.11");
+        for (String part : List.of("Address: `pc.example.com`\nPort: `25570`", "Address: `phone.example.com`\nPort: `4321`")) assertTrue(both.contains(part), both);
+        assertTrue(SetupContent.welcome(java.util.Map.of(), "", "", true, "").contains("Bedrock"), "a server for phones says so before the address is there");
+        assertFalse(how.contains("Bedrock"));
+        assertEquals("[2001:db8::1]", ServerAddress.split("[2001:db8::1]:25565")[0]);
     }
 
     @Test
     void buildIsOffWhileSomethingIsMissing() {
-        SetupChoices choices = SetupChoices.usual(Blueprint.Audience.FRIENDS, Blueprint.Size.SMALL);
+        SetupChoices choices = SetupChoices.usual(Blueprint.Audience.FRIENDS);
         SetupSession s = new SetupSession("abc", "1", choices);
         assertFalse(button(screens.draw(s, draft(choices, (t, k, n) -> null, List.of())), "Build it").isDisabled());
         SetupScreens.Screen off = screens.draw(s, draft(choices, (t, k, n) -> null, List.of("Manage Roles")));
@@ -129,12 +131,12 @@ class SetupScreensTest {
     void theFirstRunAsksInOrderAndALaterOneOpensOnThePreview() {
         SetupSession first = new SetupSession("abc", "1", null);
         assertEquals(SetupSession.Step.WHO, first.step);
-        first.answered(first.choices.withAudience(Blueprint.Audience.FANS), SetupSession.Step.SIZE);
-        assertEquals(SetupSession.Step.SIZE, first.step);
+        first.answered(first.choices.withAudience(Blueprint.Audience.FANS), SetupSession.Step.USES);
+        assertEquals(SetupSession.Step.USES, first.step);
         SetupSession later = new SetupSession("abc", "1", first.choices);
         assertEquals(SetupSession.Step.REVIEW, later.step);
         later.step = SetupSession.Step.WHO;
-        later.answered(later.choices, SetupSession.Step.SIZE);
+        later.answered(later.choices, SetupSession.Step.USES);
         assertEquals(SetupSession.Step.REVIEW, later.step);
     }
 
@@ -146,7 +148,7 @@ class SetupScreensTest {
         Set<String> drawn = new java.util.HashSet<>();
         for (SetupSession.Step step : SetupSession.Step.values()) {
             for (boolean seen : new boolean[] {false, true}) {
-                SetupChoices choices = SetupChoices.usual(Blueprint.Audience.FRIENDS, Blueprint.Size.SMALL);
+                SetupChoices choices = SetupChoices.usual(Blueprint.Audience.FRIENDS);
                 SetupSession s = new SetupSession("abc", "1", seen ? choices : null);
                 s.step = step;
                 s.editor = new CustomThemeEditor(LIBRARY.base(choices));
@@ -173,14 +175,14 @@ class SetupScreensTest {
         assertEquals(List.of("layout"), library.layouts().stream().map(Theme::id).collect(Collectors.toList()));
         assertEquals(1, warnings.size());
         assertTrue(warnings.get(0).contains("d.json"));
-        SetupSession s = new SetupSession("abc", "1", SetupChoices.usual(Blueprint.Audience.FRIENDS, Blueprint.Size.SMALL).withLook("layout"));
+        SetupSession s = new SetupSession("abc", "1", SetupChoices.usual(Blueprint.Audience.FRIENDS).withLook("layout"));
         SetupPlanner.Plan plan = SetupPlanner.plan(library.theme(s.choices), Set.copyOf(Theme.FEATURES), (t, k, n) -> null);
         new SetupScreens(library).draw(s, new SetupRunner.Draft(plan, new SetupPreflight.Result(List.of(), List.of()), List.of(), false, List.of()));
     }
 
     @Test
     void oldOnesMayGoWhenEveryNewOneHasItsPlace() {
-        SetupChoices choices = SetupChoices.usual(Blueprint.Audience.FRIENDS, Blueprint.Size.SMALL);
+        SetupChoices choices = SetupChoices.usual(Blueprint.Audience.FRIENDS);
         SetupPlanner.Plan plan = SetupPlanner.plan(LIBRARY.theme(choices), Set.copyOf(Theme.FEATURES), (t, k, n) -> null);
         Map<String, String> ids = plan.items().stream().collect(Collectors.toMap(SetupPlanner.Item::key, SetupPlanner.Item::key));
         ServerBuilder.Result built = new ServerBuilder.Result(List.of(), List.of(), List.of(), List.of("a new name was refused"),

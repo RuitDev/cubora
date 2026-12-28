@@ -40,7 +40,6 @@ final class SetupScreens {
     Screen draw(SetupSession s, SetupRunner.Draft draft) {
         return switch (s.step) {
             case WHO -> who(s);
-            case SIZE -> size(s);
             case USES -> uses(s);
             case LOOK -> look(s);
             case REVIEW -> review(s, draft);
@@ -61,27 +60,29 @@ final class SetupScreens {
         return screen(s, 1, "Who is it for?", text, List.of(ActionRow.of(buttons), nav(s, null)));
     }
 
-    private Screen size(SetupSession s) {
-        StringBuilder text = new StringBuilder("A guess is fine. You can change it whenever you grow.\n");
-        List<Button> buttons = new ArrayList<>();
-        for (Blueprint.Size z : Blueprint.Size.values()) {
-            text.append("\n").append(z.emoji()).append(" **").append(z.label()).append("**\n").append(z.about()).append("\n");
-            buttons.add(choice(s, "size." + z.key(), z.label(), z.emoji(), s.reviewed && s.choices.size() == z));
-        }
-        return screen(s, 2, "How many people?", text, List.of(ActionRow.of(buttons), nav(s, "back.who")));
-    }
-
     private Screen uses(SetupSession s) {
-        StringBuilder text = new StringBuilder("The usual ones for you are already ticked. Open the list to change them.\n\n");
-        StringSelectMenu.Builder menu = StringSelectMenu.create(id(s, "uses")).setPlaceholder("Nothing extra")
-                .setMinValues(0).setMaxValues(Blueprint.USES.size());
+        StringBuilder text = new StringBuilder("Every server gets the IP, rules, news, a chat and a staff area. Switch the rest on or off here.\n");
+        StringSelectMenu.Builder basics = menu(s, "uses", "None of the basics");
+        StringSelectMenu.Builder extras = menu(s, "extras", "Add extras");
+        String group = "";
         for (Blueprint.Use use : Blueprint.USES) {
             boolean on = s.choices.uses().contains(use.key());
-            text.append(on ? "✅ " : "▫️ ").append("**").append(use.label()).append("**  ").append(use.about()).append('\n');
-            menu.addOptions(SelectOption.of(use.label(), use.key()).withEmoji(Emoji.fromUnicode(use.emoji())).withDescription(use.about()).withDefault(on));
+            if (!use.group().equals(group)) text.append("\n**").append(group = use.group()).append("**\n");
+            text.append(on ? "✅ " : "▫️ ").append(use.label()).append(": ").append(use.about()).append('\n');
+            (use.basic() ? basics : extras).addOptions(SelectOption.of(use.label(), use.key()).withEmoji(Emoji.fromUnicode(use.emoji()))
+                    .withDescription(use.about()).withDefault(on));
         }
-        return screen(s, 3, "What will you use?", text, List.of(ActionRow.of(menu.build()),
-                nav(s, s.reviewed ? null : "back.size", Button.success(id(s, "uses-done"), s.reviewed ? "Done" : "Next"))));
+        return screen(s, 2, "What goes into it?", text, List.of(ActionRow.of(all(basics)), ActionRow.of(all(extras)),
+                nav(s, s.reviewed ? null : "back.who", Button.success(id(s, "uses-done"), s.reviewed ? "Done" : "Next"))));
+    }
+
+    private static StringSelectMenu.Builder menu(SetupSession s, String action, String placeholder) {
+        return StringSelectMenu.create(id(s, action)).setPlaceholder(placeholder).setMinValues(0);
+    }
+
+    /** Any number of the options can be ticked. */
+    private static StringSelectMenu all(StringSelectMenu.Builder menu) {
+        return menu.setMaxValues(menu.getOptions().size()).build();
     }
 
     private Screen look(SetupSession s) {
@@ -101,7 +102,7 @@ final class SetupScreens {
             if (text.length() + line.length() <= MessageEmbed.DESCRIPTION_MAX_LENGTH) text.append(line);
             menu.addOptions(option(layout.name(), layout.id(), layout.description(), s.choices.look()));
         }
-        return screen(s, 4, "How should it look?", text, List.of(ActionRow.of(menu.build()), nav(s, s.reviewed ? null : "back.uses")));
+        return screen(s, 3, "How should it look?", text, List.of(ActionRow.of(menu.build()), nav(s, s.reviewed ? null : "back.uses")));
     }
 
     private static SelectOption option(String name, String value, String description, String current) {
@@ -118,7 +119,7 @@ final class SetupScreens {
         boolean marks = plan.reused() + plan.restyled() > 0;
 
         EmbedBuilder embed = base(s).setTitle((look == null ? "📄 " : look.emoji() + " ") + "This is what I'll build")
-                .setDescription("**" + plan.theme().name() + "**" + (look == null ? "" : ", for " + lower(c.audience().label()) + ", " + lower(c.size().label()))
+                .setDescription("**" + plan.theme().name() + "**" + (look == null ? "" : ", for " + lower(c.audience().label()))
                         + "\n\n" + SetupPlanner.preview(plan, 3500));
         if (marks) embed.setFooter("➕ new   ✏️ gets a new name   ♻️ stays as it is");
         SetupPlanner.Item chat = plan.item(Blueprint.CHAT);
@@ -152,8 +153,7 @@ final class SetupScreens {
         List<Button> more = new ArrayList<>();
         if (look != null) {
             more.add(Button.secondary(id(s, "go.who"), "Who it's for"));
-            more.add(Button.secondary(id(s, "go.size"), "How many people"));
-            more.add(Button.secondary(id(s, "go.uses"), "What you use"));
+            more.add(Button.secondary(id(s, "go.uses"), "What goes into it"));
         }
         if (!draft.untouched()) more.add(Button.secondary(id(s, "fresh"), s.fresh ? "Keep my old channels" : "Start from zero"));
         more.add(Button.secondary(id(s, "address"), "Server address"));
@@ -223,7 +223,7 @@ final class SetupScreens {
 
     private Screen screen(SetupSession s, int number, String title, StringBuilder text, List<ActionRow> rows) {
         EmbedBuilder embed = base(s).setTitle(title).setDescription(text.toString());
-        if (!s.reviewed) embed.setFooter("Question " + number + " of 4");
+        if (!s.reviewed) embed.setFooter("Question " + number + " of 3");
         return new Screen(embed.build(), rows);
     }
 

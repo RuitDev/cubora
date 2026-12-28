@@ -283,6 +283,10 @@ dialog p { margin: 10px 0 22px; color: var(--muted); }
 .tree li { padding: 3px 0 3px 14px; }
 .tree li.category { padding: 10px 0 3px; font-weight: 650; }
 .tag.new { color: var(--grass); border-color: var(--grass-deep); }
+.discord-parts .help { display: block; }
+.discord-parts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; }
+.discord-parts h3 { margin: 10px 0 2px; }
+dialog .hint.warn + p { margin: 0; }
 .ticks { max-height: 260px; overflow-y: auto; }
 .ticks label { display: block; padding: 4px 0; cursor: pointer; }
 .panel p.lines { white-space: pre-wrap; margin-top: 6px; }

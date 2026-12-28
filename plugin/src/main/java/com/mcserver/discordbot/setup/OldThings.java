@@ -41,7 +41,7 @@ final class OldThings {
      * Everything that is left over. Open tickets and roles above the bot are never in it, and neither are the channels
      * Discord itself needs, unless the bot may point Discord at new ones.
      *
-     * @param keep  more ids that are ours
+     * @param keep  more ids that are ours; one inside an old category moves out before that goes
      * @param fresh whether every channel is made again
      */
     static List<Old> find(Guild guild, SetupPlanner.Plan plan, Set<String> keep, boolean fresh) {
@@ -52,7 +52,7 @@ final class OldThings {
         List<Old> out = new ArrayList<>();
         for (GuildChannel channel : guild.getChannels()) {
             if (used.contains(channel.getId()) || needed(guild, channel, movable)) continue;
-            if (channel instanceof Category category && category.getChannels().stream().anyMatch(c -> needed(guild, c, movable) || keep.contains(c.getId()))) continue;
+            if (channel instanceof Category category && category.getChannels().stream().anyMatch(c -> needed(guild, c, movable))) continue;
             out.add(new Old(channel.getId(), kind(channel.getType()), channel.getName()));
         }
         for (Role role : guild.getRoles()) {

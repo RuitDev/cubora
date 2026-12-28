@@ -105,7 +105,9 @@ import com.mcserver.discordbot.community.MemberListener;
 import com.mcserver.discordbot.community.WelcomeCommand;
 import com.mcserver.discordbot.linking.DiscordConnectCommand;
 import com.mcserver.discordbot.linking.DiscordUnlinkCommand;
+import com.mcserver.discordbot.guild.suggest.SuggestionBox;
 import com.mcserver.discordbot.linking.LinkEffects;
+import com.mcserver.discordbot.linking.NicknameSync;
 import com.mcserver.discordbot.linking.LinkedRoleService;
 import com.mcserver.discordbot.pvp.PvpCooldown;
 import com.mcserver.discordbot.setup.FirstRunListener;
@@ -166,6 +168,7 @@ public class DiscordBotPlugin extends JavaPlugin {
     private volatile ChatBridge bridgeForNotices;
     /** The locked channel that shows who is playing; told "Offline" before the bot stops. */
     private ServerCounter serverCounter;
+    private SuggestionBox suggestionBox;
     private com.mcserver.discordbot.bridge.ConsoleChannel consoleChannel;
     private SettingsService sharedSettings;
     private SlashCommandRegistrationListener slashRegistration;
@@ -267,7 +270,8 @@ public class DiscordBotPlugin extends JavaPlugin {
         AdminGuard adminGuard = new AdminGuard(this,
                 new AdminPermissions(config.helperRoleIds(), config.adminRoleIds(), config.ownerUserIds()),
                 linkStore, new AdminAuditStore(database), settingsStore.resolver("log-channel-id", config::logChannelId));
-        getServer().getPluginManager().registerEvents(new PlayerJoinListener(this, linkStore, linkPromptStore, () -> jda, config.promptOnJoin()), this);
+        NicknameSync nicknames = new NicknameSync(() -> jda, settingsStore);
+        getServer().getPluginManager().registerEvents(new PlayerJoinListener(this, linkStore, linkPromptStore, () -> jda, nicknames, config.promptOnJoin()), this);
         getServer().getPluginManager().registerEvents(new PvpListener(pvpStore, pvpCooldown, config.pvpActionBar()), this);
         for (org.bukkit.entity.Player online : getServer().getOnlinePlayers()) {
             pvpStore.loadAsync(online.getUniqueId());
@@ -276,7 +280,7 @@ public class DiscordBotPlugin extends JavaPlugin {
             getCommand("pvp").setExecutor(new PvpToggleCommand(pvpStore, pvpCooldown));
         }
         LinkedRoleService linkedRoles = new LinkedRoleService(() -> jda, settingsStore.resolver("linked.role-id", config::linkedRoleId));
-        LinkEffects linkEffects = new LinkEffects(() -> jda, linkStore, linkedRoles, config.linkedSkinRender());
+        LinkEffects linkEffects = new LinkEffects(() -> jda, linkStore, linkedRoles, nicknames, settingsStore, config.linkedSkinRender());
         DiscordConnectCommand connectCommand = new DiscordConnectCommand(this, linkStore, linkPromptStore, linkEffects);
         if (getCommand("link") != null) getCommand("link").setExecutor(connectCommand);
         if (getCommand("unlink") != null) {
@@ -319,11 +323,13 @@ public class DiscordBotPlugin extends JavaPlugin {
         // The old ticket staff role in config.yml still counts as a staff role for every community module.
         communityWiring.config().fallback(com.mcserver.discordbot.guild.Staff.LEGACY_TICKET_ROLE, config::ticketStaffRoleId);
         com.mcserver.discordbot.guild.GuildModules guildModules = communityWiring.modules();
+        // Geyser is what lets them in.
+        setupService.phones(() -> Bukkit.getPluginManager().getPlugin("Geyser-Spigot") != null);
         SetupRunner setupRunner = SetupRunner.create(new File(getDataFolder(), "themes"), setupService, settingsStore,
                 new RulesService(communityWiring.config().store()), communityWiring.audit(), g -> guildModules.isOn(g, "tickets"),
                 ServerNotice.shortVersion(Bukkit.getBukkitVersion()), getDescription().getWebsite(), msg -> getLogger().warning(msg));
         SetupCommand setupCommand = new SetupCommand(setupRunner, config.ownerUserIds());
-        serverCounter = new ServerCounter(() -> jda, setupService, g -> guildModules.isOn(g, "statusboard"),
+        serverCounter = new ServerCounter(() -> jda, setupService, g -> guildModules.isOn(g, "statusboard"), g -> setupRunner.progress(g) != null,
                 () -> serverBridge.callSyncBlocking(() -> new ServerCounter.Now(
                         // Vanished staff are not counted, as in /players.
                         (int) Bukkit.getOnlinePlayers().stream()
@@ -333,6 +339,7 @@ public class DiscordBotPlugin extends JavaPlugin {
                 msg -> getLogger().warning(msg));
         communityWiring.onBoardTick(serverCounter::tick);
         SocialLinks socialLinks = new SocialLinks(() -> jda, setupService, g -> setupRunner.progress(g) != null, msg -> getLogger().warning(msg));
+        setupRunner.finishWith(serverCounter, socialLinks);
         try {
             // Not a module: it is how people find Cubora, and it can not be switched off.
             communityWiring.tasks().repeating("Cubora links", 60, socialLinks::tick).enable();
@@ -371,6 +378,13 @@ public class DiscordBotPlugin extends JavaPlugin {
         net.dv8tion.jda.api.utils.messages.MessageRequest.setDefaultMentions(java.util.EnumSet.complementOf(java.util.EnumSet.of(
                 net.dv8tion.jda.api.entities.Message.MentionType.EVERYONE, net.dv8tion.jda.api.entities.Message.MentionType.HERE, net.dv8tion.jda.api.entities.Message.MentionType.ROLE)));
         try {
+            MessageListener messages = new MessageListener(commands, config.prefix(), config.prefixCommands(),
+                    g -> guildModules.isOn(g, "leveling"),
+                    afkManager, levelingStore, chatBridge, linkStore,
+                    () -> sharedSettings.getInt("leveling.xp-per-message"),
+                    () -> sharedSettings.getInt("leveling.cooldown-seconds"),
+                    autoMod, g -> guildModules.isOn(g, "automod"));
+            messages.setSuggestions(suggestionBox::take);
             JDABuilder builder = JDABuilder.createLight(config.token(),
                             GatewayIntent.GUILD_MESSAGES,
                             GatewayIntent.MESSAGE_CONTENT,
@@ -389,12 +403,7 @@ public class DiscordBotPlugin extends JavaPlugin {
                     // since the last start is unknown, and giveaways, tickets and applications skip them.
                     .setChunkingFilter(ChunkingFilter.ALL)
                     .addEventListeners(
-                            new MessageListener(commands, config.prefix(), config.prefixCommands(),
-                                    g -> guildModules.isOn(g, "leveling"),
-                                    afkManager, levelingStore, chatBridge, linkStore,
-                                    () -> sharedSettings.getInt("leveling.xp-per-message"),
-                                    () -> sharedSettings.getInt("leveling.cooldown-seconds"),
-                                    autoMod, g -> guildModules.isOn(g, "automod")),
+                            messages,
                             // Text built here, on the main thread, because it reads Bukkit.
                             new ServerNoticeListener(chatBridge, ServerNotice.started(
                                     ServerNotice.shortVersion(Bukkit.getBukkitVersion()), Bukkit.getMaxPlayers())),
@@ -503,6 +512,7 @@ public class DiscordBotPlugin extends JavaPlugin {
         // One service for suggestions, reports and tickets, so their cooldowns are shared between the prefix and slash forms.
         SupportSettings supportSettings = new SupportSettings(settings::get);
         SupportService support = new SupportService(supportSettings);
+        suggestionBox = new SuggestionBox(support, communityWiring.suggestions(), chatBridge::isBridgeChannel);
         // One ticket desk for /ticket and the ticket panels, so a ticket behaves the same however it was opened.
         com.mcserver.discordbot.guild.tickets.TicketDesk ticketDesk = communityWiring.ticketDesk(support, ticketCategory);
         SettingsAccess supportAccess = new SettingsAccess() {
@@ -542,7 +552,7 @@ public class DiscordBotPlugin extends JavaPlugin {
         register(config, new InviteCommand());
         register(config, new PollCommand());
         register(config, new RemindMeCommand(reminderManager));
-        register(config, new SuggestCommand(support, communityWiring.suggestions()));
+        register(config, new SuggestCommand(support, suggestionBox));
         register(config, new ReportCommand(reportChannel, support));
         register(config, new RulesCommand(new RulesService(supportAccess)));
         register(config, new SupportCommand(new SupportAdmin(supportAccess, supportSettings)));

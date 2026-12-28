@@ -49,12 +49,12 @@ Cubora discord failed: The bot can't write in #hello.
 
 Building the server, as `/setup` does. Only the console may use the lines with ids; in the game it is `/settings discord build`, which never deletes.
 
-- `settings discord setup <server id> [answers]` answers with one line, `Cubora discord setup: {…}`: the `choices`, what can be chosen (`audiences`, `sizes`, `uses`, `looks` with a `sample`), the `plan` (`does` is `new`, `rename` or `keep`), the `old` things that are no part of it, `problems`, `working` (a line while a build runs, or null) and `last` (the summary of the last build).
+- `settings discord setup <server id> [answers]` answers with one line, `Cubora discord setup: {…}`: the `choices`, what can be chosen (`audiences`, `uses` with the `group` they are shown in, `looks` with a `sample`), the `plan` (`does` is `new`, `rename` or `keep`), the `old` things that are no part of it, `problems`, `working` (a line while a build runs, or null) and `last` (the summary of the last build).
 - `names` in the answers says what happens to the channels that are there: `fresh` makes every channel again, and `old` then lists all of them; `new` uses them and gives them the new names; `keep` uses them as they are. Roles are used again in every case.
 - `settings discord build <server id> <answers> [delete=id,id]` starts it. Ask `setup` for `working` until it is null. Only ids that are still in `old` are deleted, after the new channels are there, and none if something could not be made. With `names=fresh`, send it in both commands.
-- `settings discord post <server id> <welcome|rules|how-to-join|tutorial|help|tickets|staff-chat> <channel id>` posts that message again. `how-to-join` is the same message as `welcome`.
+- `settings discord post <server id> <welcome|rules|how-to-join|tutorial|help|suggestions|tickets|staff-chat> <channel id>` posts that message again. `how-to-join` is the same message as `welcome`.
 - `settings discord address <address> [bedrock host:port]` is what the launcher says after a start. A Discord server with an address set by hand keeps that.
 
-Answers look like `audience=friends;size=small;uses=voice,tickets;look=classic;names=new`, or `same`. What is left out stays as it was.
+Answers look like `audience=friends;uses=voice,tickets;look=classic;names=new`, or `same`. What is left out stays as it was.
 
 The features and their settings come from `settings list`, and the worlds from `worlds json` ([WORLDS.md](WORLDS.md)).

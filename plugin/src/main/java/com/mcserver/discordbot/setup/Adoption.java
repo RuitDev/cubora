@@ -29,6 +29,7 @@ final class Adoption {
     /** The setting a locked channel with this name belongs to, or null. */
     static String infoKey(String name) {
         if (name.startsWith("📍 IP: ")) return SetupService.ADDRESS_CHANNEL;
+        if (name.startsWith("📱 Bedrock: ")) return SetupService.BEDROCK_CHANNEL;
         if (name.startsWith("🧩 Version: ")) return SetupService.VERSION_CHANNEL;
         if (name.startsWith("🟢 Playing: ") || name.equals(ServerCounter.OFFLINE)) return SetupService.PLAYERS_CHANNEL;
         return null;
@@ -67,8 +68,7 @@ final class Adoption {
         library.layouts().forEach(layout -> looks.add(layout.id()));
         Set<String> everyUse = new LinkedHashSet<>();
         Blueprint.USES.forEach(use -> everyUse.add(use.key()));
-        SetupChoices all = new SetupSession("adopt", "", null).choices.withAudience(Blueprint.Audience.FANS)
-                .withSize(Blueprint.Size.LARGE).withUses(everyUse);
+        SetupChoices all = new SetupSession("adopt", "", null).choices.withUses(everyUse);
         SetupChoices best = null;
         SetupPlanner.Plan widest = null;
         long score = -1;
@@ -105,17 +105,23 @@ final class Adoption {
         return SetupPlanner.plan(theme, Set.copyOf(Theme.FEATURES), new ServerMatch(server, MadeItems.NONE, null, false));
     }
 
+    /** The part that shows an extra was there. */
+    private static final Map<String, String> SIGNS = Map.ofEntries(Map.entry("memes", "memes"), Map.entry("help", "help"), Map.entry("commands", "commands"),
+            Map.entry("team", "find-a-team"), Map.entry("market", "market"), Map.entry("events", "events"), Map.entry("giveaways", "giveaways"),
+            Map.entry("videos", "new-videos"), Map.entry("fanart", "fan-art"), Map.entry("morevoice", "adventure"), Map.entry("helpers", "helper"),
+            Map.entry("modlog", "mod-logs"));
+
+    /**
+     * The extras that are there now, and always the basics: one that is missing was lost at some point, and a build
+     * from these answers would leave it out for good.
+     */
     static SetupChoices choices(SetupChoices start, Set<String> there) {
-        Set<String> uses = new LinkedHashSet<>();
-        if (there.contains(Blueprint.CHAT)) uses.add("bridge");
-        if (there.contains(Blueprint.FIRST_VOICE)) uses.add("voice");
-        for (String use : List.of("suggestions", "tickets", "events", "market")) if (there.contains(use)) uses.add(use);
-        boolean helper = there.contains("helper");
         Blueprint.Audience audience = there.contains("new-videos") ? Blueprint.Audience.FANS
-                : there.contains("find-a-team") || there.contains("giveaways") || !helper && there.contains("rules") ? Blueprint.Audience.COMMUNITY
+                : there.contains("find-a-team") || there.contains("giveaways") || there.contains("mod-logs") ? Blueprint.Audience.COMMUNITY
                 : Blueprint.Audience.FRIENDS;
-        Blueprint.Size size = there.contains("adventure") ? Blueprint.Size.LARGE : helper ? Blueprint.Size.MEDIUM : Blueprint.Size.SMALL;
-        return start.withAudience(audience).withSize(size).withUses(uses);
+        Set<String> uses = new LinkedHashSet<>();
+        for (Blueprint.Use use : Blueprint.USES) if (use.basic() || there.contains(SIGNS.get(use.key()))) uses.add(use.key());
+        return start.withAudience(audience).withUses(uses);
     }
 
     /** The address in the name of the locked channel, or blank. */
@@ -129,7 +135,7 @@ final class Adoption {
     /**
      * Finds the bot's own welcome and status messages again, so that they are edited and not posted twice.
      *
-     * @param places channel ids; what is found in a later one counts
+     * @param places channel ids; what is found first counts, and a message that is known already stays
      */
     static void findMessages(Guild guild, SetupService service, List<String> places, Runnable last) {
         if (places.isEmpty()) {
@@ -145,13 +151,18 @@ final class Adoption {
         String self = guild.getSelfMember().getId();
         text.getHistory().retrievePast(50).queue(messages -> {
             // Newest first, so the last one that fits is the oldest: the message the build posted.
+            String join = null;
+            String status = null;
             for (Message message : messages) {
                 if (!message.getAuthor().getId().equals(self) || message.getEmbeds().isEmpty()) continue;
                 MessageEmbed embed = message.getEmbeds().get(0);
-                boolean status = embed.getFooter() != null && ServerCounter.MARK.equals(embed.getFooter().getText());
-                boolean join = SetupContent.isJoinTitle(embed.getTitle());
-                if (status || join) service.setSetting(guild.getId(), status ? ServerCounter.STATUS_PLACE : SetupContent.JOIN_MESSAGE, channel.getId() + "/" + message.getId());
+                String place = channel.getId() + "/" + message.getId();
+                if (embed.getFooter() != null && ServerCounter.MARK.equals(embed.getFooter().getText())) status = place;
+                else if (SetupContent.isJoinTitle(embed.getTitle())) join = place;
             }
+            // A build that ran meanwhile has posted newer ones.
+            if (join != null && service.setting(guild.getId(), SetupContent.JOIN_MESSAGE).isBlank()) service.setSetting(guild.getId(), SetupContent.JOIN_MESSAGE, join);
+            if (status != null && service.setting(guild.getId(), ServerCounter.STATUS_PLACE).isBlank()) service.setSetting(guild.getId(), ServerCounter.STATUS_PLACE, status);
             then.run();
         }, error -> then.run());
     }

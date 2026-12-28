@@ -266,6 +266,7 @@ class GameServer extends EventEmitter {
       dailyBackup: data.dailyBackup,
       bot: data.bot,
       discordBuildWaits: Boolean(data.pendingDiscordBuild),
+      discordParts: data.discordParts || null,
       botOnline: this.botOnline,
       features: data.features,
       waiting: Object.keys(data.pendingSettings).length + data.pendingCommands.length + data.pendingWorlds.length + data.pendingInWorlds.length + (data.pendingProfile ? 1 : 0),
@@ -427,34 +428,39 @@ class GameServer extends EventEmitter {
     if (!wanted || this.server.state !== 'running') return;
     this.store.set({ pendingDiscordBuild: null });
     try {
-      await this.buildWhole(wanted.guild, wanted.fresh);
+      await this.buildWhole(wanted.guild, wanted.fresh, wanted.uses);
     } catch (error) {
       throw new UserError(`Your Discord server was not built. You can do it on the Discord bot page. ${error.message}`);
     }
   }
 
-  /** Builds a Discord server in one go. Fresh makes every channel new and deletes all that were there. */
-  async buildWhole(id, fresh) {
-    const given = fresh ? { names: 'fresh' } : {};
+  /**
+   * Builds a Discord server in one go. Fresh makes every channel new and deletes all that were there.
+   * @param uses the parts it gets; without them, those of the last time
+   */
+  async buildWhole(id, fresh, uses) {
+    const given = { ...(fresh && { names: 'fresh' }), ...(uses && { uses }) };
     // Roles stay: people have them, and the question was about channels.
     const old = fresh ? (await this.readDiscordSetup(id, given)).old.filter((one) => one.kind !== 'role').map((one) => one.id) : [];
     return this.buildDiscord(id, given, old);
   }
 
   /** The one button: builds now, or as soon as the bot is online. */
-  async buildDiscordNow(id, fresh) {
+  async buildDiscordNow(id, fresh, uses) {
     this.needInstalled();
-    discordSettings.askSetup(id); // refuses what is no Discord server
+    discordSettings.askSetup(id, { uses }); // refuses what is no Discord server or part
     if (this.server.state === 'running' && this.botOnline) {
-      await this.buildWhole(id, fresh);
+      await this.buildWhole(id, fresh, uses);
       return 'now';
     }
-    this.store.set({ pendingDiscordBuild: { guild: id, fresh } });
+    this.store.set({ pendingDiscordBuild: { guild: id, fresh, uses } });
     this.changed();
     return 'later';
   }
 
   buildDiscord(id, given, old) {
+    // So that the next question starts from them, also while the server is off.
+    if (given?.uses) this.store.set({ discordParts: { guild: id, uses: given.uses } });
     return this.askDiscord(discordSettings.build(id, given, old));
   }
 
@@ -881,7 +887,7 @@ class GameServer extends EventEmitter {
       properties.write(this.file('server.properties'), found ? { 'server-ip': '', 'server-port': '25565' } : settings);
       await this.acceptEula();
       if (bot) this.keepToken(bot);
-      if (discordBuild) this.store.set({ pendingDiscordBuild: { guild: String(discordBuild.guild), fresh: discordBuild.fresh === true } });
+      if (discordBuild) this.store.set({ pendingDiscordBuild: { guild: String(discordBuild.guild), fresh: discordBuild.fresh === true, uses: Array.isArray(discordBuild.uses) ? discordBuild.uses.map(String) : undefined } });
       this.store.set({
         installed: true, paper: installed, plugin, javaPath, memoryMb: plan.memoryMb, owner: plan.owner,
         // Cubora's own choices stay when the server already had it.

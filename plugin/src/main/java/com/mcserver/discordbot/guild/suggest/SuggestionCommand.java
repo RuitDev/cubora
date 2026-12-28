@@ -99,7 +99,15 @@ public class SuggestionCommand implements BotCommand, SlashCapable {
                 .addField("Decision", status.label() + " by " + event.getUser().getAsMention() + (reason.isEmpty() ? "" : "\n" + reason), false)
                 .setFooter("Suggestion #" + s.id());
         TextChannel channel = guild.getTextChannelById(s.channelId());
-        if (channel != null) channel.editMessageEmbedsById(s.messageId(), embed.build()).queue(ok -> { }, err -> { });
+        if (channel != null) channel.retrieveMessageById(s.messageId()).queue(message -> {
+            // Who wrote it and their picture stay.
+            if (!message.getEmbeds().isEmpty() && message.getEmbeds().get(0).getAuthor() != null) {
+                var author = message.getEmbeds().get(0).getAuthor();
+                embed.setAuthor(author.getName(), null, author.getIconUrl());
+            }
+            if (!message.getAttachments().isEmpty()) embed.setImage("attachment://" + message.getAttachments().get(0).getFileName());
+            message.editMessageEmbeds(embed.build()).queue(ok -> { }, err -> { });
+        }, err -> { });
         event.getJDA().retrieveUserById(s.authorId()).queue(user -> user.openPrivateChannel().queue(dm ->
                         dm.sendMessage("Your suggestion #" + s.id() + " in **" + guild.getName() + "** was marked **" + status.label() + "**"
                                 + (reason.isEmpty() ? "." : ": " + reason)).queue(ok -> { }, err -> { }), err -> { }),

@@ -28,7 +28,7 @@ public final class SetupRemote {
         this.runner = runner;
     }
 
-    /** @param answers {@code audience=friends;size=small;uses=bridge,voice;look=classic;names=new}; what is left out is as it was */
+    /** @param answers {@code audience=friends;uses=bridge,voice;look=classic;names=new}; what is left out is as it was */
     private SetupSession session(Guild guild, String answers) {
         SetupChoices saved = runner.service().choices(guild.getId());
         SetupSession session = new SetupSession("remote", guild.getId(), saved);
@@ -39,7 +39,6 @@ public final class SetupRemote {
         }
         SetupChoices choices = session.choices;
         for (Blueprint.Audience a : Blueprint.Audience.values()) if (a.key().equals(given.get("audience"))) choices = choices.withAudience(a);
-        for (Blueprint.Size z : Blueprint.Size.values()) if (z.key().equals(given.get("size"))) choices = choices.withSize(z);
         if (given.containsKey("uses")) choices = choices.withUses(Arrays.asList(given.get("uses").split(",")));
         if (given.containsKey("look")) choices = choices.withLook(given.get("look"));
         session.choices = choices;
@@ -55,19 +54,16 @@ public final class SetupRemote {
         SetupSession session = session(guild, answers);
         SetupChoices c = session.choices;
         DataObject out = DataObject.empty().put("id", guild.getId()).put("built", runner.service().isConfigured(guild.getId()))
-                .put("choices", DataObject.empty().put("audience", c.audience().key()).put("size", c.size().key())
-                        .put("uses", DataArray.fromCollection(c.uses())).put("look", c.look()).put("names", session.fresh ? "fresh" : session.restyleFound ? "new" : "keep"))
+                .put("choices", DataObject.empty().put("audience", c.audience().key()).put("uses", DataArray.fromCollection(c.uses())).put("look", c.look()).put("names", session.fresh ? "fresh" : session.restyleFound ? "new" : "keep"))
                 .put("address", runner.service().address(guild.getId()));
         DataArray audiences = DataArray.empty();
         for (Blueprint.Audience a : Blueprint.Audience.values()) audiences.add(question(a.key(), a.emoji(), a.label(), a.about()).put("uses", DataArray.fromCollection(a.usualUses())));
-        DataArray sizes = DataArray.empty();
-        for (Blueprint.Size z : Blueprint.Size.values()) sizes.add(question(z.key(), z.emoji(), z.label(), z.about()));
         DataArray uses = DataArray.empty();
-        for (Blueprint.Use u : Blueprint.USES) uses.add(question(u.key(), u.emoji(), u.label(), u.about()));
+        for (Blueprint.Use u : Blueprint.USES) uses.add(question(u.key(), u.emoji(), u.label(), u.about()).put("group", u.group()));
         DataArray looks = DataArray.empty();
         for (Look look : runner.library().looks()) looks.add(DataObject.empty().put("id", look.id()).put("name", look.name()).put("sample", Blueprint.sample(look)));
         for (Theme layout : runner.library().layouts()) looks.add(DataObject.empty().put("id", layout.id()).put("name", layout.name()).put("sample", layout.name()));
-        out.put("audiences", audiences).put("sizes", sizes).put("uses", uses).put("looks", looks);
+        out.put("audiences", audiences).put("uses", uses).put("looks", looks);
 
         DataArray plan = DataArray.empty();
         DataArray old = DataArray.empty();

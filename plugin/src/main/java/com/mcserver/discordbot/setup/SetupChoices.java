@@ -16,7 +16,7 @@ import java.util.TreeSet;
  * @param removed keys of parts left out by hand
  * @param renames key to the admin's own name
  */
-public record SetupChoices(Blueprint.Audience audience, Blueprint.Size size, Set<String> uses, String look,
+public record SetupChoices(Blueprint.Audience audience, Set<String> uses, String look,
                            Set<String> removed, Map<String, String> renames) {
 
     public static final String DEFAULT_LOOK = "classic";
@@ -29,25 +29,29 @@ public record SetupChoices(Blueprint.Audience audience, Blueprint.Size size, Set
         renames = java.util.Collections.unmodifiableMap(new TreeMap<>(renames));
     }
 
-    public static SetupChoices usual(Blueprint.Audience audience, Blueprint.Size size) {
-        return new SetupChoices(audience, size, audience.usualUses(), DEFAULT_LOOK, Set.of(), Map.of());
+    public static SetupChoices usual(Blueprint.Audience audience) {
+        return new SetupChoices(audience, audience.usualUses(), DEFAULT_LOOK, Set.of(), Map.of());
     }
 
     /** Another audience also brings its usual parts. */
     public SetupChoices withAudience(Blueprint.Audience next) {
-        return next == audience ? this : new SetupChoices(next, size, next.usualUses(), look, removed, renames);
-    }
-
-    public SetupChoices withSize(Blueprint.Size next) {
-        return new SetupChoices(audience, next, uses, look, removed, renames);
+        return next == audience ? this : new SetupChoices(next, next.usualUses(), look, removed, renames);
     }
 
     public SetupChoices withUses(Collection<String> next) {
-        return new SetupChoices(audience, size, new LinkedHashSet<>(next), look, removed, renames);
+        return new SetupChoices(audience, new LinkedHashSet<>(next), look, removed, renames);
+    }
+
+    /** The ticks of one of the two lists: the basics or the extras. The other list stays as it is. */
+    public SetupChoices withPart(boolean basics, Collection<String> ticked) {
+        Set<String> next = new LinkedHashSet<>(uses);
+        for (Blueprint.Use use : Blueprint.USES) if (use.basic() == basics) next.remove(use.key());
+        next.addAll(ticked);
+        return withUses(next);
     }
 
     public SetupChoices withLook(String next) {
-        return new SetupChoices(audience, size, uses, next, removed, renames);
+        return new SetupChoices(audience, uses, next, removed, renames);
     }
 
     /** These edits replace the old ones of the parts {@code base} has; edits of other parts are kept for later. */
@@ -59,7 +63,7 @@ public record SetupChoices(Blueprint.Audience audience, Blueprint.Size size, Set
         Map<String, String> named = new TreeMap<>(renames);
         named.keySet().removeAll(before.renames().keySet());
         named.putAll(edits.renames());
-        return new SetupChoices(audience, size, uses, look, left, named);
+        return new SetupChoices(audience, uses, look, left, named);
     }
 
     /**
@@ -89,7 +93,6 @@ public record SetupChoices(Blueprint.Audience audience, Blueprint.Size size, Set
     /** One setting per line. */
     public String encode() {
         StringBuilder out = new StringBuilder("audience=").append(audience.key())
-                .append("\nsize=").append(size.key())
                 .append("\nuses=").append(String.join(",", uses))
                 .append("\nlook=").append(look)
                 .append("\nremove=").append(String.join(",", removed));
@@ -107,15 +110,30 @@ public record SetupChoices(Blueprint.Audience audience, Blueprint.Size size, Set
         }
         Blueprint.Audience audience = null;
         for (Blueprint.Audience a : Blueprint.Audience.values()) if (a.key().equals(values.get("audience"))) audience = a;
-        Blueprint.Size size = null;
-        for (Blueprint.Size s : Blueprint.Size.values()) if (s.key().equals(values.get("size"))) size = s;
-        if (audience == null || size == null) return null;
+        if (audience == null) return null;
+        Set<String> uses = list(values.get("uses"));
+        if (values.containsKey("size")) uses = fromSize(audience, values.get("size"), uses);
         Map<String, String> renames = new TreeMap<>();
         values.forEach((key, name) -> {
             if (key.startsWith("rename.")) renames.put(key.substring("rename.".length()), name);
         });
-        return new SetupChoices(audience, size, list(values.get("uses")), values.getOrDefault("look", DEFAULT_LOOK),
+        return new SetupChoices(audience, uses, values.getOrDefault("look", DEFAULT_LOOK),
                 list(values.get("remove")), renames);
+    }
+
+    /** Answers from when the size of the server decided what is in it: what it stood for then is an extra now. */
+    private static Set<String> fromSize(Blueprint.Audience audience, String size, Set<String> before) {
+        Set<String> uses = new LinkedHashSet<>(before);
+        uses.addAll(Set.of("suggestions", "tickets"));
+        boolean open = audience != Blueprint.Audience.FRIENDS;
+        boolean medium = !"small".equals(size);
+        if (open || medium) uses.addAll(Set.of("commands", "modlog"));
+        if (medium) uses.add("helpers");
+        if (open && medium) uses.add("team");
+        if (open && medium && before.contains("events")) uses.add("giveaways");
+        if (audience == Blueprint.Audience.FANS) uses.addAll(Set.of("videos", "fanart"));
+        if ("large".equals(size) && before.contains("voice")) uses.add("morevoice");
+        return uses;
     }
 
     private static Set<String> list(String joined) {

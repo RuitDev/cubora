@@ -69,6 +69,10 @@ public class SetupRunner {
     /** The progress of a build that runs now, by Discord server. */
     private volatile String launcherAddress;
     private volatile String launcherBedrock = "";
+    /** What the bot keeps up to date by itself afterwards. A build makes it too, so that nothing is added later. */
+    private volatile ServerCounter counter;
+    private volatile SocialLinks links;
+    private final Set<String> adopting = ConcurrentHashMap.newKeySet();
     private final Map<String, String> progress = new ConcurrentHashMap<>();
     /** The summary of the last build since the start, by Discord server. */
     private final Map<String, MessageEmbed> last = new ConcurrentHashMap<>();
@@ -91,7 +95,12 @@ public class SetupRunner {
                                      Predicate<String> ticketDesk, String version, String website, Consumer<String> warn) {
         themeFolder.mkdirs();
         return new SetupRunner(ThemeLoader.load(themeFolder, warn), service,
-                new SetupContent(settings, rules, ticketDesk, new SetupContent.Facts(version, website)), audit, warn);
+                new SetupContent(settings, rules, ticketDesk, new SetupContent.Facts(version, website), service::phones), audit, warn);
+    }
+
+    public void finishWith(ServerCounter counter, SocialLinks links) {
+        this.counter = counter;
+        this.links = links;
     }
 
     /** What a build that runs now is doing, or null. */
@@ -131,6 +140,8 @@ public class SetupRunner {
     /** The address the launcher opened. A Discord server where someone chose another one by hand keeps that. */
     public void addressFromLauncher(Guild guild, String address, String bedrock) {
         if (!service.isConfigured(guild.getId()) || !service.addressIsOurs(guild.getId())) return;
+        // Phones connect a little after the server starts. Until then the last address stands: Discord takes only two new names in ten minutes.
+        if (bedrock.isEmpty() && service.phones()) bedrock = service.bedrock(guild.getId());
         boolean phones = !service.bedrock(guild.getId()).equals(bedrock);
         if (phones) service.storeBedrock(guild.getId(), bedrock);
         String before = service.address(guild.getId());
@@ -167,9 +178,11 @@ public class SetupRunner {
         Map<String, String> info = Adoption.infoChannels(guild);
         if (info.isEmpty() && !Adoption.looksBuilt(library, now, Adoption.ownChannels(guild))) return false;
         String guildId = guild.getId();
-        if (!guard.tryStart(guildId)) return true;
+        if (!adopting.add(guildId)) return true;
+        // On the same thread as a build, so one that was asked for meanwhile comes after this and is not turned away.
         worker.execute(() -> {
             try {
+                if (service.isConfigured(guildId)) return;
                 Adoption.Found found = Adoption.match(library, now);
                 info.forEach((key, id) -> service.storeInfoChannel(guildId, key, id));
                 service.remember(guildId, found.choices(), found.result());
@@ -180,16 +193,16 @@ public class SetupRunner {
                 // The old address is only known from the channel name; what the launcher says now is newer.
                 String old = Adoption.address(guild, info.get(SetupService.ADDRESS_CHANNEL));
                 if (!old.isEmpty() && service.address(guildId).isEmpty()) service.storeAddress(guildId, old, true);
-                List<String> places = java.util.stream.Stream.of(Blueprint.CHAT, "announcements", SetupContent.JOIN, Blueprint.STATUS, Blueprint.WELCOME)
+                List<String> places = java.util.stream.Stream.of(Blueprint.WELCOME, Blueprint.STATUS, SetupContent.JOIN, "announcements", Blueprint.CHAT)
                         .map(found.result().ids()::get).filter(java.util.Objects::nonNull).toList();
-                Adoption.findMessages(guild, service, places, () -> {
+                Adoption.findMessages(guild, service, places, () -> worker.execute(() -> {
                     refresh(guild);
                     if (launcherAddress != null) addressFromLauncher(guild, launcherAddress, launcherBedrock);
-                });
+                }));
             } catch (RuntimeException e) {
                 warn.accept("Could not take over " + guild.getName() + ": " + e);
             } finally {
-                guard.finish(guildId);
+                adopting.remove(guildId);
             }
         });
         return true;
@@ -284,23 +297,22 @@ public class SetupRunner {
                     boolean whole = complete(plan, result);
                     if (!going.isEmpty() && whole) {
                         progress.put(guildId, "Deleting " + going.size() + " old ones");
-                        cleaned = ServerBuilder.clean(guild, plan, result, going, control);
+                        cleaned = ServerBuilder.clean(guild, plan, result, going,
+                                service.infoChannels(guildId, order.fresh()), control);
                     }
                     Look look = library.look(order.choices().look());
                     List<String> configured = service.configure(guild, plan, result, order.chatId() != null, look == null ? "" : look.welcome(), cleaned.ids());
                     audit.record(guildId, actorId, "setup.build", plan.theme().id(), result.created().size() + " made, "
                             + result.restyled().size() + " restyled, " + result.failed().size() + " failed"
                             + (cleaned.deleted().isEmpty() ? "" : ", deleted " + String.join(", ", cleaned.deleted())));
+                    progress.put(guildId, "Writing the first messages");
+                    finish(guild, () -> showTop(guild));
                     content.post(guild, result, look == null ? null : look.color());
                     String chatId = service.chatChannel(guild) != null ? service.chatChannel(guild) : result.ids().get(Blueprint.CHAT);
                     content.showJoin(guild, result, chatId, look == null ? null : look.color());
+                    if (counter != null) finish(guild, () -> counter.buildMessage(guild));
+                    if (links != null) finish(guild, () -> links.keep(guild));
                     service.deleteQuestion(guild);
-                    // Last, so that a refused channel costs nothing else. Version and player count follow within a minute.
-                    try {
-                        ServerAddress.show(guild, service, service.address(guildId));
-                    } catch (RuntimeException e) {
-                        warn.accept("Could not show the address in " + guild.getName() + ": " + e.getMessage());
-                    }
                     summary = summary(plan.theme().name(), result, configured, cleaned, !going.isEmpty() && !whole);
                 } catch (RuntimeException e) {
                     warn.accept("Discord setup stopped in " + guild.getName() + ": " + e);
@@ -318,6 +330,20 @@ public class SetupRunner {
             throw e;
         }
         return true;
+    }
+
+    private void showTop(Guild guild) {
+        if (counter != null) counter.buildChannels(guild);
+        else ServerAddress.show(guild, service, service.address(guild.getId()));
+    }
+
+    /** One of the last steps of a build. A refused one costs nothing else. */
+    private void finish(Guild guild, Runnable step) {
+        try {
+            step.run();
+        } catch (RuntimeException e) {
+            warn.accept("One of the last steps of building " + guild.getName() + " did not work: " + e.getMessage());
+        }
     }
 
     /** Whether every role and channel of the plan is there now, so that old ones can go without leaving a gap. */
@@ -339,7 +365,7 @@ public class SetupRunner {
         if (!cleaned.deleted().isEmpty()) embed.addField("Deleted (" + cleaned.deleted().size() + ")", SummaryView.lines(cleaned.deleted()), false);
         if (!cleaned.failed().isEmpty()) embed.addField("Could not be deleted (" + cleaned.failed().size() + ")", SummaryView.lines(cleaned.failed()), false);
         if (oldKept) embed.addField("The old ones are still there", "Not everything could be made, so I deleted nothing. Fix the problem and run `/setup` again.", false);
-        embed.addField("What do you think of Cubora?", "[Tell us on GitHub](" + SetupContent.FEEDBACK_URL + ")", false);
+        embed.addField("What do you think of Cubora?", SetupContent.FEEDBACK_URL, false);
         return embed.setFooter(SummaryView.FOOTER).build();
     }
 }
