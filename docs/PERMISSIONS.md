@@ -249,8 +249,8 @@ to everyone, whatever they may do.
 | Permission | What it is for | Commands |
 |---|---|---|
 | `cubora.bounty.exempt` | Nobody can place a bounty on you |  |
-| `cubora.gearlimits.bypass` | Use gear and enchantments above the limit |  |
 | `cubora.combatlog.bypass` | Leave or teleport in the middle of a fight |  |
+| `cubora.gearlimits.bypass` | Use gear and enchantments above the limit |  |
 | `cubora.mainrules.bypass` | Go to the Nether and the End while they are closed |  |
 | `cubora.troll` | Prank players with /troll, besides the owner of the server |  |
 | `cubora.troll.exempt` | Can't be pranked |  |

@@ -11,7 +11,7 @@ function hostingPage() {
       h('li', 'Restart the server. Join it and type ', h('code', '/setup'), ' to choose your features. You must be an operator: type ', h('code', 'op YourName'), ' in the console of the panel.'),
       h('li', 'For the Discord bot, open ', h('code', 'plugins/Cubora/config.yml'), ' in the file manager, put your bot token after ', h('code', 'token:'), ' and restart. You make a bot in the ', link('discordApps', 'Discord Developer Portal'), '. On its Bot page switch on Server Members Intent and Message Content Intent.'))),
     h('div.panel', h('h2', 'No server yet?'),
-      h('p.help', 'These say that you can upload your own plugin (December 2026). We have not tried them, and prices change. A free server with little memory may be too small.'),
+      h('p.help', 'These say that you can upload your own plugin (December 2026). Look at their pages first: prices change. A free server with little memory may be too small.'),
       [[true, 'Free'], [false, 'Paid']].map(([free, title]) => [h('h2', title),
         h('ul.plain', app.state.hosts.filter((host) => host.free === free).map((host) => h('li', link(`host-${host.id}`, host.name), h('span.help', host.note))))])));
 }

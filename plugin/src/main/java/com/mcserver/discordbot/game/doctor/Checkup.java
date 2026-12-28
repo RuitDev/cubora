@@ -75,10 +75,10 @@ public final class Checkup {
     }
 
     private static void version(List<Finding> out, String game) {
-        if (TESTED.contains(game)) good(out, "Minecraft " + game + " is a tested version.");
+        if (TESTED.contains(game)) good(out, "Minecraft " + game + " is a supported version.");
         else if (EARLY.equals(game)) note(out, "Paper for Minecraft " + game + " is still an early build.", "Keep good backups.");
         else if (compare(game, TESTED.get(0)) < 0) fix(out, "Minecraft " + game + " is older than Cubora supports.", "Use Paper " + TESTED.get(0) + " or newer.");
-        else note(out, "Cubora was not tested on Minecraft " + game + ".", "It should work. docs/COMPATIBILITY.md lists the tested versions.");
+        else note(out, "Minecraft " + game + " is not on the list of supported versions.", "It should work. docs/COMPATIBILITY.md lists them.");
     }
 
     private static void backups(List<Finding> out, Facts f) {

@@ -35,7 +35,7 @@ class MinecraftSetupTest {
     }
 
     /** Minecraft modules in the catalog, and how many of them ship switched on. */
-    private static final int MC_MODULES = 88;
+    private static final int MC_MODULES = 89;
     /** Which worlds there are is no question of a preset, so none switches the worlds module on. */
     private static final int WORLDS = 4;
     /** Pranks, hide among the sheep and own sounds are for those who ask for them: no preset switches them on. */
