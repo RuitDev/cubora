@@ -41,7 +41,7 @@ On a school or work computer, ask whoever looks after it.
 ## Set up a server
 
 1. Choose **New server**.
-2. Choose **One world**, or **Several worlds** with a lobby where players choose. Then press a category (Survival, Skyblock, Creative, Minigames) and the modes you want in it. **Your own mode** starts from one of them and adds challenges and features.
+2. Choose **One world**, or **Several worlds** with a lobby where players choose. Then press a category (Survival, Skyblock, Creative, Games) and the modes you want in it. **Your own mode** starts from one of them and adds challenges and features.
 3. **Server basics:** who can join, phones and consoles, keep inventory, moderation and the difficulty.
 4. **Customize survival:** whether the Nether, the End and each gear is open, opens on a later day or stays locked, and the extras, such as homes, a shop or land claims. Everything can be changed later.
 5. Make a Discord bot, or skip it. Once the bot is invited, one button builds the whole Discord server.

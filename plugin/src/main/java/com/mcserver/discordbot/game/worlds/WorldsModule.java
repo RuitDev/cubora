@@ -401,7 +401,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     public boolean calm(Player p) {
         if (p.getGameMode() == GameMode.CREATIVE) return true;
         WorldBook.Entry e = running ? book.of(p.getWorld().getName()) : null;
-        return e != null && (e.kind().creative || e.kind() == WorldKind.SKYBLOCK || e.kind() == WorldKind.PARKOUR);
+        return e != null && (e.kind().creative || e.kind() == WorldKind.SKYBLOCK || e.kind().built() && e.kind() != WorldKind.CHAOS);
     }
 
     /** Part of a world that was closed. Nobody gets in there. */
@@ -741,7 +741,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         WorldBook.Entry e = running ? book.of(p.getWorld().getName()) : book.main();
         boolean creative = e != null && (e.kind() == WorldKind.CREATIVE || e.kind() == WorldKind.PLOTS && settings.getBoolean("plots.creative"));
         GameMode normal = Bukkit.getDefaultGameMode();
-        if (e != null && e.kind() == WorldKind.PARKOUR) return GameMode.ADVENTURE;
+        if (e != null && e.kind().built()) return GameMode.ADVENTURE;
         return creative ? GameMode.CREATIVE : e != null && !e.main() || normal == GameMode.SPECTATOR ? GameMode.SURVIVAL : normal;
     }
 
@@ -755,7 +755,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
 
     /** @param seed for a world that is made now; null for one by chance */
     private boolean load(WorldBook.Entry e, Long seed) {
-        World over = (e.kind() == WorldKind.ONEBLOCK || e.kind() == WorldKind.PARKOUR) && Bukkit.getWorld(e.world()) == null ? ModeWorlds.empty(e.world())
+        World over = (e.kind() == WorldKind.ONEBLOCK || e.kind().built()) && Bukkit.getWorld(e.world()) == null ? ModeWorlds.empty(e.world())
                 : world(e.world(), World.Environment.NORMAL, e.kind() == WorldKind.CREATIVE, seed);
         if (over == null) return false;
         if (!e.kind().dimensions) return true;
@@ -834,7 +834,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         World w = Bukkit.getWorld(e.world());
         if (w == null) return null;
         if (e.kind() == WorldKind.ONEBLOCK) return oneBlockSpawn.apply(w, p);
-        if (e.kind() == WorldKind.PARKOUR) return parkourSpawn.apply(w, p);
+        if (e.kind().built() && builtSpawns.containsKey(e.kind())) return builtSpawns.get(e.kind()).apply(w, p);
         Location at = w.getSpawnLocation().add(0.5, 0, 0.5);
         Location safe = stand(w, at);
         // Lava, water or a hole: the spawn moves to dry land near by, once.
@@ -937,22 +937,32 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         return e != null && e.kind() == WorldKind.MANHUNT;
     }
 
-    private java.util.function.BiFunction<World, Player, Location> parkourSpawn = (w, p) -> w.getSpawnLocation().add(0.5, 0, 0.5);
+    private final Map<WorldKind, java.util.function.BiFunction<World, Player, Location>> builtSpawns = new java.util.EnumMap<>(WorldKind.class);
 
-    /** @param spawn where a player starts in the parkour world; without a player, the first place there */
-    public void parkourSpawn(java.util.function.BiFunction<World, Player, Location> spawn) {
-        parkourSpawn = spawn;
+    /** Whether the server has a world of this kind, open or closed. */
+    public boolean has(String kind) {
+        return running && book.find(WorldKind.find(kind)) != null;
     }
 
-    /** The open world for the parkour, or null. */
-    public World parkour() {
-        WorldBook.Entry e = running ? book.find(WorldKind.PARKOUR) : null;
+    /** Makes the one world of a kind, or opens it again. */
+    public void createOnly(String kind, CommandSender by) {
+        onCommand(by, null, "worlds", new String[] {"create", kind});
+    }
+
+    /** @param spawn where a player starts in the world of a kind that Cubora builds; without a player, the first place there */
+    public void builtSpawn(WorldKind kind, java.util.function.BiFunction<World, Player, Location> spawn) {
+        builtSpawns.put(kind, spawn);
+    }
+
+    /** The open world of a kind of which there is one at most, or null. */
+    public World only(WorldKind kind) {
+        WorldBook.Entry e = running ? book.find(kind) : null;
         return e == null || e.removed() ? null : Bukkit.getWorld(e.world());
     }
 
-    /** Brings a player into the parkour world. */
-    public void goParkour(Player p) {
-        WorldBook.Entry e = running ? book.find(WorldKind.PARKOUR) : null;
+    /** Brings a player into that world. */
+    public void goOnly(Player p, WorldKind kind) {
+        WorldBook.Entry e = running ? book.find(kind) : null;
         if (e != null) go(p, e.id());
     }
 
@@ -1130,7 +1140,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             }
             Location to = last[0] == null || last[0].place() == null ? null : last[0].place().toLocation();
             // Where the world has its small lobby, everyone comes in there.
-            if (to != null && (book.of(to.getWorld().getName()) != e || spawnFigures.lobby(e) || e.kind() == WorldKind.PARKOUR)) to = null;
+            if (to != null && (book.of(to.getWorld().getName()) != e || spawnFigures.lobby(e) || e.kind().built())) to = null;
             Location goal = to;
             if (goal == null) arrive(p, e, null);
             else goal.getWorld().getChunkAtAsync(goal).thenAccept(c -> Tasks.sync(plugin, () -> arrive(p, e, SafeLocation.adjust(goal))));
@@ -1335,9 +1345,10 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         String world = switch (kind) {
             case PLOTS -> ModeWorlds.plots();
             case SKYBLOCK -> ModeWorlds.islands();
+            case DUELS -> com.mcserver.discordbot.game.arena.ArenasModule.DUELS;
             default -> PREFIX + id;
         };
-        if (kind.many() && ModeWorlds.folderExists(world)) return Answer.failed("There is already a folder called " + world + " on the server. Choose another id, or move it away first.");
+        if (kind.many() && kind != WorldKind.DUELS && ModeWorlds.folderExists(world)) return Answer.failed("There is already a folder called " + world + " on the server. Choose another id, or move it away first.");
         WorldBook.Entry e = new WorldBook.Entry(id, name, kind, world, false);
         // The module first: when it can't run there is no world to clean up.
         book.put(e);
@@ -1671,7 +1682,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             then.accept(Answer.failed("There is no world called " + where + ". See /worlds list."));
             return;
         }
-        if (!e.kind().many() || e.kind() == WorldKind.MANHUNT || e.kind() == WorldKind.PARKOUR) {
+        if (!e.kind().many() || e.kind() == WorldKind.MANHUNT || e.kind().built()) {
             then.accept(Answer.failed(e.name() + " has no spawn of its own to build at."));
             return;
         }

@@ -45,8 +45,10 @@ final class Bridge {
 
     private final Plugin plugin;
     private final PlayerKeeper keeper;
+    private final ArenasModule arenas;
     private final World world;
     private final int x;
+    private final int z;
     private final boolean practice;
     private final int goals;
     /** The kit of a fireball duel, null when this is about bridging. */
@@ -63,12 +65,14 @@ final class Bridge {
     private long since;
     private int entering;
 
-    Bridge(Plugin plugin, PlayerKeeper keeper, World world, int x, boolean practice, int goals, FireKit fire, List<Player> players, Consumer<Bridge> done) {
+    Bridge(Plugin plugin, ArenasModule arenas, PlayerKeeper keeper, World world, DuelGround ground, boolean practice, int goals, FireKit fire, List<Player> players, Consumer<Bridge> done) {
         this.fire = fire;
+        this.arenas = arenas;
         this.plugin = plugin;
         this.keeper = keeper;
         this.world = world;
-        this.x = x;
+        this.x = ground.x() - LENGTH / 2;
+        this.z = ground.z();
         this.practice = practice;
         this.goals = goals;
         this.done = done;
@@ -117,21 +121,21 @@ final class Bridge {
             int cx = x + end * LENGTH;
             for (int dx = -4; dx <= 4; dx++) {
                 for (int dz = -3; dz <= 3; dz++) {
-                    for (int y = Y - 2; y <= Y + 6; y++) world.getBlockAt(cx + dx, y, dz).setType(y == Y ? Material.SMOOTH_STONE : Material.AIR, false);
+                    for (int y = Y; y <= Y + 6; y++) world.getBlockAt(cx + dx, y, z + dz).setType(y > Y ? Material.AIR : Math.abs(dx) == 4 || Math.abs(dz) == 3 ? end == 0 ? Material.RED_TERRACOTTA : Material.BLUE_TERRACOTTA : Material.SMOOTH_STONE, false);
                 }
             }
             if (fire != null) continue;
             // The patch at the far end of the island, seen from the middle.
             for (int dz = -1; dz <= 1; dz++) {
                 for (int dx = 2; dx <= 4; dx++) {
-                    world.getBlockAt(cx + (end == 0 ? -dx : dx), Y, dz).setType(practice ? Material.GOLD_BLOCK : end == 0 ? Material.RED_CONCRETE : Material.BLUE_CONCRETE, false);
+                    world.getBlockAt(cx + (end == 0 ? -dx : dx), Y, z + dz).setType(practice ? Material.GOLD_BLOCK : end == 0 ? Material.RED_CONCRETE : Material.BLUE_CONCRETE, false);
                 }
             }
         }
     }
 
     private Location spawn(int end) {
-        return new Location(world, x + end * LENGTH + 0.5, Y + 1, 0.5, end == 0 ? -90 : 90, 0);
+        return new Location(world, x + end * LENGTH + 0.5, Y + 1, z + 0.5, end == 0 ? -90 : 90, 0);
     }
 
     private int end(Player p) {
@@ -147,6 +151,12 @@ final class Bridge {
         p.setFoodLevel(20);
         p.setSaturation(5);
         p.setFireTicks(0);
+        outfit(p, fire, practice, end);
+        arenas.loadouts().arrange(p, fire == null ? Duels.BRIDGE : fire.id());
+    }
+
+    /** Fills an empty inventory. */
+    static void outfit(Player p, FireKit fire, boolean practice, int end) {
         Material wool = end == 0 ? Material.RED_WOOL : Material.BLUE_WOOL;
         if (fire != null) {
             fire.give(p);
@@ -176,7 +186,7 @@ final class Bridge {
             Player p = Bukkit.getPlayer(u);
             if (p == null || !inside.contains(u)) continue;
             Location at = p.getLocation();
-            if (at.getWorld() != world || at.getY() < Y - 10 || at.getX() < x - 20 || at.getX() > x + LENGTH + 20 || Math.abs(at.getZ()) > 20) {
+            if (at.getWorld() != world || at.getY() < Y - 10 || at.getX() < x - 20 || at.getX() > x + LENGTH + 20 || Math.abs(at.getZ() - z) > 20) {
                 if (practice) reset();
                 beaten(p);
                 if (over) return;
@@ -200,7 +210,7 @@ final class Bridge {
 
     private boolean onGoal(Location at, int of) {
         double far = (at.getX() - (x + of * LENGTH + 0.5)) * (of == 0 ? -1 : 1);
-        return far >= 1.5 && far <= 4.5 && Math.abs(at.getZ() - 0.5) <= 1.5 && at.getY() >= Y + 0.9 && at.getY() < Y + 1.2;
+        return far >= 1.5 && far <= 4.5 && Math.abs(at.getZ() - z - 0.5) <= 1.5 && at.getY() >= Y + 0.9 && at.getY() < Y + 1.2;
     }
 
     private void reset() {
@@ -241,9 +251,9 @@ final class Bridge {
 
     /** True where this player may put a block or take one of theirs away. */
     boolean buildable(Block b) {
-        if (over || b.getWorld() != world || b.getX() < x - 4 || b.getX() > x + LENGTH + 4 || b.getY() < Y - 4 || b.getY() > Y + 6 || Math.abs(b.getZ()) > 6) return false;
+        if (over || b.getWorld() != world || b.getX() < x - 4 || b.getX() > x + LENGTH + 4 || b.getY() < Y || b.getY() > Y + 6 || Math.abs(b.getZ() - z) > 6) return false;
         // Not on the spots where players appear.
-        return !(b.getY() > Y && b.getZ() == 0 && (b.getX() == x || b.getX() == x + LENGTH));
+        return !(b.getY() > Y && b.getZ() == z && (b.getX() == x || b.getX() == x + LENGTH));
     }
 
     /** Throws the fire charge in their hand. */
@@ -313,7 +323,7 @@ final class Bridge {
         }
         inside.clear();
         reset();
-        BoundingBox box = new BoundingBox(x - 20, Y - 20, -20, x + LENGTH + 20, Y + 20, 20);
+        BoundingBox box = new BoundingBox(x - 20, Y - 20, z - 20, x + LENGTH + 20, Y + 20, z + 20);
         if (plugin.isEnabled()) world.getNearbyEntities(box, e -> e instanceof Item || e instanceof Projectile || e instanceof TNTPrimed).forEach(org.bukkit.entity.Entity::remove);
         done.accept(this);
     }

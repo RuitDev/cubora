@@ -27,6 +27,8 @@ public final class Prefs implements Listener {
     public static final String PAYMENTS = "economy.payments";
     public static final String VEIN_MINER = "play.veinminer";
 
+    public static final Set<String> ALL = Set.of(CHAT, PAY_ALERTS, AUCTION_ALERTS, ORDER_ALERTS, SOUNDS, TPA, PAYMENTS, VEIN_MINER);
+
     private static final Set<String> OFF = ConcurrentHashMap.newKeySet();
     private static Database db;
 
@@ -60,6 +62,12 @@ public final class Prefs implements Listener {
                 OFF.add(player + " " + key);
             }
         });
+    }
+
+    /** After they were changed in the database. */
+    public void reload(UUID player) {
+        OFF.removeIf(k -> k.startsWith(player + " "));
+        if (org.bukkit.Bukkit.getPlayer(player) != null) load(player);
     }
 
     @EventHandler

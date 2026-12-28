@@ -48,6 +48,8 @@ const GB = 1024;
 const PLAYER = /^\.?[A-Za-z0-9_]{1,17}$/;
 const MAX_CRASHES = 3;
 // What Cubora answers to "password code <name>".
+const PLAYER_DATA = /^CUBORA-PLAYERDATA(-RESULT)? (\{.*\})$/;
+const PLAYER_DATA_MAX = 200_000;
 const LOGIN_ANSWER = /^Cubora login (?:code for \S+: ([A-Z0-9]+)|failed: (.*))$/;
 // What the plugin writes once its bot is on a Discord server. Anchored, so chat can not fake it.
 const BEDROCK_READY = /\[Geyser-Spigot\] Registered with the external signaling service/;
@@ -873,7 +875,7 @@ class GameServer extends EventEmitter {
   // ---- setup ---------------------------------------------------------------------------------------
 
   /** Checks what the setup asked for, before anything is written. */
-  plan({ root, version, name, worlds: wanted, features: chosen, games, memoryMb, maxPlayers, difficulty, whitelist, owner, eula, from, setup, moderation, closeMain, noLobby, mainName, language, onlineMode, passwordLogin, bedrock: phones, antiCheat, world, rules, plotLimit, seed }) {
+  plan({ root, version, name, worlds: wanted, features: chosen, memoryMb, maxPlayers, difficulty, whitelist, owner, eula, from, setup, moderation, closeMain, noLobby, mainName, language, onlineMode, passwordLogin, bedrock: phones, antiCheat, world, rules, plotLimit, seed }) {
     if (eula !== true) throw new UserError('Minecraft servers can only run once you agree to the Minecraft EULA.');
     if (typeof root !== 'string' || !path.isAbsolute(root)) throw new UserError('Choose a folder for the server.');
     const player = String(owner || '').trim();
@@ -886,12 +888,11 @@ class GameServer extends EventEmitter {
     if (!from && onlineMode === false) settings['online-mode'] = 'false';
     if (world && (from || !path.isAbsolute(String(world)))) throw new UserError('Choose the folder of your world.');
     const pendingWorlds = worlds.checkAll(wanted || []);
-    const arenas = worlds.arenas(games);
-    const extras = [...(chosen || []), ...(arenas !== null ? ['arenas'] : []), ...(moderation === true ? MODERATION : [])];
+    const extras = [...(chosen || []), ...(moderation === true ? MODERATION : [])];
     const pendingSettings = Object.fromEntries(categories.withNeeds(extras).map((id) => [`${id}.enabled`, 'on']));
     // What the bot does is on from the start, so "no moderation" has to switch its part off.
     if (moderation === false) for (const id of BOT_MODERATION) pendingSettings[`${id}.enabled`] = 'off';
-    const pending = theirs ? setups.toPending(theirs) : { pendingWorlds, pendingSettings, pendingInWorlds: [], pendingGames: arenas !== null, pendingArenas: arenas || '' };
+    const pending = theirs ? setups.toPending(theirs) : { pendingWorlds, pendingSettings, pendingInWorlds: [], pendingGames: false };
     if (!theirs && !from && /^[a-z]{2,3}(_[a-z]{2,4})?$/.test(language || '') && language !== 'en') {
       Object.assign(pending.pendingSettings, { 'language.enabled': 'on', 'language.default': language });
     }
@@ -1371,7 +1372,7 @@ class GameServer extends EventEmitter {
     return true;
   }
 
-  /** Minigame arenas belong to the lobby, so that has to stand first. False when the server stopped meanwhile. */
+  /** The games of a setup made with an older launcher: they get their lobby. The server's own has to stand first. False when the server stopped meanwhile. */
   async addGames() {
     this.emit('progress', { step: 'world', name: 'Lobby', done: 0, total: 0 });
     if (this.store.data.worlds?.lobby !== 'ready') this.saidReady = false;
@@ -1385,7 +1386,7 @@ class GameServer extends EventEmitter {
       this.store.set({ pendingGames: false, pendingArenas: '' });
       return true;
     }
-    this.notice('warn', 'The lobby took too long, so it has no minigames yet. They are tried again at the next start.');
+    this.notice('warn', 'The lobby took too long, so it has no games yet. They are tried again at the next start.');
     return true;
   }
 
@@ -1663,6 +1664,28 @@ class GameServer extends EventEmitter {
     const [, code, problem] = LOGIN_ANSWER.exec(line || '') || [];
     if (!code) throw new UserError(problem || 'Cubora did not answer. Is password login switched on?');
     return code;
+  }
+
+  /** What a player saved for themselves on this server: kits, hotbars and what they switched off. */
+  async playerData(name, text = null) {
+    this.needInstalled();
+    if (!PLAYER.test(name)) throw new UserError('That is not a Minecraft name.');
+    if (this.server.state !== 'running') throw new UserError('Start the server first.');
+    let command = `playerdata export ${name}`;
+    if (text !== null) {
+      let data = null;
+      try {
+        data = JSON.parse(text);
+      } catch { /* told below */ }
+      if (!data?.saves || text.length > PLAYER_DATA_MAX) throw new UserError('This file holds no saved kits.');
+      command = `playerdata import ${name} ${JSON.stringify(data)}`; // on one line, whatever the file looked like
+    }
+    const [line] = await this.server.ask([command], (one) => PLAYER_DATA.test(one), { idleMs: 50, firstMs: 10_000 });
+    const [, result, json] = PLAYER_DATA.exec(line || '') || [];
+    if (!json) throw new UserError('Cubora did not answer. The console may say why.');
+    const answer = JSON.parse(json);
+    if (result && !answer.ok) throw new UserError(answer.problem === 'format' ? 'This file holds no saved kits.' : 'The kits could not be read or saved. The console may say why.');
+    return answer;
   }
 
   /** Switches password login. Also before the first start, when Cubora has not said yet what it can do. */

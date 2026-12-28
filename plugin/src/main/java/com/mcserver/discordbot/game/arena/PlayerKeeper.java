@@ -96,7 +96,7 @@ public final class PlayerKeeper implements Listener {
     // ---- in
 
     /** Saves and empties the player, then calls {@code then} with true; with false nothing was taken. */
-    void enter(Player player, Consumer<Boolean> then) {
+    public void enter(Player player, Consumer<Boolean> then) {
         player.closeInventory(); // a trade or menu hands its items back first
         enter(player, 0, then);
     }
@@ -150,7 +150,7 @@ public final class PlayerKeeper implements Listener {
     // ---- out
 
     /** Gives the player their things back and brings them to where they were. Safe to call for anyone. */
-    void leave(Player p) {
+    public void leave(Player p) {
         if (!holds(p)) return;
         Held h = held.remove(p.getUniqueId());
         if (h == null) fetch(p);

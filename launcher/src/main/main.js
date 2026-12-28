@@ -355,6 +355,19 @@ const actions = {
     if (file) fs.writeFileSync(file, JSON.stringify(setup, null, 2));
     return file;
   },
+  async savePlayerData(name) {
+    const data = await launcher.current.playerData(String(name));
+    const file = await askWhere('Save the kits', `${fileName(data.player)}-kits.json`, 'Saved kits');
+    if (file) fs.writeFileSync(file, JSON.stringify(data, null, 2));
+    return file;
+  },
+  async bringPlayerData(name) {
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: t('Saved kits'), properties: ['openFile'], filters: [{ name: t('Saved kits'), extensions: ['json'] }] });
+    if (canceled) return false;
+    if (fs.statSync(filePaths[0]).size > 1024 * 1024) throw new UserError('This file holds no saved kits.');
+    await launcher.current.playerData(String(name), fs.readFileSync(filePaths[0], 'utf8'));
+    return true;
+  },
   async saveMoveFile() {
     const server = launcher.current;
     server.needOff();

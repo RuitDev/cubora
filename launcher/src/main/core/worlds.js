@@ -16,7 +16,7 @@ const CATEGORIES = [
   { id: 'survival', name: 'Survival' },
   { id: 'skyblock', name: 'Skyblock' },
   { id: 'creative', name: 'Creative' },
-  { id: 'games', name: 'Minigames' },
+  { id: 'games', name: 'Games' },
 ];
 
 /**
@@ -34,24 +34,12 @@ const KINDS = [
   { id: 'oneblock', category: 'skyblock', name: 'One Block', text: 'One block that always comes back.', many: true },
   { id: 'creative', category: 'creative', name: 'Creative', text: 'Build together on flat land.', many: true },
   { id: 'plots', category: 'creative', name: 'Creative Plots', text: 'Everyone builds on their own plot.', many: false },
-  { id: 'parkour', category: 'games', name: 'Parkour', text: 'Jump from start to finish.', many: false },
+  { id: 'duels', category: 'games', name: 'Duels', text: 'Bridge, Fireball, TNT Run, Spleef and team fights in one lobby.', many: false },
+  { id: 'chaos', category: 'games', name: 'Crystal Chaos', text: 'Jump into the hole and fight everyone.', many: false },
+  { id: 'parkour', category: 'games', name: 'Parkour', text: 'Ready courses with best times.', many: false },
+  { id: 'endless', category: 'games', name: 'Endless Parkour', text: 'The way never ends. Alone or in a race.', many: false },
   { id: 'factions', category: 'survival', name: 'Land wars', text: 'Teams claim land and fight over it.', many: false, retired: true },
 ];
-
-/** Minigames in arenas of the lobby, by what the setup calls them. "arenas" are the plugin's own names (GameKind). */
-const GAMES = [
-  { id: 'duels', name: 'Duels', text: 'One against one, with kits.', arenas: ['duel', 'sumo'] },
-  { id: 'party', name: 'Party games', text: 'Spleef, TNT Run, Hide-and-Seek.', arenas: ['spleef', 'tntrun', 'hideseek', 'ffa'] },
-  { id: 'teams', name: 'Team games', text: 'Capture the flag, team fights.', arenas: ['ctf', 'teamfight', 'tdm'] },
-];
-
-/** The arenas for the chosen games: a list for "hub games", '' for all of them, or null for none. */
-function arenas(wanted) {
-  if (wanted === true) return '';
-  const chosen = GAMES.filter((one) => Array.isArray(wanted) && wanted.includes(one.id));
-  if (!chosen.length) return null;
-  return chosen.length === GAMES.length ? '' : chosen.flatMap((one) => one.arenas).join(',');
-}
 
 /** The challenges a world can have, several at once. The same list is in the plugin (Twists.java). */
 const TWISTS = [
@@ -194,4 +182,4 @@ function buildName(file) {
 /** A Minecraft command for this world instead of the main one. */
 const inside = (one, command) => `execute in ${one.key} run ${command}`;
 
-module.exports = { CATEGORIES, EXTRAS, GAMES, KINDS, RESERVED, TWISTS, answer, arenas, buildName, change, check, checkAll, cleanName, cleanSeed, find, inside, isAnswer, isListLine, parse };
+module.exports = { CATEGORIES, EXTRAS, KINDS, RESERVED, TWISTS, answer, buildName, change, check, checkAll, cleanName, cleanSeed, find, inside, isAnswer, isListLine, parse };

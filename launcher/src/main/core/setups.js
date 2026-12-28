@@ -47,7 +47,7 @@ function make(data, properties, plugins = []) {
     server: Object.fromEntries(SHARED.filter((key) => key in properties).map((key) => [key, properties[key]])),
     main: known.filter((one) => one.main).map(inside)[0] || {},
     worlds: [...extra.map((one) => ({ kind: one.kind, name: one.name, set: inside(one) })), ...data.pendingWorlds.map(({ kind, name }) => ({ kind, name, set: {} }))],
-    games: Boolean(data.pendingGames || (features.has('arenas') && known.length)),
+    games: Boolean(data.pendingGames || (features.has('arenas') && known.length && !extra.some((one) => one.kind === 'duels'))),
     plugins,
   };
 }

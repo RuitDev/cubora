@@ -34,6 +34,13 @@ public final class HubStore {
         db.update("DELETE FROM mc_hub WHERE key = ?", key);
     }
 
+    /** The ready-made maps that stand, with the version of each. */
+    public java.util.Map<String, String> scenes() {
+        java.util.Map<String, String> out = new java.util.HashMap<>();
+        db.query("SELECT key, value FROM mc_hub WHERE key LIKE 'scene.%'", r -> out.put(r.getString(1), r.getString(2)));
+        return out;
+    }
+
     // ---- figures
 
     /** A figure whose row can't be read any more is left out. */

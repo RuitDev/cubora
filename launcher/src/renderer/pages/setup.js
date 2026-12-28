@@ -170,12 +170,10 @@ function versionField(help) {
 
 /* The first step: one world or several, and what is played there. */
 
-/** Everything that can be chosen: the modes, the minigames and what the user made up. */
+/** Everything that can be chosen: the modes and what the user made up. */
 function modes() {
-  const { worldKinds, games } = app.state;
+  const { worldKinds } = app.state;
   return [...worldKinds,
-    // Arenas are built in the lobby, which only a server with several worlds has.
-    ...games.map((one) => ({ ...one, category: 'games', off: draft.several ? null : 'Needs several worlds' })),
     ...draft.own.map((one) => ({ ...one, category: worldKinds.find((kind) => kind.id === one.kind).category, text: 'Your own mode' }))];
 }
 
@@ -184,7 +182,6 @@ const isPicked = (id) => (draft.several ? draft.picked.has(id) : draft.one === i
 /** The worlds beside plain survival, as kinds. */
 const chosenKinds = () => app.state.worldKinds.filter((kind) => kind.id !== 'survival' && isPicked(kind.id));
 const chosenOwn = () => draft.own.filter((one) => isPicked(one.id));
-const chosenGames = () => (draft.several ? app.state.games.filter((one) => draft.picked.has(one.id)).map((one) => one.id) : []);
 
 /** Whether the server's first world, which is survival, stays open. */
 const hasSurvival = () => isPicked('survival');
@@ -216,7 +213,7 @@ function shapeStep() {
     type: 'button', id, role: 'radio', 'aria-checked': String(draft.several === several), onclick: () => {
       if (several && !draft.several) draft.picked = new Set([draft.one]);
       if (!several && draft.several) {
-        draft.one = [...draft.picked].find((one) => !app.state.games.some((game) => game.id === one)) || 'survival';
+        draft.one = [...draft.picked][0] || 'survival';
         draft.own = draft.own.filter((one) => one.id === draft.one);
       }
       draft.several = several;
@@ -275,7 +272,7 @@ function receivedStep() {
   const changed = Object.keys(setup.settings).length;
   return h('div.form',
     h('div.panel',
-      line('Worlds', ['Survival', ...setup.worlds.map((one) => one.name), setup.games && 'Minigames'].filter(Boolean)),
+      line('Worlds', ['Survival', ...setup.worlds.map((one) => one.name), setup.games && 'Duels'].filter(Boolean)),
       line('Extras', setup.features.map((id) => names.get(id) || id)),
       line('Settings', [changed && `${changed} changed by your friend`, 'the rules of each world'].filter(Boolean))),
     setup.plugins.length > 0 && h('p.hint.warn', `Your friend also uses these plugins, which are not included: ${setup.plugins.join(', ')}. You can add them on the Plugins page.`),
@@ -298,12 +295,12 @@ function turnsStep() {
 }
 
 /* Which features the setup offers: those that work with a switch alone and are not modes of their own. */
-const NOT_OFFERED = ['factions', 'hearts', 'hardcore', 'login'];
+const NOT_OFFERED = ['factions', 'hearts', 'hardcore', 'arenas', 'login'];
 
 function offered() {
   return app.state.categories.filter((category) => !category.advanced && !category.bot).map((category) => ({
     ...category,
-    features: category.features.filter((feature) => !feature.later && !NOT_OFFERED.includes(feature.id) && !(draft.several && feature.id === 'arenas')),
+    features: category.features.filter((feature) => !feature.later && !NOT_OFFERED.includes(feature.id)),
   })).filter((category) => category.features.length);
 }
 
@@ -615,7 +612,7 @@ async function install(event) {
   const options = {
     discordBuild: draft.discordBuild ? { guild: draft.discordGuild, fresh: draft.discordFresh, uses: draft.discordUses } : undefined,
     onlineMode, passwordLogin: passwords, bedrock, world: world?.folder,
-    root, version, memoryMb, name, maxPlayers, difficulty, whitelist, owner, eula, from: found?.from, games: chosenGames(),
+    root, version, memoryMb, name, maxPlayers, difficulty, whitelist, owner, eula, from: found?.from,
     plotLimit: fresh ? draft.plotLimit : undefined, seed: fresh && hasSurvival() ? draft.seed : undefined,
     moderation: fresh ? draft.moderation : undefined, closeMain: fresh && !hasSurvival(), noLobby: fresh && alone(),
     language: fresh ? language : undefined, rules: fresh ? chosenRules() : undefined,

@@ -25,8 +25,17 @@ public enum WorldKind {
             Usual.and("homes", "warps", "tpa", "rtp", "trade", "claims", "protection"), Map.of("pvp", "on", "keep-inventory", "off")),
     FACTIONS("Team Land Claims", "Teams claim land and fight over it", "iron_golem", "SHIELD", "factions", false, true,
             Usual.and("claims"), Map.of("pvp", "on")),
-    PARKOUR("Parkour", "Jump from block to block, alone or in a race against a friend", "frog", "FEATHER", null, false, false,
-            Usual.and("homes", "warps", "tpa", "rtp", "trade", "claims", "protection", "blocklog", "workstations", "sheep", "veinminer"),
+    DUELS("Duels", "One against one, Bridge, TNT Run, Spleef and team fights, all in one lobby", "piglin", "IRON_SWORD", "arenas", false, false,
+            Usual.GAME,
+            Map.of("pvp", "on", "monsters", "off", "always-day", "on", "clear-weather", "on", "keep-inventory", "on")),
+    CHAOS("Crystal Chaos", "Jump into the hole and fight everyone with crystals, mace and elytra", "evoker", "END_CRYSTAL", null, false, false,
+            Usual.GAME,
+            Map.of("pvp", "on", "monsters", "off", "always-day", "on", "clear-weather", "on", "keep-inventory", "on")),
+    PARKOUR("Parkour", "Four courses up a tree, a temple, a spire and a tower, with best times", "frog", "FEATHER", null, false, false,
+            Usual.GAME,
+            Map.of("pvp", "off", "monsters", "off", "mob-damage", "off", "fall-damage", "off", "explosions", "off", "always-day", "on", "clear-weather", "on", "keep-inventory", "on")),
+    ENDLESS("Endless Parkour", "The way never ends, alone or in a race against a friend", "rabbit", "RABBIT_FOOT", null, false, false,
+            Usual.GAME,
             Map.of("pvp", "off", "monsters", "off", "mob-damage", "off", "fall-damage", "off", "explosions", "off", "always-day", "on", "clear-weather", "on", "keep-inventory", "on")),
     ONEBLOCK("One Block", "One block in the sky that comes back when you break it", "bee", "DIRT", "oneblock", false, false,
             Usual.and("claims", "protection", "rtp", "backpacks"), Map.of());
@@ -35,6 +44,10 @@ public enum WorldKind {
     private static final class Usual {
         static final Set<String> OFF = Set.of("economy", "shop", "orders", "auction", "bounties", "bank", "banknotes", "chestshops", "jobs", "crates",
                 "kits", "rewards", "quests", "seasons", "achievements", "oldcombat");
+
+        /** Worlds of games: the game hands out everything and decides who has won or lost. */
+        static final Set<String> GAME = and("homes", "warps", "tpa", "rtp", "trade", "claims", "protection", "blocklog", "backpacks", "workstations", "combatlog", "sheep",
+                "unlocks", "gearlimits", "veinminer");
 
         static Set<String> and(String... more) {
             Set<String> out = new java.util.HashSet<>(OFF);
@@ -91,14 +104,19 @@ public enum WorldKind {
         return this != PLOTS && this != SKYBLOCK;
     }
 
+    /** Built by Cubora, block for block: nobody changes anything there and there is no land to look for. */
+    boolean built() {
+        return this == DUELS || this == CHAOS || this == PARKOUR || this == ENDLESS;
+    }
+
     /** Kinds of which a server has one at most. */
     boolean single() {
-        return !many() || this == MANHUNT || this == FACTIONS || this == PARKOUR;
+        return !many() || this == MANHUNT || this == FACTIONS || built();
     }
 
     /** Items here cost nothing or are wiped, so they never leave, also when worlds share their items. */
     boolean ownItems() {
-        return creative || this == FUN || this == MANHUNT || this == PARKOUR;
+        return creative || this == FUN || this == MANHUNT || built();
     }
 
     boolean locked(String module) {

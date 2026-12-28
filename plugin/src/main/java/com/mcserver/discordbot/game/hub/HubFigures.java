@@ -27,13 +27,23 @@ import java.util.UUID;
  */
 public final class HubFigures {
 
-    /** @param look null for a text alone @param text lines with § colours, above the figure or at the place itself */
-    public record Wanted(String key, Location at, String look, String text) { }
+    /**
+     * @param look null for a text alone
+     * @param text lines with § colours, above the figure or at the place itself
+     * @param size how big the mob is, 1 as Minecraft makes it; versions without that keep it as it is
+     */
+    public record Wanted(String key, Location at, String look, String text, double size) {
+        public Wanted(String key, Location at, String look, String text) {
+            this(key, at, look, text, look == null ? 1 : HubFigures.size(look));
+        }
+    }
 
     private static final class Shown {
         String look;
         Location at;
         String text;
+        double size;
+        double tall;
         LivingEntity body;
         TextDisplay label;
     }
@@ -43,6 +53,26 @@ public final class HubFigures {
 
     private final Map<String, Shown> shown = new HashMap<>();
     private final Map<UUID, String> bodies = new HashMap<>();
+
+    /**
+     * How big a figure is, so that a row of them is not all of one height: small animals grow until one can see them,
+     * and of the others some are children and some are giants.
+     */
+    public static double size(String look) {
+        String id = look.toLowerCase(Locale.ROOT).replace("minecraft:", "");
+        return switch (id) {
+            case "frog", "axolotl", "bee", "allay", "vex", "endermite", "silverfish", "bat", "cod", "salmon", "tropical_fish", "pufferfish", "tadpole" -> 1.8;
+            case "parrot", "rabbit", "chicken", "cat", "ocelot", "fox", "armadillo" -> 1.6;
+            case "turtle", "cave_spider", "wolf", "pig", "snow_golem" -> 1.35;
+            case "villager", "skeleton", "blaze" -> 0.8;
+            case "pillager", "zombie", "husk", "drowned", "witch", "piglin" -> 0.95;
+            case "vindicator", "stray", "sheep", "cow", "mooshroom", "goat" -> 1.15;
+            case "evoker", "illusioner", "piglin_brute", "breeze" -> 1.35;
+            case "wither_skeleton" -> 1.1;
+            case "ravager", "ghast", "hoglin", "zoglin", "sniffer", "camel" -> 0.8;
+            default -> 1;
+        };
+    }
 
     /** The kind of mob a word names, or null when it can't be a figure here. */
     public static EntityType look(String word) {
@@ -71,7 +101,7 @@ public final class HubFigures {
             World world = w.at().getWorld();
             if (world == null || !world.isChunkLoaded(w.at().getBlockX() >> 4, w.at().getBlockZ() >> 4)) continue;
             Shown s = shown.get(w.key());
-            if (s != null && (!w.at().equals(s.at) || !java.util.Objects.equals(w.look(), s.look))) {
+            if (s != null && (!w.at().equals(s.at) || !java.util.Objects.equals(w.look(), s.look) || w.size() != s.size)) {
                 remove(w.key());
                 s = null;
             }
@@ -79,15 +109,19 @@ public final class HubFigures {
                 s = new Shown();
                 s.at = w.at();
                 s.look = w.look();
+                s.size = w.size();
                 shown.put(w.key(), s);
             }
             if (w.look() != null && (s.body == null || !s.body.isValid())) {
                 if (s.body != null) bodies.remove(s.body.getUniqueId());
                 s.body = body(w);
-                if (s.body != null) bodies.put(s.body.getUniqueId(), w.key());
+                if (s.body != null) {
+                    bodies.put(s.body.getUniqueId(), w.key());
+                    s.tall = s.body.getHeight() * grow(s.body, w.size());
+                }
             }
             if (s.label == null || !s.label.isValid()) {
-                double up = s.body == null ? 0 : s.body.getHeight() + 0.3;
+                double up = s.body == null ? 0 : s.tall + 0.3;
                 s.label = world.spawn(w.at().clone().add(0, up, 0), TextDisplay.class);
                 s.label.setPersistent(false);
                 s.label.setBillboard(Display.Billboard.CENTER);
@@ -99,6 +133,15 @@ public final class HubFigures {
                 s.label.text(LegacyComponentSerializer.legacySection().deserialize(w.text()));
             }
         }
+    }
+
+    /** @return what it became, 1 where Minecraft can't do it */
+    private static double grow(LivingEntity e, double size) {
+        org.bukkit.attribute.Attribute scale = ServerCompat.attribute("scale");
+        org.bukkit.attribute.AttributeInstance own = scale == null ? null : e.getAttribute(scale);
+        if (own == null) return 1;
+        own.setBaseValue(size);
+        return size;
     }
 
     private static LivingEntity body(Wanted w) {

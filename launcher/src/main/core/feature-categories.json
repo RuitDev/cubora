@@ -72,8 +72,8 @@
     {"id":"mines","name":"Prison mines","text":"Mines that refill, and ranks to climb: /mine.","later":true},
     {"id":"hub","name":"Lobby","text":"A village where players choose where to go: /hub.","later":true}
   ]},
-  {"id":"games","name":"Games and fun","text":"Minigames, events, pranks and your own sounds.", "features": [
-    {"id":"arenas","name":"Minigames","text":"Duels, bridge, spleef, TNT run and more: /arena, /duels."},
+  {"id":"games","name":"Games and fun","text":"Duels, events, pranks and your own sounds.", "features": [
+    {"id":"arenas","name":"Duels","text":"One against one, Bridge, Fireball, Spleef, TNT Run and team fights: /duels."},
     {"id":"sheep","name":"Hide among the sheep","text":"Look like a sheep and don't get found: /sheep."},
     {"id":"gameevents","name":"Events","text":"Tournaments, treasure hunts and bosses: /gameevent."},
     {"id":"sounds","name":"Own sounds","text":"Players hear sounds you recorded, such as your own oink. Record them from the Worlds page."},

@@ -127,6 +127,8 @@ public final class PersonalData {
             delete("mc_crate_keys", "Crate keys").mc("uuid"),
             delete("mc_backpacks", "Backpack").mc("uuid").hide("items"),
             delete("mc_player_prefs", "What you switched off in /settings").mc("uuid"),
+            delete("mc_player_saves", "Your own kits and hotbars").mc("uuid"),
+            delete("mc_play_records", "Your records in Parkour and Crystal Chaos").mc("uuid"),
             delete("mc_deliveries", "Items waiting in /collect").mc("uuid").hide("item"),
             delete("mc_daily_claims", "Daily rewards").mc("uuid"),
             delete("mc_play_rewards", "Rewards from matches, events and bundles").mc("uuid").hide("reward"),

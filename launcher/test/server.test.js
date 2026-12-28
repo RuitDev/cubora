@@ -131,11 +131,11 @@ test('the setup becomes work for the first start, from plain vanilla', () => {
   assert.throws(() => server.plan({ ...options, worlds: [{ kind: 'x' }] }), /Unknown kind/);
 });
 
-test('days, plots, minigames and a seed from the setup reach the server', () => {
+test('days, plots and a seed from the setup reach the server', () => {
   const launcher = launcherIn(temporary());
   const server = launcher.adopt(launcher.store.add({}));
   const options = { root: temporary(), version: '1.21.11', name: 'Mine', maxPlayers: 5, difficulty: 'easy', whitelist: true, memoryMb: 2048, eula: true };
-  const plan = server.plan({ ...options, seed: '  my §seed ', games: ['duels'], plotLimit: 25, worlds: [{ kind: 'plots' }], antiCheat: true, rules: { opens: { nether: 2880, end: -1, elytra: -1, diamond: 45 }, limits: { armor: 'diamond', enchants: { protection: 2, sharpness: 5 } } } });
+  const plan = server.plan({ ...options, seed: '  my §seed ', plotLimit: 25, worlds: [{ kind: 'plots' }], antiCheat: true, rules: { opens: { nether: 2880, end: -1, elytra: -1, diamond: 45 }, limits: { armor: 'diamond', enchants: { protection: 2, sharpness: 5 } } } });
   const { pendingSettings: set } = plan;
   assert.deepEqual([set['unlocks.enabled'], set['unlocks.nether-day'], set['unlocks.elytra-day'], set['unlocks.iron-day']], ['on', '3', '0', '1']);
   assert.deepEqual([set['mainrules.end'], set['unlocks.end-day']], ['off', '1'], 'a closed End is one switch, not two');
@@ -144,7 +144,6 @@ test('days, plots, minigames and a seed from the setup reach the server', () => 
   assert.equal(plan.antiCheat, true);
   assert.throws(() => server.plan({ ...options, rules: { opens: { iron: 7 } } }), /Unknown setting/);
   assert.equal(set['plots.limit'], '25');
-  assert.equal(plan.pendingArenas, 'duel,sumo');
   assert.equal(plan.settings['level-seed'], 'my seed');
   assert.equal(server.plan({ ...options, rules: { opens: {}, limits: {} } }).pendingSettings['unlocks.enabled'], undefined);
 });

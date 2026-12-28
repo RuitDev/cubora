@@ -4,6 +4,7 @@ import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.SavedLocation;
 import com.mcserver.discordbot.game.audit.AuditLog;
+import com.mcserver.discordbot.game.loadout.KitEditor;
 import com.mcserver.discordbot.game.combat.OldCombatModule;
 import com.mcserver.discordbot.game.group.AskLimits;
 import com.mcserver.discordbot.game.group.Clickable;
@@ -95,6 +96,10 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
     private BukkitTask ticker;
     private BukkitTask clock;
     private final Duels menuDuels;
+    private final Grounds grounds;
+    /** The maps of the arenas that belong to the lobby of the duels, by the arena's id. */
+    private final Map<Long, DuelGround> readyMade = new HashMap<>();
+    private static final long READY = -1000;
     /** 1.8 fighting for whoever picked it in /duels. */
     private final OldCombatModule oldFighting;
 
@@ -113,7 +118,8 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         this.audit = audit;
         this.blocks = new BlockJobs(plugin);
         this.busyElsewhere = busyElsewhere;
-        this.menuDuels = new Duels(plugin, this, settings);
+        this.grounds = new Grounds(plugin, db);
+        this.menuDuels = new Duels(plugin, this, settings, grounds);
         this.oldFighting = OldCombatModule.forMatches(plugin, settings);
         keeper.lands((p, to) -> {
             Match m = matchOf(p.getUniqueId());
@@ -146,7 +152,9 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
 
     public void start() {
         arenas.clear();
+        readyMade.clear();
         for (Arena a : store.load()) arenas.put(a.id, a);
+        grounds.start();
         for (long id : store.dirty()) if (arenas.get(id) != null && arenas.get(id).floor != null) repair(arenas.get(id));
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (Match m : List.copyOf(matches.values())) m.tick();
@@ -164,6 +172,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         for (Match m : List.copyOf(matches.values())) m.callOff("arenas were switched off");
         matches.clear();
         menuDuels.stop();
+        grounds.stop();
         oldFighting.stop();
         keeper.releaseAll();
         blocks.stop();
@@ -172,6 +181,58 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         working.clear();
         reserved.clear();
         duels.clear();
+    }
+
+    /** The lobby of the duels is open: every game that needs no map of the owner's gets a ready-made one there. */
+    public void lobby(World world) {
+        if (arenas.containsKey(READY)) return;
+        grounds.prepare(world, 0);
+        for (GameKind game : GameKind.values()) {
+            com.mcserver.discordbot.game.scene.Maps map = DuelGround.kind(game);
+            Arena a = new Arena(READY - game.ordinal(), game.label, game);
+            a.world = world.getName();
+            arenas.put(a.id, a);
+            if (map == null) continue;
+            grounds.need(world, map, DuelGround.ARENAS + game.ordinal(), false, ground -> {
+                if (arenas.get(a.id) != a) return;
+                ground.setUp(a, world.getName());
+                readyMade.put(a.id, ground);
+                a.open = true;
+            });
+        }
+        grounds.prepare(world, 1);
+        grounds.prepare(world, 2);
+    }
+
+    private com.mcserver.discordbot.game.loadout.Loadouts loadouts;
+
+    /** @param loadouts how players sort the items of the kits */
+    public void loadouts(com.mcserver.discordbot.game.loadout.Loadouts loadouts) {
+        this.loadouts = loadouts;
+    }
+
+    com.mcserver.discordbot.game.loadout.Loadouts loadouts() {
+        return loadouts;
+    }
+
+    /** Every kit whose order can be changed. */
+    public List<KitEditor.Kit> kits() {
+        List<KitEditor.Kit> out = new ArrayList<>();
+        if (menuDuels.kits()) {
+            for (DuelKit k : DuelKit.values()) {
+                if (k.items(false).isEmpty()) continue;
+                out.add(new KitEditor.Kit(k.layout(k.style == DuelKit.Style.OLD), k.label, k.icon, p -> k.give(p, k.style == DuelKit.Style.OLD)));
+                if (!k.layout(true).equals(k.layout(false))) out.add(new KitEditor.Kit(k.layout(true), k.label + ", 1.8 combat", k.icon, p -> k.give(p, true)));
+            }
+        }
+        if (menuDuels.bridges()) out.add(new KitEditor.Kit(Duels.BRIDGE, "Bridge", Material.RED_WOOL, p -> Bridge.outfit(p, null, false, 0)));
+        if (menuDuels.fireballs()) for (FireKit f : FireKit.values()) out.add(new KitEditor.Kit(f.id(), f == FireKit.values()[0] ? "Fireball" : "Fireball: " + f.label, f.icon, p -> Bridge.outfit(p, f, false, 0)));
+        if (Arrays.stream(GameKind.values()).anyMatch(g -> g.fights() && g != GameKind.DUEL && on(g))) out.add(new KitEditor.Kit("arena", "Team games", Material.IRON_SWORD, Match::plain));
+        return out;
+    }
+
+    private static boolean readyMade(Arena a) {
+        return a.id < 0;
     }
 
     /** A crash left holes in this floor. The arena opens again when it is whole. */
@@ -272,6 +333,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
     /** Why this player can't start a match right now, or null. */
     public String refusal(Player p) {
         if (keeper.busy(p) || matchOf(p.getUniqueId()) != null) return "You are already in an arena.";
+        if (menuDuels.starting(p.getUniqueId())) return "Your match is about to start.";
         if (p.isDead()) return "You are dead right now.";
         if (!p.hasPermission(PLAY)) return "You don't have permission to play in arenas.";
         return busyElsewhere.apply(p);
@@ -297,10 +359,13 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
     private Match play(Arena a, List<Player> players, Long eventId, Consumer<Match.Result> done, Consumer<Player> outfit, DuelKit kit, DuelGround ground) {
         for (Player p : players) unqueue(p.getUniqueId());
         starting.remove(a.id);
+        DuelGround changed = a.game.breaksFloor() ? readyMade.get(a.id) : null;
+        if (changed != null) grounds.spoil(changed);
         Match match = new Match(a, Bukkit.getWorld(a.world), eventId, keeper, new Match.Rules((int) settings.getInt("arenas.countdown-seconds"),
                 (int) settings.getInt("arenas.hide-seconds"), (int) settings.getInt("arenas.respawn-seconds"), (int) settings.getInt("arenas.flag-return-seconds"),
                 settings.getBoolean("arenas.watch-after-out")), this::together, result -> {
             matches.remove(a.id);
+            if (changed != null) grounds.whole(changed);
             if (a.game.breaksFloor()) db.async(() -> store.dirty(a.id, false));
             if (result.decided()) finished(result);
             if (done != null) done.accept(result);
@@ -308,6 +373,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         matches.put(a.id, match);
         match.outfit = outfit;
         match.duel = kit;
+        match.sort = p -> loadouts.arrange(p, "arena");
         match.ground = ground;
         if (a.game.breaksFloor()) db.async(() -> store.dirty(a.id, true));
         match.prepare(players);
@@ -337,7 +403,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         });
         if (r.eventId() == null && !winners.isEmpty() && settings.getBoolean("arenas.announce")) {
             var news = net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection().deserialize(
-                    "§8[§b" + r.arena().game.label + "§8] §f" + String.join(", ", winners.stream().map(r.names()::get).toList()) + " §7won in " + r.arena().name + ".");
+                    "§8[§b" + r.arena().game.label + "§8] §f" + String.join(", ", winners.stream().map(r.names()::get).toList()) + " §7won" + (readyMade(r.arena()) ? "." : " in " + r.arena().name + "."));
             // Those who played know already.
             for (Player p : Bukkit.getOnlinePlayers()) if (!r.names().containsKey(p.getUniqueId())) p.sendMessage(news);
         }
@@ -418,7 +484,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
             return;
         }
         if (!usable(a)) {
-            Msg.err(p, a.name + " is closed right now.");
+            Msg.err(p, a.name + (readyMade(a) ? " is still being built. Try again in a moment." : " is closed right now."));
             return;
         }
         if (reserved.contains(a.id)) {
@@ -432,11 +498,11 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         unqueue(p.getUniqueId());
         queue.join(p.getUniqueId(), a.id);
         int n = queue.size(a.id);
-        Msg.ok(p, "You are in the line for " + a.name + " (" + a.game.label + "), " + n + " waiting" + (n < a.min ? ", " + (a.min - n) + " more needed." : "."));
+        Msg.ok(p, "You are in the line for " + a.name + (readyMade(a) ? ", " : " (" + a.game.label + "), ") + n + " waiting" + (n < a.min ? ", " + (a.min - n) + " more needed." : "."));
         for (UUID u : queue.waiting(a.id)) if (!u.equals(p.getUniqueId())) tell(u, p.getName() + " joined the line for " + a.name + " (" + n + ").");
         if (n == 1 && a.min > 1 && settings.getBoolean("arenas.announce")) {
             for (Player other : Bukkit.getOnlinePlayers()) {
-                if (other != p && refusal(other) == null) Msg.info(other, p.getName() + " is waiting to play " + a.game.label + ". Join with /arena join " + a.name);
+                if (other != p && refusal(other) == null) Clickable.button(other, p.getName() + " is waiting to play " + a.game.label + ".", "[Join]", "/arena join " + word(a));
             }
         }
     }
@@ -448,13 +514,27 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         GameKind game = GameKind.find(text);
         if (game == null) return null;
         return openFor(game).stream().filter(a -> !reserved.contains(a.id))
-                .max(Comparator.comparing((Arena a) -> queue.size(a.id) < a.max).thenComparing(this::isFree).thenComparingInt(a -> queue.size(a.id)).thenComparing(a -> -a.id))
+                .max(Comparator.comparing((Arena a) -> queue.size(a.id) < a.max).thenComparing(a -> !a.name.startsWith("hub_")).thenComparing(this::isFree).thenComparingInt(a -> queue.size(a.id)).thenComparing(a -> !readyMade(a)).thenComparing(a -> -a.id))
                 .orElse(null);
     }
 
     private Arena named(String name) {
-        for (Arena a : arenas.values()) if (a.name.equalsIgnoreCase(name)) return a;
+        for (Arena a : arenas.values()) if (!readyMade(a) && a.name.equalsIgnoreCase(name)) return a;
         return null;
+    }
+
+    /** The match of the arena called this, or one of the game called this. */
+    private Match matchIn(String name) {
+        Arena a = named(name);
+        if (a != null) return matches.get(a.id);
+        GameKind game = GameKind.find(name);
+        for (Match m : matches.values()) if (game != null && m.arena.game == game) return m;
+        return null;
+    }
+
+    /** What to type to join it. */
+    private static String word(Arena a) {
+        return readyMade(a) ? a.game.id() : a.name;
     }
 
     // ---- commands
@@ -525,8 +605,8 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
     }
 
     private void watch(Player p, String name) {
-        Arena a = named(name);
-        Match m = a == null ? null : matches.get(a.id);
+        Match m = matchIn(name);
+        Arena a = m == null ? named(name) : m.arena;
         String no = refusal(p);
         if (m == null || m.phase() == Match.Phase.PREPARING || m.phase() == Match.Phase.OVER) Msg.err(p, a == null ? "Usage: /arena watch <arena>" : "Nobody is playing in " + a.name + " right now.");
         else if (no != null) Msg.err(p, no);
@@ -547,6 +627,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
 
     private List<Arena> sorted() {
         List<Arena> all = new ArrayList<>(arenas.values());
+        all.removeIf(a -> readyMade(a) && !a.open);
         all.sort(Comparator.comparing((Arena a) -> a.game).thenComparing(a -> a.name.toLowerCase(Locale.ROOT)));
         return all;
     }
@@ -708,7 +789,8 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
             else make(p, p.getWorld(), name, game, a -> Msg.ok(p, "Made " + a.name + ". Next: " + String.join(", ", a.missing()) + ". Use /arena edit " + a.name + " <what>, then /arena open " + a.name + "."));
             return;
         }
-        Arena a = named(name);
+        Match there = sub.equals("stop") || sub.equals("info") ? matchIn(name) : null;
+        Arena a = there == null ? named(name) : there.arena;
         if (a == null) {
             Msg.err(sender, "Usage: /arena " + sub + " <arena>" + (name.isEmpty() ? "" : ". There is no arena called " + name + "."));
             return;
@@ -787,6 +869,21 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
 
     public int playing(GameKind game) {
         return matches.values().stream().filter(m -> m.arena.game == game).mapToInt(Match::playing).sum();
+    }
+
+    /** Players in a duel with this kit, or with any for null. */
+    int dueling(DuelKit kit) {
+        return matches.values().stream().filter(m -> m.duel != null && (kit == null || m.duel == kit)).mapToInt(Match::playing).sum();
+    }
+
+    /** @param way takes a player to the lobby of the duels; false when there is none or they are there already */
+    public void lobbyWay(java.util.function.Predicate<Player> way) {
+        menuDuels.lobby(way);
+    }
+
+    /** Whether the owner of an older version had arenas built beside the lobby. */
+    public boolean hasHubArenas() {
+        return arenas.values().stream().anyMatch(a -> a.name.startsWith("hub_"));
     }
 
     /** Games that are switched on, have no arena yet and can be built without a map of one's own. */

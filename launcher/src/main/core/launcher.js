@@ -180,7 +180,6 @@ class Launcher extends EventEmitter {
       categories: categories.list,
       modeCategories: worlds.CATEGORIES,
       worldKinds: worlds.KINDS.filter((one) => !one.retired),
-      games: worlds.GAMES.map(({ id, name, text }) => ({ id, name, text })),
       worldExtras: worlds.EXTRAS,
       gear: { stages: gear.STAGES, waits: gear.WAITS, tiers: gear.TIERS, enchants: gear.ENCHANTS },
       twists: worlds.TWISTS,

@@ -39,7 +39,6 @@
 - **Give food** fills the hunger bar and keeps it full for a while.
 - New for each player and for everyone together: give things, effects, a big text, and all the pranks. New in the world tab: the rules with several choices. New in the players tab: who may join.
 - Far fewer messages in the game: operators no longer read every command of the launcher and the phone in the chat, and the countdown to a restart is two titles instead of five messages.
-## Unreleased
 
 ### Launcher
 - **Look at a server** by its address, and ask its owner for access. The owner compares eight digits and chooses what you may do, on the Players page.
@@ -73,6 +72,15 @@
 - Menus stand in the middle of the screen. Only one rank stands before a name.
 - The sidebar has the name of the server at the top.
 - `/unlock` works like `/unlocks`.
+
+### Duels, parkour and Crystal Chaos
+- **Duels** replaces the minigames: one lobby with a figure for every game (1v1 with kits, Bridge, Fireball, Sumo, Spleef, TNT Run, free-for-all, team fights, Capture the Flag). `/duels` takes you there. Every map is new, in several looks.
+- **Crystal Chaos**, a new mode: jump into the hole and fight everyone with crystals, mace, elytra and totems. After a death you drop in again.
+- **Parkour** is a world with four ready courses, checkpoints and best times. **Endless Parkour** is a mode of its own next to it.
+- `/kiteditor`: sort the items and the hotbar of every kit, and make three kits of your own.
+- `playerdata export` and `playerdata import` in the console take a player's kits, hotbars and settings to another server.
+- The figures in the lobby come in different sizes (Minecraft 1.20.5 and newer).
+- Existing servers: a parkour world from before gets Endless Parkour next to it, and arenas beside the lobby get the lobby of the duels, at the first start.
 
 ## [1.0.0-beta.11] - 2026-12-27
 

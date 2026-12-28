@@ -10,7 +10,7 @@ import java.util.Map;
  * A box of blocks to draw in, in the words of {@code /setblock}. Pure. Blocks are placed without updates later, so
  * {@link #join()} works out what the game would: which way fences, walls and panes connect and how stairs turn corners.
  */
-final class HubCanvas {
+public final class HubCanvas {
 
     private static final String[] SIDES = {"north", "east", "south", "west"};
     private static final int[][] STEPS = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
@@ -20,12 +20,12 @@ final class HubCanvas {
             "dandelion", "poppy", "daisy", "bluet", "cornflower", "tulip", "allium", "stem", "mushroom", "barrier", "sugar_cane", "stonecutter", "grindstone", "cobweb", "anvil", "lilac", "peony",
             "rose_bush", "sunflower", "dead_bush", "farmland", "dirt_path", "composter", "cauldron"};
 
-    final int minX, minY, minZ, sizeX, sizeY, sizeZ;
+    public final int minX, minY, minZ, sizeX, sizeY, sizeZ;
     private final short[] cells;
     private final List<String> names = new ArrayList<>();
     private final Map<String, Short> index = new HashMap<>();
 
-    HubCanvas(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+    public HubCanvas(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
         this.minX = minX;
         this.minY = minY;
         this.minZ = minZ;
@@ -44,13 +44,13 @@ final class HubCanvas {
     }
 
     /** The block at a place, or null for air and for everything outside the box. */
-    String at(int x, int y, int z) {
+    public String at(int x, int y, int z) {
         int i = cell(x, y, z);
         return i < 0 ? null : names.get(cells[i]);
     }
 
     /** Puts a block, or air for null. Outside the box nothing happens. */
-    void set(int x, int y, int z, String block) {
+    public void set(int x, int y, int z, String block) {
         int i = cell(x, y, z);
         if (i < 0) return;
         if (block == null) {
@@ -67,17 +67,17 @@ final class HubCanvas {
     }
 
     /** Puts a block only where nothing is yet. */
-    void add(int x, int y, int z, String block) {
+    public void add(int x, int y, int z, String block) {
         if (at(x, y, z) == null) set(x, y, z, block);
     }
 
-    void fill(int x1, int y1, int z1, int x2, int y2, int z2, String block) {
+    public void fill(int x1, int y1, int z1, int x2, int y2, int z2, String block) {
         for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
             for (int y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) set(x, y, z, block);
         }
     }
 
-    int count() {
+    public int count() {
         int n = 0;
         for (short c : cells) if (c != 0) n++;
         return n;
@@ -85,7 +85,7 @@ final class HubCanvas {
 
     // ---- chance that is the same every time
 
-    static double chance(int x, int y, int z) {
+    public static double chance(int x, int y, int z) {
         long h = x * 73856093L ^ y * 19349663L ^ z * 83492791L;
         h = (h ^ (h >>> 13)) * 0x5bd1e9955bd1e995L;
         h ^= h >>> 29;
@@ -95,7 +95,7 @@ final class HubCanvas {
     }
 
     /** Smooth hills between 0 and 1. */
-    static double noise(double x, double z) {
+    public static double noise(double x, double z) {
         int ix = (int) Math.floor(x);
         int iz = (int) Math.floor(z);
         double fx = x - ix;
@@ -108,12 +108,12 @@ final class HubCanvas {
     }
 
     /** Hills with smaller hills on them, between 0 and 1. */
-    static double hills(double x, double z) {
+    public static double hills(double x, double z) {
         return noise(x, z) * 0.6 + noise(x * 2.1 + 40, z * 2.1) * 0.27 + noise(x * 4.3, z * 4.3 + 70) * 0.13;
     }
 
     /** One of the names; the same place always gets the same one. A name that is given twice comes twice as often. */
-    static String pick(int x, int y, int z, String... from) {
+    public static String pick(int x, int y, int z, String... from) {
         return from[(int) (chance(x, y, z) * from.length)];
     }
 
@@ -131,14 +131,14 @@ final class HubCanvas {
         return otherwise;
     }
 
-    static boolean full(String block) {
+    public static boolean full(String block) {
         if (block == null) return false;
         String n = name(block);
-        if (n.equals("mushroom_stem")) return true;
+        if (n.equals("mushroom_stem") || n.equals("crimson_stem") || n.equals("sea_lantern")) return true;
         return Arrays.stream(THIN).noneMatch(n::contains);
     }
 
-    void join() {
+    public void join() {
         for (int y = minY; y < minY + sizeY; y++) {
             for (int z = minZ; z < minZ + sizeZ; z++) {
                 for (int x = minX; x < minX + sizeX; x++) {

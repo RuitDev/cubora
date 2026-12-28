@@ -1211,7 +1211,22 @@ final class Migrations {
             ),
             // v29: every world has its own money, homes, trades and waiting items. What there was goes to the first world
             // where money is used; homes and chest shops belong to the world they stand in.
-            ownWorlds()
+            ownWorlds(),
+            // v30: what players save for themselves (kits, hotbars), and best times and most kills of the games Cubora builds
+            List.of(
+                    "CREATE TABLE mc_player_saves ("
+                            + " uuid TEXT NOT NULL,"
+                            + " key TEXT NOT NULL,"
+                            + " value TEXT NOT NULL,"
+                            + " PRIMARY KEY (uuid, key))",
+                    "CREATE TABLE mc_play_records ("
+                            + " game TEXT NOT NULL,"
+                            + " uuid TEXT NOT NULL,"
+                            + " name TEXT NOT NULL,"
+                            + " value INTEGER NOT NULL,"
+                            + " set_at INTEGER NOT NULL,"
+                            + " PRIMARY KEY (game, uuid))"
+            )
     );
 
     /** The world a player's money and items count for: its id, with the number of the round after it was started over. */

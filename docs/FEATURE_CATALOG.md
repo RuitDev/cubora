@@ -116,11 +116,11 @@ The modes themselves. Add them as worlds on the Worlds page.
 
 ## Games and fun
 
-Minigames, events, pranks and your own sounds.
+Duels, events, pranks and your own sounds.
 
 | Feature | What it does | Module |
 |---|---|---|
-| Minigames | Duels, bridge, spleef, TNT run and more: /arena, /duels. | `arenas` |
+| Duels | One against one, Bridge, Fireball, Spleef, TNT Run and team fights: /duels. | `arenas` |
 | Hide among the sheep | Look like a sheep and don't get found: /sheep. | `sheep` |
 | Events | Tournaments, treasure hunts and bosses: /gameevent. | `gameevents` |
 | Own sounds | Players hear sounds you recorded, such as your own oink. Record them from the Worlds page. | `sounds` |
