@@ -86,7 +86,7 @@ async function main() {
   await shot('widget-0-wallpaper');
   powershell('(New-Object -ComObject Shell.Application).MinimizeAll()');
   let opened = 0;
-  const launcher = { store: { data: { widget: { on: true } }, save() {} }, opened: null, installed: () => [] };
+  const launcher = { store: { data: { widget: { on: true, chosen: true } }, save() {} }, opened: null, installed: () => [] };
   const widget = new Widget({ launcher, showLauncher: () => { opened++; }, changed() {} });
   widget.apply();
   await sleep(3000);
