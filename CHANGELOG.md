@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- On the last setup step, how many can play and the memory are no longer hidden under **More options**, and an empty Minecraft name stands out.
+- **All servers** is easier to find in the menu.
+- The phone code on the Home page can be hidden again.
+
 ## [1.0.0-beta.14] - 2026-12-28
 
 Small things that make a new server easier. Still a **beta**: keep backups.

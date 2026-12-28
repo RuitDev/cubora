@@ -43,7 +43,8 @@ function phoneCard() {
 function homeCode() {
   const info = app.values.phone;
   if (!app.values.homeCode || !info?.pairing) return null;
-  return h('div', { id: 'home-code' }, pairPanel(info, phoneChange));
+  return h('div', { id: 'home-code' }, pairPanel(info, phoneChange),
+    h('div.row.end', h('button.small', { id: 'home-code-hide', onclick: () => { app.values.homeCode = false; render(); } }, 'Hide')));
 }
 
 async function phoneChange(event, ...request) {

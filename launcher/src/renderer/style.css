@@ -72,7 +72,8 @@ nav button[aria-current] { background: var(--raised); color: var(--text); font-w
 nav .count { color: var(--grass); }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; padding: 0 10px 16px; }
 .brand img { width: 36px; }
-nav button.switcher { background: var(--panel); border-radius: 6px; padding: 9px 12px; margin-bottom: 10px; color: var(--text); overflow-wrap: anywhere; }
+nav button.switcher { background: var(--panel); border: 2px solid var(--grass); border-radius: 6px; padding: 9px 12px; margin-bottom: 10px; color: var(--text); overflow-wrap: anywhere; }
+.field.owner.empty input { border: 2px solid var(--amber); }
 nav .switcher:hover { background: var(--raised); }
 nav .switcher .help { display: block; }
 .state { display: flex; align-items: center; gap: 8px; font-weight: 600; }
