@@ -2,8 +2,12 @@ package com.mcserver.discordbot.game.skin;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.destroystokyo.paper.profile.ProfileProperty;
+import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.util.Tasks;
 import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -12,6 +16,7 @@ import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.Plugin;
 
+import java.io.File;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -27,7 +32,7 @@ import java.util.concurrent.TimeoutException;
  * Alex. Here a player without a skin gets the one of the Minecraft account with the same name. Whoever has a skin
  * already, from a proxy or another plugin, keeps it. Only the look is taken: it proves nothing about who somebody is.
  */
-public final class SkinsModule implements Listener {
+public final class SkinsModule implements Listener, CommandExecutor {
 
     /** Plugins that look after skins themselves. */
     private static final List<String> OTHERS = List.of("SkinsRestorer", "SkinRestorer", "CustomSkinsManager", "SkinSystem");
@@ -42,6 +47,8 @@ public final class SkinsModule implements Listener {
     private final SkinSource source;
     private final Map<String, Kept> known = new ConcurrentHashMap<>();
     private ExecutorService asking;
+    /** What was found before, so a skin stays when Mojang does not answer or after a restart. Null without a folder. */
+    private SkinMemory memory;
 
     public SkinsModule(Plugin plugin) {
         this(plugin, new SkinSource());
@@ -53,6 +60,7 @@ public final class SkinsModule implements Listener {
     }
 
     public void start() {
+        if (plugin != null && plugin.getDataFolder() != null) memory = new SkinMemory(new File(plugin.getDataFolder(), "skins.yml"), plugin.getLogger());
         asking = Executors.newFixedThreadPool(2, work -> {
             Thread thread = new Thread(work, "Cubora-Skins");
             thread.setDaemon(true);
@@ -69,7 +77,7 @@ public final class SkinsModule implements Listener {
         return OTHERS.stream().anyMatch(Bukkit.getPluginManager()::isPluginEnabled);
     }
 
-    /** The skin of a name, asked once and then remembered for some hours. An answer that failed is asked for again. */
+    /** The skin of an account name, asked once and then remembered for some hours. An answer that failed is asked for again. */
     CompletableFuture<SkinSource.Skin> skin(String name) {
         long now = System.currentTimeMillis();
         if (known.size() > MOST_KEPT) known.values().removeIf(k -> k.skin().isDone());
@@ -88,33 +96,78 @@ public final class SkinsModule implements Listener {
         }).skin();
     }
 
+    /** The account whose skin this player wears: their own name, unless they chose another with /skin. */
+    private String account(String player) {
+        return memory == null ? player : memory.account(player);
+    }
+
     /** Not on the main thread. After password login, which decides which account a name is. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPreLogin(AsyncPlayerPreLoginEvent e) {
         if (Bukkit.getOnlineMode() || e.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) return;
         PlayerProfile profile = e.getPlayerProfile();
-        if (profile.hasTextures() || !SkinSource.possible(e.getName()) || others()) return;
+        String account = account(e.getName());
+        if (profile.hasTextures() || !SkinSource.possible(account) || others()) return;
+        SkinSource.Skin skin = SkinSource.Skin.NONE;
         try {
-            SkinSource.Skin skin = skin(e.getName()).get(PATIENCE, TimeUnit.SECONDS);
-            if (put(profile, skin)) e.setPlayerProfile(profile);
+            skin = skin(account).get(PATIENCE, TimeUnit.SECONDS);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
         } catch (TimeoutException | java.util.concurrent.ExecutionException | java.util.concurrent.RejectedExecutionException ignored) {
             // A look is no reason to keep anybody waiting.
         }
+        if (skin.value().isEmpty() && memory != null) skin = memory.skin(e.getName());
+        else if (memory != null) memory.keep(e.getName(), account, skin);
+        if (put(profile, skin)) e.setPlayerProfile(profile);
+    }
+
+    /** {@code /skin} looks the skin up again; {@code /skin <name>} wears the one of that Minecraft account from now on. */
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player p)) {
+            Msg.err(sender, "Only a player in the game has a skin.");
+            return true;
+        }
+        String account = args.length > 0 ? args[0] : account(p.getName());
+        if (args.length > 1 || !SkinSource.possible(account)) return false;
+        if (others()) {
+            Msg.err(p, "Another plugin looks after skins on this server.");
+            return true;
+        }
+        Kept before = known.get(account.toLowerCase(Locale.ROOT));
+        // Asked afresh, but not more than once a minute: Mojang stops answering a server that asks too often.
+        if (before != null && System.currentTimeMillis() - before.at() > TimeUnit.MINUTES.toMillis(1)) known.remove(account.toLowerCase(Locale.ROOT));
+        skin(account).whenComplete((skin, error) -> Tasks.sync(plugin, () -> {
+            if (!p.isOnline()) return;
+            if (error != null) Msg.err(p, "Mojang did not answer. Try again in a minute.");
+            else {
+                PlayerProfile profile = p.getPlayerProfile();
+                if (!put(profile, skin)) {
+                    Msg.err(p, "There is no Minecraft account with that name, so it has no skin.");
+                    return;
+                }
+                p.setPlayerProfile(profile);
+                if (memory != null) memory.keep(p.getName(), account, skin);
+                Msg.ok(p, "Your skin is on.");
+            }
+        }));
+        return true;
     }
 
     /** For an answer that took longer than the join. */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        if (Bukkit.getOnlineMode() || p.getPlayerProfile().hasTextures() || !SkinSource.possible(p.getName()) || others()) return;
-        Kept kept = known.get(p.getName().toLowerCase(Locale.ROOT));
+        String account = account(p.getName());
+        if (Bukkit.getOnlineMode() || p.getPlayerProfile().hasTextures() || !SkinSource.possible(account) || others()) return;
+        Kept kept = known.get(account.toLowerCase(Locale.ROOT));
         if (kept == null) return;
         kept.skin().thenAccept(skin -> Tasks.sync(plugin, () -> {
             if (!p.isOnline() || p.getPlayerProfile().hasTextures()) return;
             PlayerProfile profile = p.getPlayerProfile();
-            if (put(profile, skin)) p.setPlayerProfile(profile);
+            if (!put(profile, skin)) return;
+            p.setPlayerProfile(profile);
+            if (memory != null) memory.keep(p.getName(), account, skin);
         }));
     }
 

@@ -140,6 +140,7 @@ function render(fresh = false) {
   const logTop = log && log.scrollTop + log.clientHeight < log.scrollHeight - 40 ? log.scrollTop : null;
   page.replaceChildren(...[tourBar(), PAGES[app.page].draw()].filter(Boolean));
   drawWork();
+  if (typeof drawGuide === 'function') drawGuide();
   page.scrollTop = fresh === true ? 0 : top;
   if ($('log')) $('log').scrollTop = logTop ?? $('log').scrollHeight;
   if (focused && focused !== 'page' && fresh !== true) {
@@ -192,6 +193,11 @@ window.cubora.on('phone', (info) => {
 });
 window.cubora.on('record', (id) => { if (app.state?.sounds) recordAsked(id); });
 window.cubora.on('sound-turn', showTurn);
+window.cubora.on('update-by-itself', (on) => {
+  app.updatingLauncher = on;
+  app.progress = on ? { step: 'launcher' } : null;
+  drawWork();
+});
 window.cubora.on('sound-friends', (info) => {
   app.values.soundFriends = info;
   if (app.page === 'sounds') render();

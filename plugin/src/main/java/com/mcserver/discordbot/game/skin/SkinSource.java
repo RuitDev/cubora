@@ -22,6 +22,8 @@ class SkinSource {
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
     private static final Pattern ID = Pattern.compile("[0-9a-f]{32}");
     private static final String BY_NAME = "https://api.mojang.com/users/profiles/minecraft/";
+    /** The newer address of the same question, for when the first one does not answer. */
+    private static final String BY_NAME_TOO = "https://api.minecraftservices.com/minecraft/profile/lookup/name/";
     private static final String BY_ID = "https://sessionserver.mojang.com/session/minecraft/profile/";
     private static final Duration PATIENCE = Duration.ofSeconds(5);
 
@@ -34,7 +36,12 @@ class SkinSource {
 
     /** @throws IOException when Mojang does not answer or has been asked too often, so it is worth another try later */
     Skin find(String name) throws IOException, InterruptedException {
-        String account = get(BY_NAME + name);
+        String account;
+        try {
+            account = get(BY_NAME + name);
+        } catch (IOException e) {
+            account = get(BY_NAME_TOO + name);
+        }
         String id = account == null ? null : id(account);
         String profile = id == null ? null : get(BY_ID + id + "?unsigned=false");
         return profile == null ? Skin.NONE : skin(profile);

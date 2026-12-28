@@ -666,6 +666,10 @@ commands:
     description: "Hide among the sheep: look like one and don't get found"
     usage: "/sheep [join | leave | start [seekers] | stop]"
     permission: cubora.sheep
+  skin:
+    description: "Get your skin back on a server with online mode off"
+    usage: "/skin [minecraft name]"
+    permission: cubora.skin
   troll:
     description: "Harmless pranks on your friends"
     usage: "/troll [player|everyone] [prank|random|stop]"
@@ -968,6 +972,7 @@ permissions:
       cubora.manhunt.manage: true
       cubora.sheep: true
       cubora.sheep.manage: true
+      cubora.skin: true
       cubora.troll.exempt: false
       cubora.mainrules.bypass: false
       cubora.unlocks.bypass: false
@@ -1585,6 +1590,9 @@ permissions:
   cubora.sheep.manage:
     description: "Start and stop a round of hide among the sheep"
     default: op
+  cubora.skin:
+    description: "Choose and refresh your skin with /skin"
+    default: true
   cubora.troll:
     description: "Prank players with /troll, besides the owner of the server"
     default: false

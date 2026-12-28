@@ -54,6 +54,8 @@ function launcherPage() {
         id: `theme-${one.id}`, type: 'button', role: 'radio', 'aria-checked': String(one.id === preferences.theme), onclick: () => set({ theme: one.id }),
       }, one.name))),
       accentPicker(preferences.accent, set)),
+    h('div.panel.line', h('strong', 'Helper for a first server'),
+      h('button', { id: 'guide-again', onclick: () => { saveGuide({ off: false, seen: [], open: null }); go(app.state.open ? 'home' : startPage()); } }, 'Show it again')),
     widgetPanel(),
     trayPanel(preferences.tray, set),
     app.state.open && h('div.panel.line', h('strong', 'Tour of every page'),
