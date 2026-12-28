@@ -11,7 +11,7 @@ public enum WorldKind {
     LIFESTEAL("Lifesteal", "Survival where every kill takes a heart", "vindicator", "GOLDEN_APPLE", "hearts", false, true, Set.of("claims", "backpacks"), Map.of("pvp", "on")),
     HARDCORE("Hardcore", "Survival with only a few lives", "wither_skeleton", "WITHER_SKELETON_SKULL", "hardcore", false, true,
             Set.of("homes", "rtp", "backpacks", "economy", "kits", "rewards", "quests", "crates"), Map.of("difficulty", "hard")),
-    CRYSTAL("Crystal SMP", "Fight with crystals, trade, and grow rich", "evoker", "END_CRYSTAL", null, false, true, Set.of("claims", "protection", "sheep"), Map.of("pvp", "on"),
+    CRYSTAL("Crystal SMP", "Fight with crystals, trade, and grow rich", "evoker", "END_CRYSTAL", null, false, true, Set.of("claims", "protection", "sheep", "unlocks", "gearlimits"), Map.of("pvp", "on"),
             List.of("economy", "shop", "orders", "auction", "bounties", "homes", "tpa", "rtp", "trade", "combatlog", "clans")),
     CREATIVE("Creative", "Flat land where everyone builds freely", "llama", "BRICKS", null, true, false,
             Set.of("economy", "claims", "protection", "achievements", "kits", "rewards", "quests", "crates"), Map.of("pvp", "off", "monsters", "off", "mob-damage", "off", "always-day", "on", "clear-weather", "on")),
@@ -34,9 +34,9 @@ public enum WorldKind {
 
     /** Modules that make a mode of their own: in a new world only the one its kind needs is on. */
     static final Set<String> MODES = Set.of("hearts", "hardcore", "factions", "roleplay", "twists", "oneblock");
+    /** Gear that comes by day or has a limit makes no sense where it is free or a round is short. */
+    private static final Set<String> GEAR = Set.of("unlocks", "gearlimits");
     /** Where items are free these would turn them into money, or carry them into another world. */
-    /** Gear that comes by day makes no sense where it is free or a round is short. */
-    private static final String UNLOCKS = "unlocks";
     static final Set<String> NOT_WITH_FREE_ITEMS = Set.of("shop", "chestshops", "auction", "banknotes", "backpacks", "crates", "hearts", "hardcore");
 
     final String label;
@@ -91,7 +91,7 @@ public enum WorldKind {
     }
 
     boolean locked(String module) {
-        return ownItems() && (NOT_WITH_FREE_ITEMS.contains(module) || module.equals(UNLOCKS));
+        return ownItems() && (NOT_WITH_FREE_ITEMS.contains(module) || GEAR.contains(module));
     }
 
     static WorldKind find(String id) {

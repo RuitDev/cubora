@@ -1,7 +1,8 @@
 [
   {"id":"mainrules","name":"Main rules","text":"What you keep when you die, whether the Nether and the End are open, and gear that unlocks day by day.", "features": [
     {"id":"mainrules","name":"Keep inventory, Nether and End","text":"Decide whether players keep their items when they die, and open or close the Nether and the End: /keepinventory, /nether, /end.","later":true},
-    {"id":"unlocks","name":"Gear unlocks by day","text":"Diamond, netherite and the elytra unlock on later days, so nobody is far ahead of friends who play less. You choose the days: /unlocks.","later":true}
+    {"id":"unlocks","name":"Gear unlocks by day","text":"Diamond, netherite and the elytra unlock on later days, so nobody is far ahead of friends who play less. You choose the days: /unlocks.","later":true},
+    {"id":"gearlimits","name":"Gear limits","text":"The best armor and tools of your server, and how strong enchantments such as Protection and Sharpness may be.","later":true}
   ]},
   {"id":"basics","name":"Basics","text":"What most groups of friends want.", "features": [
     {"id":"homes","name":"Homes","text":"Save a place as your home and go back to it: /home."},

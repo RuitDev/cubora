@@ -577,6 +577,9 @@ public final class GameplayModule {
                 world -> worlds.off(world, "unlocks") || config.moduleOffInWorld(world, "unlocks"), matchKeeper::busy, worldExit);
         modules.bind("unlocks", listenerModule("unlocks", unlocks.listeners(), unlocks::start, unlocks::stop));
         bind("unlocks", "unlocks", unlocks);
+        com.mcserver.discordbot.game.unlock.GearLimitsModule gearLimits = new com.mcserver.discordbot.game.unlock.GearLimitsModule(plugin, settings,
+                world -> worlds.off(world, "gearlimits") || config.moduleOffInWorld(world, "gearlimits"), matchKeeper::busy);
+        modules.bind("gearlimits", listenerModule("gearlimits", gearLimits.listeners(), gearLimits::start, gearLimits::stop));
 
         com.mcserver.discordbot.game.skin.SkinsModule skins = new com.mcserver.discordbot.game.skin.SkinsModule(plugin);
         modules.bind("skins", listenerModule("skins", skins, skins::start, skins::stop));

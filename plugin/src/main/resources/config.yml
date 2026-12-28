@@ -560,6 +560,8 @@ gameplay:
     enabled: true              # /keepinventory, /nether and /end: whether players keep items, and whether those two are open
   unlocks:
     enabled: false             # /unlocks: diamond, netherite and the elytra unlock on later days; the days are in /settings
+  gearlimits:
+    enabled: false             # The best armor, tools and enchantments; the limits are in /settings
   arenas:
     enabled: false             # /arena, /duel and /duels: minigames, duels with kits, bridge practice
     # What the winner of a match gets: "<game or any> <reward>". Rewards: MONEY <amount>, ITEM <MATERIAL> <count>,

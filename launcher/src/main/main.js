@@ -164,6 +164,7 @@ const forServer = {
   checkUpdates: (server) => server.checkUpdates(),
   updatePaper: (server, version) => server.updatePaper(String(version)),
   updatePlugin: (server) => server.updatePlugin(),
+  setAntiCheat: (server, on) => server.setAntiCheat(on === true),
   setBedrock: (server, on) => server.setBedrock(on === true),
   connectBedrock: (server, text) => server.connectBedrock(String(text)),
   getAddress: (server) => launcher.friends.turnOn(server),

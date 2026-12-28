@@ -41,6 +41,14 @@ test('the widget shows the server that is on, and nothing secret', async () => {
   assert.equal((await widget.status(launcher(null, []))).name, null);
 });
 
+test('the widget is only off when somebody switched it off', () => {
+  const on = (saved, platform = 'win32') => widget.settings(saved, platform).on;
+  assert.deepEqual([on(undefined), on(undefined, 'linux')], [true, false]);
+  assert.equal(on({ on: false, x: 5 }), true, 'saved as off by an older launcher, when Windows had closed it');
+  assert.equal(on({ on: false, chosen: true }), false);
+  assert.equal(on({ on: true }, 'linux'), true);
+});
+
 test('takes away a wallpaper of beta 2, and only its own folder', () => {
   const parent = temporary();
   const folder = path.join(parent, 'cubora-widget');

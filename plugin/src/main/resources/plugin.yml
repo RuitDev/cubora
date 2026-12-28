@@ -946,6 +946,7 @@ permissions:
       cubora.troll.exempt: false
       cubora.mainrules.bypass: false
       cubora.unlocks.bypass: false
+      cubora.gearlimits.bypass: false
       cubora.sounds: true
       cubora.login.code: true
       cubora.arenas: true
@@ -1418,6 +1419,9 @@ permissions:
   cubora.unlocks.restart:
     description: "Start the days of a world again"
     default: op
+  cubora.gearlimits.bypass:
+    description: "Use gear and enchantments above the limit"
+    default: false
   cubora.unlocks.bypass:
     description: "Use gear before its day"
     default: false

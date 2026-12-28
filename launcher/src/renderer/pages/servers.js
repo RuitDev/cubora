@@ -69,15 +69,15 @@ async function removeServer({ id, name }, event) {
 
 function addPage() {
   const first = !app.state.servers.length;
-  const way = (id, picture, title, text, onclick) => h('button.choice', { id, onclick }, pixelIcon(picture), h('strong', title), h('span', text));
+  const way = (id, picture, title, text, onclick) => h('button.choice', { id, onclick }, h('span.big-glyph', glyph(picture)), h('strong', title), h('span', text));
   return h('section.welcome.start',
     h('img.logo', { src: 'logo.svg', alt: '' }),
     h('h1', first ? 'Run your own Minecraft server with friends' : 'Add a server'),
     h('div.choices.two',
-      way('choose-own', 'create', 'New server', 'On this computer, free.', () => startSetup()),
+      way('choose-own', 'server', 'New server', 'On this computer, free.', () => startSetup()),
       way('choose-import', 'folder', 'I already have a server', 'Bring in its worlds and plugins.', () => go('bring')),
-      way('choose-friend', 'friend', 'From a friend', 'Copy their setup, or run one together.', () => go('friend')),
-      way('choose-host', 'hosting', 'Hosting provider', 'Your server runs somewhere else.', () => go('hosting'))),
+      way('choose-friend', 'friends', 'From a friend', 'Copy their setup, or run one together.', () => go('friend')),
+      way('choose-host', 'skyblock', 'Hosting provider', 'Your server runs somewhere else.', () => go('hosting'))),
     !first && h('div.row', h('button', { id: 'back', onclick: () => go(startPage()) }, 'Back')),
     h('p.small.foot', link('project', 'Cubora is open source'), h('span', ' · '), h('span', 'Not an official Minecraft product')));
 }

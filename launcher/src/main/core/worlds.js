@@ -98,6 +98,9 @@ const EXTRAS = [
   ...['shop', 'orders', 'auction', 'crates'].map((id) => ({ id, not: FREE_ITEMS })),
 ];
 
+/** Switched on for a world where it is off by itself, when the setup asked for it. */
+const GEAR = ['unlocks', 'gearlimits'];
+
 /** The first world of a server has the id "survival", and the lobby its own. */
 const RESERVED = ['survival', 'lobby'];
 
@@ -139,6 +142,7 @@ function check({ kind, name, twists, features }) {
   const text = cleanName(name);
   const picked = twistList(twists);
   let extras = EXTRAS.filter((one) => !one.not.includes(kind) && Array.isArray(features) && features.includes(one.id)).map((one) => one.id);
+  if (kind === 'crystal' && Array.isArray(features)) extras.push(...GEAR.filter((id) => features.includes(id)));
   if (extras.includes('hearts')) extras = extras.filter((id) => id !== 'hardcore');
   return { kind, name: text, id: toId(text) || kind, ...(picked && { twists: picked }), ...(extras.length && { features: extras }) };
 }

@@ -12,6 +12,7 @@ const PAGE = path.join(__dirname, '..', 'widget', 'index.html');
 const PAGE_URL = pathToFileURL(PAGE).href;
 const SIZE = { width: 300, height: 262 };
 const EVERY = 5000;
+const BACK = 1000; // until it comes back after Windows closed it
 
 class Widget {
   /** @param {{ launcher: object, showLauncher: () => void, changed: (info: object) => void }} options */
@@ -29,11 +30,13 @@ class Widget {
     ipcMain.handle('widget:copy', own(async () => clipboard.writeText((await widget.status(this.launcher)).address || '')));
     ipcMain.handle('widget:show', own(showLauncher));
     ipcMain.handle('widget:words', own(() => this.launcher.words()));
+    // A screen that was unplugged or changed can leave it where nobody sees it.
+    for (const change of ['display-removed', 'display-metrics-changed']) screen.on(change, () => this.comeBack());
     ipcMain.handle('widget:hide', own(() => this.change({ on: false })));
   }
 
   get settings() {
-    return { on: process.platform === 'win32', onTop: false, x: null, y: null, ...this.launcher.store.data.widget };
+    return widget.settings(this.launcher.store.data.widget);
   }
 
   save(values) {
@@ -49,7 +52,7 @@ class Widget {
 
   change({ on, onTop }) {
     const values = {};
-    if (typeof on === 'boolean') values.on = on;
+    if (typeof on === 'boolean') Object.assign(values, { on, chosen: true });
     if (typeof onTop === 'boolean') values.onTop = onTop;
     this.save(values);
     this.apply();
@@ -61,9 +64,8 @@ class Widget {
   /** Opens or closes the window, as the settings say. */
   apply() {
     this.dropWallpapers();
-    const { on, onTop } = this.settings;
     // One that nobody switched on waits for the first server, or it would show nothing.
-    const chosen = this.launcher.store.data.widget?.on !== undefined;
+    const { on, onTop, chosen } = this.settings;
     if (on && !this.window && (chosen || this.launcher.installed().length)) this.open();
     if (!on && this.window) this.window.close();
     if (this.window) this.window.setAlwaysOnTop(onTop);
@@ -88,13 +90,19 @@ class Widget {
     this.launcher.store.save();
   }
 
-  /** The saved place, unless that screen is gone; then the top right corner. */
-  place() {
-    const { x, y } = this.settings;
+  /** The given place, unless that screen is gone; then the top right corner. */
+  place({ x, y } = this.settings) {
     const visible = x !== null && screen.getAllDisplays().some(({ workArea: a }) => x >= a.x - 100 && x < a.x + a.width - 100 && y >= a.y && y < a.y + a.height - 50);
     if (visible) return { x, y };
     const area = screen.getPrimaryDisplay().workArea;
     return { x: area.x + area.width - SIZE.width - 24, y: area.y + 24 };
+  }
+
+  comeBack() {
+    if (!this.window) return;
+    const [x, y] = this.window.getPosition();
+    const place = this.place({ x, y });
+    if (place.x !== x || place.y !== y) this.window.setPosition(place.x, place.y);
   }
 
   open() {
@@ -107,6 +115,7 @@ class Widget {
     });
     this.window = window;
     this.appeared = true;
+    const opened = Date.now();
     this.icons = desktop.attach(window);
     // Live wallpaper programs move the desktop's icons to another window when they start, and Explorer makes a new one when it restarts.
     this.timer = setInterval(() => { this.icons = desktop.attach(window, this.icons); }, EVERY);
@@ -119,6 +128,13 @@ class Widget {
     window.on('closed', () => {
       this.window = null;
       clearInterval(this.timer);
+      if (process.platform === 'win32') {
+        // Windows takes it along when the desktop it belongs to is made anew, for example by a live wallpaper program.
+        // Nobody asked for that, so it comes back. Waits longer when that keeps happening.
+        this.wait = Date.now() - opened > 60_000 ? BACK : Math.min((this.wait || BACK / 2) * 2, 60_000);
+        setTimeout(() => { if (!this.closing && !this.window && this.settings.on) this.open(); }, this.wait);
+        return;
+      }
       // Closed by the user (Alt+F4, for example): it stays off. Closed because the launcher closes: it stays on.
       // Which of the two it is shows a moment later.
       setTimeout(() => { if (!this.closing && !this.window && this.settings.on) this.change({ on: false }); }, 500);

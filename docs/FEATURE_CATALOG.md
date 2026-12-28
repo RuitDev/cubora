@@ -14,6 +14,7 @@ What you keep when you die, whether the Nether and the End are open, and gear th
 |---|---|---|
 | Keep inventory, Nether and End | Decide whether players keep their items when they die, and open or close the Nether and the End: /keepinventory, /nether, /end. | `mainrules` |
 | Gear unlocks by day | Diamond, netherite and the elytra unlock on later days, so nobody is far ahead of friends who play less. You choose the days: /unlocks. | `unlocks` |
+| Gear limits | The best armor and tools of your server, and how strong enchantments such as Protection and Sharpness may be. | `gearlimits` |
 
 ## Basics
 

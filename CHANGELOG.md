@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Launcher
+- The game modes, the menu, the setup and the settings have icons. They are green, or the colour you choose on the Launcher page.
+- The menu groups have an arrow that shows whether they are open.
+- **Anti-cheat** is one switch, in the setup and in Server settings: it adds GrimAC and hides ores from X-ray.
+- Gear can unlock after 10 minutes up to 14 days. **Recommended** opens iron at once, diamond on day 3 and netherite on day 7.
+- **Best gear allowed:** choose the best armor and tools, and how high Protection, Sharpness and other enchantments may go.
+- The Discord pages are green like the rest, only their buttons are blue. Back goes one step back instead of leaving the Discord part.
+- A new survival server starts with money, a starter kit, achievements and combat log protection; the other modes without money and kits.
+- Fixed: the desktop widget could disappear for good after Windows or a wallpaper program restarted the desktop.
+
+### Server
+- New feature `gearlimits`: the best gear and the highest enchantments, for the server or for one world.
+- `unlocks` also counts in minutes.
+
 ## [1.0.0-beta.11] - 2026-12-27
 
 A new setup, new menus, Crystal SMP and Parkour, and a Discord server that builds itself. Still a **beta**: keep backups.

@@ -70,6 +70,8 @@ function opensOn(id) {
   const module = app.state.features?.find((one) => one.id === 'unlocks');
   const setting = module && isOn(module) && module.settings.find((one) => one.key === `unlocks.${id}-day`);
   const day = setting ? Number(app.state.waitingSettings[setting.key] ?? setting.value) : 1;
+  const minutes = setting && Number(app.state.waitingSettings[`unlocks.${id}-minutes`] ?? module.settings.find((one) => one.key === `unlocks.${id}-minutes`)?.value);
+  if (day > 0 && minutes > 0) return `Opens after ${minutes < 60 ? `${minutes} minutes` : minutes === 60 ? '1 hour' : `${Math.round(minutes / 60)} hours`}.`;
   return day > 1 && `Opens on day ${day}.`;
 }
 
