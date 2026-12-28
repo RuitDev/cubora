@@ -71,6 +71,7 @@ public final class HelpTopics {
                     of("twists", "twist"),
                     of("oneblock", "oneblock"),
                     of("sheep", "sheep"),
+                    of("skins", "skin"),
                     of("troll", "troll"),
                     of("sounds", "sounds"),
                     of("gameevents", "gameevent"),

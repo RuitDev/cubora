@@ -601,6 +601,7 @@ public final class GameplayModule {
 
         com.mcserver.discordbot.game.skin.SkinsModule skins = new com.mcserver.discordbot.game.skin.SkinsModule(plugin);
         modules.bind("skins", listenerModule("skins", skins, skins::start, skins::stop));
+        bind("skin", "skins", skins);
 
         com.mcserver.discordbot.game.oneblock.OneBlockModule oneBlock = new com.mcserver.discordbot.game.oneblock.OneBlockModule(plugin, settings, worlds);
         worlds.oneBlockSpawn(oneBlock::spawn);
