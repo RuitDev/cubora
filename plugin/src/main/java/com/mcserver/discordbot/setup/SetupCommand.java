@@ -33,7 +33,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 /**
- * {@code /setup}: asks who the Discord server is for, how many people, what they use and how it should look, shows the
+ * {@code /setup}: asks who the Discord server is for, what goes into it and how it should look, shows the
  * result, and builds it. On a server that was set up before it opens on the preview, and every answer can be changed.
  *
  * Everyone in the channel sees the screen, but only the owner, Administrators and {@code server-admin.owner-user-ids}
@@ -162,15 +162,11 @@ public class SetupCommand extends ListenerAdapter implements BotCommand, SlashCa
         SetupChoices c = s.choices;
         CustomThemeEditor editor = s.editor;
         switch (action) {
-            case "who.friends" -> s.answered(c.withAudience(Blueprint.Audience.FRIENDS), SetupSession.Step.SIZE);
-            case "who.community" -> s.answered(c.withAudience(Blueprint.Audience.COMMUNITY), SetupSession.Step.SIZE);
-            case "who.fans" -> s.answered(c.withAudience(Blueprint.Audience.FANS), SetupSession.Step.SIZE);
-            case "size.small" -> s.answered(c.withSize(Blueprint.Size.SMALL), SetupSession.Step.USES);
-            case "size.medium" -> s.answered(c.withSize(Blueprint.Size.MEDIUM), SetupSession.Step.USES);
-            case "size.large" -> s.answered(c.withSize(Blueprint.Size.LARGE), SetupSession.Step.USES);
+            case "who.friends" -> s.answered(c.withAudience(Blueprint.Audience.FRIENDS), SetupSession.Step.USES);
+            case "who.community" -> s.answered(c.withAudience(Blueprint.Audience.COMMUNITY), SetupSession.Step.USES);
+            case "who.fans" -> s.answered(c.withAudience(Blueprint.Audience.FANS), SetupSession.Step.USES);
             case "uses-done" -> s.answered(c, SetupSession.Step.LOOK);
             case "back.who", "go.who" -> s.step = SetupSession.Step.WHO;
-            case "back.size", "go.size" -> s.step = SetupSession.Step.SIZE;
             case "back.uses", "go.uses" -> s.step = SetupSession.Step.USES;
             case "go.look" -> s.step = SetupSession.Step.LOOK;
             case "go.review" -> s.step = SetupSession.Step.REVIEW;
@@ -251,7 +247,8 @@ public class SetupCommand extends ListenerAdapter implements BotCommand, SlashCa
         if (s == null) return;
         synchronized (s) {
             switch (action(id)) {
-                case "uses" -> s.choices = s.choices.withUses(event.getValues());
+                case "uses" -> s.choices = s.choices.withPart(true, event.getValues());
+                case "extras" -> s.choices = s.choices.withPart(false, event.getValues());
                 case "look" -> s.answered(s.choices.withLook(event.getValues().get(0)), SetupSession.Step.REVIEW);
                 case "section" -> {
                     s.section = event.getValues().get(0);
@@ -399,7 +396,7 @@ public class SetupCommand extends ListenerAdapter implements BotCommand, SlashCa
             draft = runner.draft(guild, session.order());
         } catch (IllegalArgumentException e) {
             // The theme file is gone, or old renames clash with this theme: start this part over.
-            session.choices = new SetupChoices(session.choices.audience(), session.choices.size(), session.choices.uses(),
+            session.choices = new SetupChoices(session.choices.audience(), session.choices.uses(),
                     SetupChoices.DEFAULT_LOOK, Set.of(), Map.of());
             session.step = SetupSession.Step.LOOK;
             return screens.draw(session, null);

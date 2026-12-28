@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.orders;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.economy.EconomyStore;
 import com.mcserver.discordbot.game.progress.DeliveryStore;
@@ -22,11 +23,11 @@ public class OrderStore {
         public boolean ok() { return status == Status.OK; }
     }
 
-    public record Order(long id, UUID owner, String ownerName, String material, int wanted, int filled, long price) {
+    public record Order(long id, UUID owner, String ownerName, String material, int wanted, int filled, long price, String realm) {
         public int left() { return wanted - filled; }
     }
 
-    private static final String COLUMNS = "id, owner_uuid, owner_name, material, wanted, filled, price_cents";
+    private static final String COLUMNS = "id, owner_uuid, owner_name, material, wanted, filled, price_cents, realm";
 
     private final Database db;
     private final EconomyStore economy;
@@ -39,13 +40,13 @@ public class OrderStore {
     }
 
     private static Order map(java.sql.ResultSet r) throws java.sql.SQLException {
-        return new Order(r.getLong(1), UUID.fromString(r.getString(2)), r.getString(3), r.getString(4), r.getInt(5), r.getInt(6), r.getLong(7));
+        return new Order(r.getLong(1), UUID.fromString(r.getString(2)), r.getString(3), r.getString(4), r.getInt(5), r.getInt(6), r.getLong(7), r.getString(8));
     }
 
-    /** Open orders, the best paying first. */
+    /** Open orders of the world this is asked for, the best paying first. */
     public List<Order> open(int limit) {
-        return db.query("SELECT " + COLUMNS + " FROM mc_orders WHERE status = 'OPEN' ORDER BY price_cents DESC, id LIMIT ?",
-                OrderStore::map, limit);
+        return db.query("SELECT " + COLUMNS + " FROM mc_orders WHERE status = 'OPEN' AND realm = ? ORDER BY price_cents DESC, id LIMIT ?",
+                OrderStore::map, Realm.here(), limit);
     }
 
     public Order find(long id) {
@@ -57,7 +58,7 @@ public class OrderStore {
         long total = price * wanted;
         Result[] out = new Result[1];
         db.transaction(() -> {
-            Integer open = db.queryOne("SELECT COUNT(*) FROM mc_orders WHERE owner_uuid = ? AND status = 'OPEN'", r -> r.getInt(1), owner.toString());
+            Integer open = db.queryOne("SELECT COUNT(*) FROM mc_orders WHERE owner_uuid = ? AND realm = ? AND status = 'OPEN'", r -> r.getInt(1), owner.toString(), Realm.of(owner));
             if (open != null && open >= maxOpen) {
                 out[0] = new Result(Status.LIMIT, 0, 0);
                 return;
@@ -66,8 +67,8 @@ public class OrderStore {
                 out[0] = new Result(Status.INSUFFICIENT_FUNDS, 0, total);
                 return;
             }
-            db.update("INSERT INTO mc_orders(owner_uuid, owner_name, material, wanted, filled, price_cents, status, created_at)"
-                    + " VALUES (?,?,?,?,0,?,'OPEN',?)", owner.toString(), ownerName, material, wanted, price, now);
+            db.update("INSERT INTO mc_orders(owner_uuid, owner_name, material, wanted, filled, price_cents, status, created_at, realm)"
+                    + " VALUES (?,?,?,?,0,?,'OPEN',?,?)", owner.toString(), ownerName, material, wanted, price, now, Realm.of(owner));
             out[0] = new Result(Status.OK, wanted, total);
         });
         return out[0];
@@ -78,7 +79,7 @@ public class OrderStore {
         Result[] out = {new Result(Status.NOT_FOUND, 0, 0)};
         db.transaction(() -> {
             Order order = find(id);
-            if (order == null || offered <= 0) return;
+            if (order == null || offered <= 0 || !order.realm().equals(Realm.of(seller))) return;
             if (order.owner().equals(seller)) {
                 out[0] = new Result(Status.OWN_ORDER, 0, 0);
                 return;
@@ -89,7 +90,7 @@ public class OrderStore {
                 out[0] = new Result(Status.RECEIVER_FULL, 0, 0);
                 return;
             }
-            deliveries.add(order.owner(), DeliveryStore.plain(order.material(), n), "order #" + id, now);
+            Realm.run(order.realm(), () -> deliveries.add(order.owner(), DeliveryStore.plain(order.material(), n), "order #" + id, now));
             db.update("UPDATE mc_orders SET filled = filled + ?, status = CASE WHEN filled + ? >= wanted THEN 'DONE' ELSE status END WHERE id = ?",
                     n, n, id);
             out[0] = new Result(Status.OK, n, pay);
@@ -104,7 +105,7 @@ public class OrderStore {
             Order order = find(id);
             if (order == null) return;
             long back = order.price() * order.left();
-            if (back > 0 && !economy.depositWithin(order.owner(), back, "ORDER_REFUND", actor, "order #" + id).ok()) {
+            if (back > 0 && !Realm.in(order.realm(), () -> economy.depositWithin(order.owner(), back, "ORDER_REFUND", actor, "order #" + id)).ok()) {
                 out[0] = new Result(Status.RECEIVER_FULL, 0, 0);
                 return;
             }

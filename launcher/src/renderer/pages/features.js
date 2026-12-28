@@ -86,8 +86,10 @@ function settingRow(setting) {
   const waiting = app.state.waitingSettings[setting.key];
   const value = waiting ?? setting.value;
   const id = `set-${setting.key}`;
+  const { tiers } = app.state.gear;
   const change = (e) => changeFeature(setting.key, e.target.type === 'checkbox' ? e.target.checked : e.target.value);
   const control = setting.type === 'switch' ? toggle({ id, checked: value === 'on', label: setting.description, onchange: change })
+    : ['gearlimits.armor', 'gearlimits.tools'].includes(setting.key) ? select({ id, value: tiers.some((one) => one.id === value) ? value : 'netherite', options: tiers.map((one) => [one.id, one.name]), onchange: change })
     : h('input', { id, type: setting.type === 'number' ? 'number' : 'text', min: setting.min, max: setting.type === 'number' ? setting.max : undefined,
       maxLength: setting.type === 'text' ? setting.max : undefined, value, onchange: change });
   return h('label.line.setting', { title: setting.key }, h('span', setting.description, waiting !== undefined && h('span.tag', 'at the next start')), control);

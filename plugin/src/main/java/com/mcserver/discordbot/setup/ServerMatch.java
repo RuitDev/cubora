@@ -129,7 +129,7 @@ public final class ServerMatch implements SetupPlanner.Existing {
         }
         String plain = plain(name);
         for (Thing thing : server.things()) {
-            if (free(thing, type) && !plain.isEmpty() && (plain(thing.name()).equals(plain)
+            if (free(thing, type) && !plain.isEmpty() && (plain(thing.name()).equals(plain) || plain(thing.name()).equals(Blueprint.OLD_NAMES.get(key))
                     // The key is the usual English name. Not for categories and voice rooms: their keys are everyday words.
                     || (type == SetupPlanner.Type.TEXT || type == SetupPlanner.Type.ROLE) && plain(thing.name()).equals(key))) return thing;
         }

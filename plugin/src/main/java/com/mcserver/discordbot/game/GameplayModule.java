@@ -96,6 +96,7 @@ import com.mcserver.discordbot.game.util.PlayerDirectory;
 import com.mcserver.discordbot.game.worlds.FrontDoor;
 import com.mcserver.discordbot.game.worlds.WorldKeeper;
 import com.mcserver.discordbot.game.worlds.WorldStore;
+import com.mcserver.discordbot.game.worlds.WorldKind;
 import com.mcserver.discordbot.game.worlds.WorldsModule;
 import com.mcserver.discordbot.settings.CommandOwners;
 import com.mcserver.discordbot.settings.ModuleLifecycle;
@@ -148,10 +149,15 @@ public final class GameplayModule {
     private com.mcserver.discordbot.game.quests.QuestsModule quests;
     private IslandsModule islands;
     private MinesModule mines;
+    private com.mcserver.discordbot.game.scene.SceneBuilder scenes;
+    /** In a fight in Crystal Chaos. */
+    private java.util.function.Predicate<Player> chaosFight = p -> false;
     private WorldsModule worlds;
     private java.util.function.Predicate<Player> hunts = p -> false;
+    private com.mcserver.discordbot.game.admin.Crown crown;
     private com.mcserver.discordbot.game.custom.CustomWiring custom;
     private com.mcserver.discordbot.game.ops.OpsWiring ops;
+    private com.mcserver.discordbot.game.ops.AccessDoor access;
     /** What other plugins add. Without them it answers with nothing. */
     private final com.mcserver.discordbot.game.hook.Outside outside = new com.mcserver.discordbot.game.hook.Outside();
     private com.mcserver.discordbot.game.lang.LanguageModule language;
@@ -214,6 +220,8 @@ public final class GameplayModule {
         commandGate.shortList(() -> plugin.getConfig().getBoolean("gameplay.short-command-list", true));
         commandGate.worldRules((world, moduleId) -> config.moduleOffInWorld(world, moduleId));
         plugin.getServer().getPluginManager().registerEvents(commandGate, plugin);
+        Realm.via(db::async);
+        com.mcserver.discordbot.game.worlds.GoodStart.firstWorld(plugin);
         AuditLog audit = new AuditLog(db);
         if (recordNames) plugin.getServer().getPluginManager().registerEvents(new NameRecorder(), plugin);
 
@@ -242,6 +250,10 @@ public final class GameplayModule {
 
         // Homes
         HomeStore homes = new HomeStore(db);
+        Realm.onMove(id -> {
+            if (running("economy")) economy.reload(id);
+            if (running("homes")) homes.reload(id);
+        });
         modules.bind("homes", listenerModule("homes", new HomeLifecycle(homes),
                 () -> { for (Player online : Bukkit.getOnlinePlayers()) homes.loadAsync(online.getUniqueId()); },
                 () -> { for (Player online : Bukkit.getOnlinePlayers()) homes.unload(online.getUniqueId()); }));
@@ -385,6 +397,10 @@ public final class GameplayModule {
         bind("collect", null, deliveries);
         com.mcserver.discordbot.game.progress.Progression progression = new com.mcserver.discordbot.game.progress.Progression(
                 plugin, db, settings, economyStore, deliveryStore, config::currencySymbol);
+        com.mcserver.discordbot.game.level.LevelsModule levels = new com.mcserver.discordbot.game.level.LevelsModule(plugin, db);
+        modules.bind("levels", listenerModule("levels", levels, levels::start, levels::stop));
+        bind("level", "levels", levels);
+        progression.onCount(levels::counted);
 
         com.mcserver.discordbot.game.rewards.DailyCommand daily = new com.mcserver.discordbot.game.rewards.DailyCommand(
                 plugin, db, config, settings, new com.mcserver.discordbot.game.rewards.DailyStore(db, economyStore), progression);
@@ -406,7 +422,7 @@ public final class GameplayModule {
         modules.bind("orders", lifecycle(() -> { }, orders::clear));
         bind("order", "orders", orders);
 
-        com.mcserver.discordbot.game.veinminer.VeinMiner veinMiner = new com.mcserver.discordbot.game.veinminer.VeinMiner(settings);
+        com.mcserver.discordbot.game.veinminer.VeinMiner veinMiner = new com.mcserver.discordbot.game.veinminer.VeinMiner(plugin, settings);
         modules.bind("veinminer", listenerModule("veinminer", veinMiner, () -> { }, () -> { }));
 
         com.mcserver.discordbot.game.bounty.BountyModule bounties = new com.mcserver.discordbot.game.bounty.BountyModule(
@@ -533,11 +549,13 @@ public final class GameplayModule {
             String world = p.getWorld().getName();
             return running(module) && !world.equals(ModeWorlds.hub()) && !worlds.off(world, module) && !config.moduleOffInWorld(world, module) && !moneyOff.test(world, module);
         };
-        kitService.places(p -> worksHere.test(p, "kits") && worlds.itemsReady(p), worlds::inMain);
+        kitService.places(p -> worksHere.test(p, "kits") && worlds.itemsReady(p), worlds::inPrimary);
         daily.places(p -> worksHere.test(p, "rewards"));
         worldKeeper.onFirst((p, world) -> {
             if (running("kits")) kitService.begins(p, world);
         });
+        progression.countsFor(worlds::achieves);
+        plugin.getServer().getPluginManager().registerEvents(new com.mcserver.discordbot.game.progress.AdvancementGate(worlds::achievesIn), plugin);
         islands.moneyOff(p -> worlds.off(p.getWorld().getName(), "economy"));
         trades.apart(worlds::apart);
         warpCommands.worldSpawns(worlds::spawnFor, worlds::setSpawn);
@@ -577,6 +595,9 @@ public final class GameplayModule {
                 world -> worlds.off(world, "unlocks") || config.moduleOffInWorld(world, "unlocks"), matchKeeper::busy, worldExit);
         modules.bind("unlocks", listenerModule("unlocks", unlocks.listeners(), unlocks::start, unlocks::stop));
         bind("unlocks", "unlocks", unlocks);
+        com.mcserver.discordbot.game.unlock.GearLimitsModule gearLimits = new com.mcserver.discordbot.game.unlock.GearLimitsModule(plugin, settings,
+                world -> worlds.off(world, "gearlimits") || config.moduleOffInWorld(world, "gearlimits"), matchKeeper::busy);
+        modules.bind("gearlimits", listenerModule("gearlimits", gearLimits.listeners(), gearLimits::start, gearLimits::stop));
 
         com.mcserver.discordbot.game.skin.SkinsModule skins = new com.mcserver.discordbot.game.skin.SkinsModule(plugin);
         modules.bind("skins", listenerModule("skins", skins, skins::start, skins::stop));
@@ -584,10 +605,11 @@ public final class GameplayModule {
         com.mcserver.discordbot.game.oneblock.OneBlockModule oneBlock = new com.mcserver.discordbot.game.oneblock.OneBlockModule(plugin, settings, worlds);
         worlds.oneBlockSpawn(oneBlock::spawn);
         modules.bind("oneblock", listenerModule("oneblock", oneBlock, oneBlock::start, oneBlock::stop));
-        // One command for both games in the sky; it says itself which of them are switched on.
+        bind("oneblock", "oneblock", oneBlock);
+        // Not bound to one module: it also works where there is only One Block.
         PluginCommand skyblock = plugin.getCommand("skyblock");
         if (skyblock != null) {
-            com.mcserver.discordbot.game.island.SkyblockCommand both = new com.mcserver.discordbot.game.island.SkyblockCommand(plugin, worlds, islands, this::running);
+            com.mcserver.discordbot.game.island.SkyblockCommand both = new com.mcserver.discordbot.game.island.SkyblockCommand(worlds, islands, this::running);
             skyblock.setExecutor(both);
             skyblock.setTabCompleter(both);
         }
@@ -672,11 +694,12 @@ public final class GameplayModule {
         hunts = manhunt::hunting;
         twists.manhunt(manhunt::running);
         hearts.exempt(matchKeeper::busy);
-        combatlog.exempt(matchKeeper::busy);
+        combatlog.exempt(p -> matchKeeper.busy(p) || chaosFight.test(p));
         arenas.parties(u -> running("parties") ? parties.of(u) : null);
         modules.bind("arenas", listenerModule("arenas", arenas.listeners(), arenas::start, arenas::stop));
         for (String name : List.of("arena", "duel", "duels")) bind(name, "arenas", arenas);
         java.util.function.Function<Player, String> stays = p -> {
+            if (chaosFight.test(p)) return "Finish your fight first.";
             if (keeper.busy(p)) return "Leave the creative world first.";
             if (hunts.test(p)) return "Not during a Manhunt. /manhunt leave takes you out.";
             if (elimination.isOut(p) && !worlds.several()) return "You are out of the game at the moment.";
@@ -693,6 +716,7 @@ public final class GameplayModule {
         worlds.hub(hub);
         worlds.players(stays, matchKeeper::busy);
         // Always on: nobody comes in while the worlds or the lobby are being made.
+        access = new com.mcserver.discordbot.game.ops.AccessDoor(plugin);
         FrontDoor door = new FrontDoor(plugin, () -> worlds.making() || hub.building());
         plugin.getServer().getPluginManager().registerEvents(door, plugin);
         worlds.closing(door::busy);
@@ -700,18 +724,84 @@ public final class GameplayModule {
         door.start();
         modules.bind("hub", listenerModule("hub", hub.listeners(), hub::start, hub::stop));
         bind("hub", "hub", hub);
-        // Always on, idle while there is no parkour world.
-        com.mcserver.discordbot.game.hub.EndlessParkour courses = new com.mcserver.discordbot.game.hub.EndlessParkour(plugin, db, new com.mcserver.discordbot.game.hub.HubStore(db), settings, () -> null);
-        com.mcserver.discordbot.game.parkour.ParkourWorld parkourWorld = new com.mcserver.discordbot.game.parkour.ParkourWorld(courses, worlds::parkour,
-                p -> worlds.settled(p) && !matchKeeper.busy(p), worlds::goParkour, p -> {
+        java.util.function.Predicate<Player> atHome = p -> worlds.settled(p) && !matchKeeper.busy(p);
+        java.util.function.Consumer<Player> toLobby = p -> {
             if (running("hub") && hub.arrival() != null) p.performCommand("hub");
             else worlds.goElsewhere(p);
-        }, () -> (int) settings.getInt("hub.parkour-race-jumps"));
-        worlds.parkourSpawn(parkourWorld::spawn);
+        };
+        // Always on, idle while there is no parkour world.
+        com.mcserver.discordbot.game.hub.EndlessParkour courses = new com.mcserver.discordbot.game.hub.EndlessParkour(plugin, db, new com.mcserver.discordbot.game.hub.HubStore(db), settings, () -> null);
+        com.mcserver.discordbot.game.parkour.ParkourWorld parkourWorld = new com.mcserver.discordbot.game.parkour.ParkourWorld(courses, () -> worlds.only(WorldKind.ENDLESS),
+                atHome, p -> worlds.goOnly(p, WorldKind.ENDLESS), toLobby, () -> (int) settings.getInt("hub.parkour-race-jumps"));
+        worlds.builtSpawn(WorldKind.ENDLESS, parkourWorld::spawn);
+        // The places Cubora builds: the lobby of the duels, the parkour courses and Crystal Chaos. All idle while there is no such world.
+        scenes = new com.mcserver.discordbot.game.scene.SceneBuilder(plugin);
+        com.mcserver.discordbot.game.loadout.PlayerSaves saves = new com.mcserver.discordbot.game.loadout.PlayerSaves(plugin, db);
+        com.mcserver.discordbot.game.loadout.Loadouts loadouts = new com.mcserver.discordbot.game.loadout.Loadouts(saves);
+        arenas.loadouts(loadouts);
+        com.mcserver.discordbot.game.loadout.KitEditor kitEditor = new com.mcserver.discordbot.game.loadout.KitEditor(plugin, matchKeeper, saves, loadouts, () -> {
+            List<com.mcserver.discordbot.game.loadout.KitEditor.Kit> all = new java.util.ArrayList<>();
+            if (worlds.only(WorldKind.CHAOS) != null) {
+                all.add(new com.mcserver.discordbot.game.loadout.KitEditor.Kit(com.mcserver.discordbot.game.chaos.ChaosKit.ID, "Crystal Chaos", org.bukkit.Material.END_CRYSTAL, com.mcserver.discordbot.game.chaos.ChaosKit::give));
+            }
+            if (running("arenas")) all.addAll(arenas.kits());
+            return all;
+        }, p -> worldKeeper.pending(p) ? "Your items are on their way. Try again in a moment." : stays.apply(p));
+        com.mcserver.discordbot.game.parkour.CourseWorld courseWorld = new com.mcserver.discordbot.game.parkour.CourseWorld(plugin, db, scenes, saves, () -> worlds.only(WorldKind.PARKOUR), atHome,
+                () -> parkourWorld.open() || running("hub") && hub.arrival() != null && settings.getBoolean("hub.parkour"), p -> {
+            if (parkourWorld.open()) parkourWorld.enter(p);
+            else p.performCommand("parkour endless");
+        }, p -> {
+            if (parkourWorld.open()) parkourWorld.enterCourse(p);
+            else p.performCommand("parkour endless");
+        }, toLobby);
+        com.mcserver.discordbot.game.chaos.ChaosWorld chaos = new com.mcserver.discordbot.game.chaos.ChaosWorld(plugin, db, scenes, saves, loadouts, () -> worlds.only(WorldKind.CHAOS), atHome,
+                p -> kitEditor.open(p, com.mcserver.discordbot.game.chaos.ChaosKit.ID), toLobby);
+        chaosFight = chaos::fighting;
+        com.mcserver.discordbot.game.arena.DuelsLobby duelsLobby = new com.mcserver.discordbot.game.arena.DuelsLobby(plugin, db, scenes, arenas, () -> worlds.only(WorldKind.DUELS), () -> running("arenas"), atHome,
+                p -> p.performCommand("games"), kitEditor::open, toLobby, () -> {
+            List<com.mcserver.discordbot.game.arena.DuelsLobby.Door> more = new java.util.ArrayList<>();
+            if (worlds.only(WorldKind.CHAOS) != null) {
+                more.add(new com.mcserver.discordbot.game.arena.DuelsLobby.Door("vex", 2.2, "Crystal Chaos", () -> chaos.playing() == 0 ? "" : "§a" + Msg.tr(null, chaos.playing() + " playing"), p -> worlds.goOnly(p, WorldKind.CHAOS)));
+            }
+            if (worlds.only(WorldKind.PARKOUR) != null) {
+                more.add(new com.mcserver.discordbot.game.arena.DuelsLobby.Door("frog", 2, "Parkour", () -> "", p -> worlds.goOnly(p, WorldKind.PARKOUR)));
+            }
+            return more;
+        });
+        java.util.function.Predicate<Player> toDuels = p -> {
+            if (worlds.only(WorldKind.DUELS) == null || duelsLobby.in(p)) return false;
+            worlds.goOnly(p, WorldKind.DUELS);
+            return true;
+        };
+        arenas.lobbyWay(toDuels);
+        worlds.builtSpawn(WorldKind.DUELS, (w, p) -> duelsLobby.spawn(w));
+        worlds.builtSpawn(WorldKind.PARKOUR, (w, p) -> courseWorld.spawn(w));
+        worlds.builtSpawn(WorldKind.CHAOS, (w, p) -> chaos.spawn(w));
+        for (org.bukkit.event.Listener l : List.of(saves, kitEditor, courseWorld, chaos, duelsLobby)) plugin.getServer().getPluginManager().registerEvents(l, plugin);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+            duelsLobby.tick();
+            courseWorld.tick();
+            chaos.tick();
+        }, 20, 1);
+        bind("kiteditor", null, kitEditor);
+        bind("playerdata", null, new com.mcserver.discordbot.game.loadout.PlayerDataCommand(plugin, db, saves, prefs, directory, audit));
+        // Once, for servers from before these worlds: the endless parkour gets a world of its own, and arenas beside the lobby become the lobby of the duels.
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            com.mcserver.discordbot.game.hub.HubStore values = new com.mcserver.discordbot.game.hub.HubStore(db);
+            if (!running("worlds") || values.get("built-worlds") != null) return;
+            values.put("built-worlds", "1");
+            if (worlds.has("parkour") && !worlds.has("endless")) worlds.createOnly("endless", plugin.getServer().getConsoleSender());
+            if (running("arenas") && arenas.hasHubArenas() && !worlds.has("duels")) worlds.createOnly("duels", plugin.getServer().getConsoleSender());
+        }, 100);
         plugin.getServer().getPluginManager().registerEvents(courses, plugin);
         plugin.getServer().getPluginManager().registerEvents(parkourWorld, plugin);
         plugin.getServer().getScheduler().runTaskTimer(plugin, parkourWorld::tick, 20, 1);
-        com.mcserver.discordbot.game.parkour.ParkourCommand parkourCommand = new com.mcserver.discordbot.game.parkour.ParkourCommand(plugin, settings, hub, parkourWorld, () -> running("hub"));
+        com.mcserver.discordbot.game.parkour.ParkourCommand parkourCommand = new com.mcserver.discordbot.game.parkour.ParkourCommand(p -> {
+            if (worlds.only(WorldKind.PARKOUR) == null || courseWorld.in(p)) return false;
+            worlds.goOnly(p, WorldKind.PARKOUR);
+            return true;
+        }, () -> worlds.only(WorldKind.PARKOUR) != null, plugin, settings, hub, parkourWorld, () -> running("hub"));
         bind("parkour", null, parkourCommand);
         com.mcserver.discordbot.game.sheep.SheepModule sheep = new com.mcserver.discordbot.game.sheep.SheepModule(plugin, settings, audit, p -> {
             if (matchKeeper.busy(p) || hunts.test(p)) return "Not during a match.";
@@ -722,10 +812,12 @@ public final class GameplayModule {
         });
         modules.bind("sheep", listenerModule("sheep", sheep, sheep::start, sheep::stop));
         bind("sheep", "sheep", sheep);
+        bind("leave", null, new LeaveCommand(arenas, manhunt, sheep, hub, worlds, matchKeeper::busy, this::running));
         com.mcserver.discordbot.game.arena.MinigamesScreen minigames = new com.mcserver.discordbot.game.arena.MinigamesScreen(arenas, sheep, this::running,
                 (world, module) -> worlds.off(world.getName(), module), parkourCommand::open, com.mcserver.discordbot.game.hub.EndlessParkour::running,
                 p -> p.hasPermission(com.mcserver.discordbot.game.hub.HubModule.ADMIN) && running("hub") && hub.ready());
         arenas.menu(minigames::open);
+        minigames.lobby(toDuels);
         hub.minigames(minigames::any, minigames::playing);
         bind("games", null, minigames);
         com.mcserver.discordbot.game.troll.TrollModule troll = new com.mcserver.discordbot.game.troll.TrollModule(plugin, settings, audit, p -> {
@@ -735,17 +827,19 @@ public final class GameplayModule {
             if (running("staff") && staff.isVanished(p.getUniqueId())) return "Vanished.";
             return null;
         });
-        modules.bind("troll", listenerModule("troll", troll, troll::start, troll::stop));
+        modules.bind("troll", listenerModule("troll", List.of(troll, troll.pranks()), troll::start, troll::stop));
         bind("troll", "troll", troll);
         com.mcserver.discordbot.game.sound.SoundsModule sounds = new com.mcserver.discordbot.game.sound.SoundsModule(plugin, settings);
         sounds.only(() -> {
             java.util.Set<String> out = new java.util.HashSet<>();
             if (running("twists")) worlds.twisted().forEach((ground, choice) -> {
-                if (com.mcserver.discordbot.game.twist.Twists.picked(choice).contains(com.mcserver.discordbot.game.twist.Twists.VOICES)) out.addAll(ground.worlds());
+                List<String> picked = com.mcserver.discordbot.game.twist.Twists.picked(choice);
+                if (picked.contains(com.mcserver.discordbot.game.twist.Twists.VOICES) || picked.contains(com.mcserver.discordbot.game.twist.Twists.SOUNDS)) out.addAll(ground.worlds());
             });
             return out;
         });
-        modules.bind("sounds", listenerModule("sounds", sounds, sounds::start, sounds::stop));
+        sounds.challenge(() -> running("twists") ? twists.playing(com.mcserver.discordbot.game.twist.Twists.SOUNDS) : java.util.Set.of());
+        modules.bind("sounds", listenerModule("sounds", List.of(sounds, sounds.turns()), sounds::start, sounds::stop));
         bind("sounds", "sounds", sounds);
         com.mcserver.discordbot.game.login.LoginModule login = new com.mcserver.discordbot.game.login.LoginModule(plugin, db, settings, audit);
         modules.bind("login", listenerModule("login", login.listeners(), login::start, login::stop));
@@ -771,6 +865,8 @@ public final class GameplayModule {
         // ---- other plugins, the developer API, languages and moving data. ---------------------------------
         com.mcserver.discordbot.game.hook.PlayerFacts facts = new com.mcserver.discordbot.game.hook.PlayerFacts(db, config, economy, ranks, statsStore, clans::clanOf, outside, this::running);
         facts.groups(groups::shownGroup, groups::ends);
+        facts.level(levels::shown);
+        Realm.onMove(facts::forget);
         com.mcserver.discordbot.game.hook.HooksWiring hooks = new com.mcserver.discordbot.game.hook.HooksWiring(plugin, settings, modules, config, economy, directory, outside, facts);
         bind("integrations", null, hooks);
         com.mcserver.discordbot.game.api.ApiModule api = new com.mcserver.discordbot.game.api.ApiModule(plugin, db, settings, modules, config, economy, ranks, clans::clanOf, claims::ownerAt, facts, outside);
@@ -795,6 +891,7 @@ public final class GameplayModule {
         progression.onUnlock((player, a) -> {
             custom.automation.achieved(player, a.id(), a.name());
             api.achieved(player, a.id(), a.name());
+            levels.achieved(player);
         });
         gameEvents.listen(e -> {
             custom.automation.eventStarted(e);
@@ -839,6 +936,10 @@ public final class GameplayModule {
         plugin.getServer().getPluginManager().registerEvents(playerSettings, plugin);
         settingsCommand.playerMenu(playerSettings::open);
         bind("settings", null, settingsCommand);
+        com.mcserver.discordbot.game.admin.AdminMenu adminMenu = new com.mcserver.discordbot.game.admin.AdminMenu(this::running, settingsMenus::openRoot);
+        bind("admin", null, adminMenu);
+        crown = new com.mcserver.discordbot.game.admin.Crown(plugin, settings, com.mcserver.discordbot.game.login.LoginModule::waiting, adminMenu);
+        crown.start();
         MinecraftSetup minecraftSetup = new MinecraftSetup(settingsAdmin, new SetupStateStore(db), System::currentTimeMillis,
                 msg -> plugin.getLogger().warning(msg));
         bind("setup", null, new SetupCommand(minecraftSetup, new SetupMenus(minecraftSetup, config::describe, panelQuestion), config::describe));
@@ -874,10 +975,13 @@ public final class GameplayModule {
     public void disable() {
         // Modules (economy, homes, trade, kits, stats ...) are stopped by ModuleManager.shutdown(), which the plugin
         // calls first. What is left here is the always-on teleport core.
+        if (scenes != null) scenes.stop();
         MenuManager.closeAll(); // players must not keep a menu whose handlers belong to a stopped module
         if (tpa != null) tpa.shutdown();
         if (rtp != null) rtp.shutdown();
         if (teleports != null) teleports.shutdown();
+        Realm.forget();
+        if (crown != null) crown.stop();
     }
 
     private static ModuleLifecycle lifecycle(ThrowingRunnable enable, ThrowingRunnable disable) {
@@ -988,6 +1092,10 @@ public final class GameplayModule {
             }
             if (!sender.hasPermission("cubora.admin")) {
                 Msg.err(sender, "You don't have permission.");
+                return true;
+            }
+            if (args.length > 1 && args[0].equals("access")) {
+                access.command(sender, List.of(args).subList(1, args.length));
                 return true;
             }
             if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {

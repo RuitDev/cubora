@@ -461,6 +461,10 @@ commands:
     description: "Your achievements"
     usage: "/achievements"
     permission: cubora.achievements
+  level:
+    description: "Your server level and rank"
+    usage: "/level [player | top]"
+    permission: cubora.level
   season:
     description: "The seasonal reward track"
     usage: "/season [claim|top]"
@@ -533,6 +537,7 @@ commands:
     permission: cubora.mainrules
   unlocks:
     description: "On which day which gear unlocks"
+    aliases: [unlock]
     usage: "/unlocks [restart]"
     permission: cubora.unlocks
   hearts:
@@ -549,8 +554,13 @@ commands:
     aliases: [plots]
     permission: cubora.plots
   skyblock:
-    description: "Play OneBlock or Skyblock"
-    usage: "/skyblock [oneblock | island | choose]"
+    description: "Go to your Skyblock island"
+    usage: "/skyblock"
+    permission: cubora.skyblock
+  oneblock:
+    description: "Go to your One Block, or change which block you play on"
+    usage: "/oneblock [shared | own]"
+    aliases: [ob]
     permission: cubora.skyblock
   island:
     description: "Your skyblock island"
@@ -626,6 +636,14 @@ commands:
     usage: "/hub [back | menu | parkour | top | help | npc ... | mob <figure> <mob>]"
     aliases: [lobby]
     permission: cubora.hub
+  leave:
+    description: "Leave whatever you play and go back to the lobby"
+    usage: "/leave"
+    aliases: [l]
+  admin:
+    description: "The admin menu: players, game modes, time, weather and settings"
+    usage: "/admin"
+    permission: cubora.admin
   parkour:
     description: "The endless parkour, alone or as a race against a friend"
     usage: "/parkour [race <player> | accept <player> | deny <player>]"
@@ -649,13 +667,11 @@ commands:
     usage: "/sheep [join | leave | start [seekers] | stop]"
     permission: cubora.sheep
   troll:
-    description: "Harmless pranks for staff: sounds, songs, fake lag, chickens and more"
-    usage: "/troll [player] [sound|song|lag|boom|ban|spin|chickens|vanish|stop]"
-    permission: cubora.troll
+    description: "Harmless pranks on your friends"
+    usage: "/troll [player|everyone] [prank|random|stop]"
   sounds:
     description: "The sounds you recorded for this server"
-    usage: "/sounds [reload]"
-    permission: cubora.sounds
+    usage: "/sounds [record|reload|open|skip]"
   login:
     description: "Log in with your password on a server that does not check Minecraft accounts"
     usage: "/login <password>, the first time /register <password>"
@@ -667,6 +683,13 @@ commands:
     description: "Everything that can be played right now, one click away"
     usage: "/games"
     aliases: [minigames]
+  kiteditor:
+    description: "Sort the items and the hotbar of every kit, and make kits of your own"
+    usage: "/kiteditor"
+    aliases: [kitedit]
+  playerdata:
+    description: "Console: what players saved for themselves (kits, hotbars, settings) as one line to take along"
+    usage: "playerdata export <player> | playerdata import <player> <json>"
   arena:
     description: "Play minigames in arenas: queue, watch, results; staff build and set them up here"
     usage: "/arena [list | join <arena|game> | leave | watch <arena> | stats [player] | top <game> | help]"
@@ -749,6 +772,7 @@ permissions:
     description: "Everything Cubora offers"
     default: op
     children:
+      cubora.troll: false # only the owner and whoever they allow
       cubora.help: true
       cubora.link: true
       cubora.events: true
@@ -792,6 +816,7 @@ permissions:
       cubora.messages: true
       cubora.datamove: true
       cubora.settings: true
+      cubora.admin: true
       cubora.setup: true
       cubora.mute: true
       cubora.unmute: true
@@ -882,6 +907,7 @@ permissions:
       cubora.jobs: true
       cubora.quests: true
       cubora.achievements: true
+      cubora.level: true
       cubora.season: true
       cubora.crates: true
       cubora.crates.open: true
@@ -893,7 +919,7 @@ permissions:
       cubora.orders: true
       cubora.orders.admin: true
       cubora.veinminer: true
-      cubora.combatlog.bypass: true
+      cubora.combatlog.bypass: false
       cubora.profiles: true
       cubora.worldrules: true
       cubora.mainrules: true
@@ -942,10 +968,10 @@ permissions:
       cubora.manhunt.manage: true
       cubora.sheep: true
       cubora.sheep.manage: true
-      cubora.troll: true
       cubora.troll.exempt: false
       cubora.mainrules.bypass: false
       cubora.unlocks.bypass: false
+      cubora.gearlimits.bypass: false
       cubora.sounds: true
       cubora.login.code: true
       cubora.arenas: true
@@ -1088,6 +1114,9 @@ permissions:
     default: true
   cubora.admin:
     description: "/cubora <reload|check|report>"
+    default: op
+  cubora.admin:
+    description: "Open the admin menu with /admin; each button still needs its own permission"
     default: op
   cubora.settings:
     description: "Use /settings: switch features, change their settings and those of your Discord server"
@@ -1373,6 +1402,9 @@ permissions:
   cubora.achievements:
     description: "See achievements"
     default: true
+  cubora.level:
+    description: "See server levels"
+    default: true
   cubora.season:
     description: "See and claim the season track"
     default: true
@@ -1396,7 +1428,7 @@ permissions:
     default: true
   cubora.combatlog.bypass:
     description: "Leave or teleport in the middle of a fight"
-    default: op
+    default: false
   cubora.backpack.large:
     description: "A second ender chest page"
     default: op
@@ -1418,6 +1450,9 @@ permissions:
   cubora.unlocks.restart:
     description: "Start the days of a world again"
     default: op
+  cubora.gearlimits.bypass:
+    description: "Use gear and enchantments above the limit"
+    default: false
   cubora.unlocks.bypass:
     description: "Use gear before its day"
     default: false
@@ -1455,7 +1490,7 @@ permissions:
     description: "Build on every plot"
     default: op
   cubora.skyblock:
-    description: "Use /skyblock"
+    description: "Use /skyblock and /oneblock"
     default: true
   cubora.islands:
     description: "Have an island"
@@ -1551,8 +1586,8 @@ permissions:
     description: "Start and stop a round of hide among the sheep"
     default: op
   cubora.troll:
-    description: "Prank players with /troll"
-    default: op
+    description: "Prank players with /troll, besides the owner of the server"
+    default: false
   cubora.troll.exempt:
     description: "Can't be pranked"
     default: false

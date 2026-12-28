@@ -1,5 +1,11 @@
 package com.mcserver.discordbot.game.veinminer;
 
+import org.bukkit.plugin.Plugin;
+import org.bukkit.inventory.meta.Damageable;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.Bukkit;
+import net.kyori.adventure.text.Component;
+import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.game.prefs.Prefs;
 import com.mcserver.discordbot.settings.SettingsService;
 import org.bukkit.GameMode;
@@ -18,15 +24,18 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The {@code veinminer} module: sneak and break one block of an ore vein or a tree trunk, and the rest comes with it.
+ * The {@code veinminer} module: sneak and break one block of an ore vein or of a grown tree, and the rest comes with it.
+ * A sapling takes the place of the tree. Logs of buildings break one by one.
  * Every further block is broken as the player, so claims, protections, logs and jobs see each one, and the tool wears.
  */
 public final class VeinMiner implements Listener {
 
+    private final Plugin plugin;
     private final SettingsService settings;
     private final Set<UUID> busy = new HashSet<>();
 
-    public VeinMiner(SettingsService settings) {
+    public VeinMiner(Plugin plugin, SettingsService settings) {
+        this.plugin = plugin;
         this.settings = settings;
     }
 
@@ -37,9 +46,13 @@ public final class VeinMiner implements Listener {
         if (!player.hasPermission("cubora.veinminer") || !Prefs.on(player.getUniqueId(), Prefs.VEIN_MINER)) return;
         Block first = event.getBlock();
         Material type = first.getType();
+        int max = (int) settings.getInt("veinminer.max-blocks");
+        if (Trees.isLog(type.name())) {
+            if (settings.getBoolean("veinminer.trees")) fell(player, first, max);
+            return;
+        }
         if (!counts(type, player.getInventory().getItemInMainHand())) return;
 
-        int max = (int) settings.getInt("veinminer.max-blocks");
         ArrayDeque<Block> open = new ArrayDeque<>();
         Set<Block> seen = new HashSet<>();
         open.add(first);
@@ -69,13 +82,40 @@ public final class VeinMiner implements Listener {
         }
     }
 
+    private void fell(Player player, Block first, int max) {
+        Trees.Tree tree = Trees.of(first, max);
+        if (tree == null) return;
+        if (!usable(player.getInventory().getItemInMainHand(), "_AXE")) {
+            player.sendActionBar(Component.text(Msg.tr(player, "With an axe the whole tree comes down.")));
+            return;
+        }
+        Material type = first.getType();
+        busy.add(player.getUniqueId());
+        try {
+            for (Block log : tree.logs()) {
+                if (log.equals(first) || log.getType() != type) continue;
+                if (!usable(player.getInventory().getItemInMainHand(), "_AXE")) break; // the last use of a tool stays with the player
+                player.breakBlock(log);
+            }
+        } finally {
+            busy.remove(player.getUniqueId());
+        }
+        Material sapling = settings.getBoolean("veinminer.replant") ? Material.getMaterial(Trees.sapling(type.name())) : null;
+        // The first block is still there: it breaks after this event.
+        if (sapling != null) Bukkit.getScheduler().runTask(plugin, () -> tree.feet().stream().limit(Trees.saplings(type.name(), tree.feet().size())).forEach(at -> {
+            BlockData young = sapling.createBlockData();
+            if (at.getType().isAir() && at.canPlace(young)) at.setBlockData(young);
+        }));
+    }
+
     private boolean counts(Material block, ItemStack tool) {
         String name = block.name();
-        String held = tool.getType().name();
-        if (tool.getItemMeta() instanceof org.bukkit.inventory.meta.Damageable worn && tool.getType().getMaxDurability() > 0
-                && tool.getType().getMaxDurability() - worn.getDamage() <= 1) return false;
-        if ((name.endsWith("_ORE") || name.equals("ANCIENT_DEBRIS")) && settings.getBoolean("veinminer.ores")) return held.endsWith("_PICKAXE");
-        boolean log = name.endsWith("_LOG") || name.endsWith("_STEM") && (name.startsWith("CRIMSON") || name.startsWith("WARPED"));
-        return log && settings.getBoolean("veinminer.trees") && held.endsWith("_AXE") && !held.endsWith("_PICKAXE");
+        return (name.endsWith("_ORE") || name.equals("ANCIENT_DEBRIS")) && settings.getBoolean("veinminer.ores") && usable(tool, "_PICKAXE");
+    }
+
+    /** The right tool, with more than one use left. */
+    private static boolean usable(ItemStack tool, String kind) {
+        int uses = tool.getType().getMaxDurability();
+        return tool.getType().name().endsWith(kind) && (uses <= 0 || !(tool.getItemMeta() instanceof Damageable worn) || uses - worn.getDamage() > 1);
     }
 }

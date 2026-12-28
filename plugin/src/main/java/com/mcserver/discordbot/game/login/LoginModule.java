@@ -1,5 +1,7 @@
 package com.mcserver.discordbot.game.login;
 
+import org.bukkit.Material;
+import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.audit.AuditLog;
 import com.mcserver.discordbot.game.login.LoginRules.Known;
@@ -69,11 +71,15 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
 
     public static final String CODE = "cubora.login.code";
     private static final String HELD = "cubora-until-logged-in";
-    private static final Set<String> ALLOWED = Set.of("login", "register");
+    private static final Set<String> ALLOWED = Set.of("login", "register", Dialogs.COMMAND); // the client asks about commands it does not know
     private static final long CHANGE_SECONDS = 120;
     private static final long ARRIVING_SECONDS = 600;
     private static final int LOOK_SECONDS = 10;
     private static final int BLIND_TICKS = 80;
+    /** After this the title comes back behind the window, for whoever does not see one. */
+    private static final int WINDOW_SECONDS = 45;
+    /** The network version of Minecraft 1.21.6, the first with windows. An older one can join through ViaVersion. */
+    private static final int DIALOGS = 771;
 
     private enum Step { CODE, NEW, AGAIN, ENTER }
 
@@ -91,6 +97,8 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
         volatile Step step;
         String first;
         boolean busy;
+        /** Until when the window says what to do, and not the title behind it. */
+        long window;
         /** More may be done with this name than with others, and nobody has a password for it yet. */
         boolean special;
         /** See {@link LoginStore#rights(String)}. */
@@ -155,7 +163,6 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
         hasher = Executors.newSingleThreadExecutor(work -> {
             Thread thread = new Thread(work, "Cubora-Login");
             thread.setDaemon(true);
-            thread.setPriority(Thread.MIN_PRIORITY);
             return thread;
         });
         filter.attach();
@@ -430,13 +437,21 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
 
     /** Stays on the screen, renewed every second, until they are logged in. */
     private void title(Player p, Typist t) {
+        if (!t.busy && t.window > now()) return;
+        if (t.busy) {
+            p.showTitle(Title.title(Component.empty(), text("§e" + Msg.tr(p, "One moment…")), Title.Times.times(Duration.ZERO, Duration.ofSeconds(3), Duration.ZERO)));
+            return;
+        }
         p.showTitle(Title.title(text("§b" + Msg.tr(p, t.step == Step.ENTER ? "Welcome back!" : "Welcome!")), text("§e" + Msg.tr(p, hint(t.step))),
                 Title.Times.times(Duration.ZERO, Duration.ofSeconds(3), Duration.ZERO)));
     }
 
     /** Says what to type now. A guest reads the short form on the screen, so the chat only has what does not fit there. */
     private void ask(Player p, Typist t) {
-        if (t.guest) title(p, t);
+        if (t.guest) {
+            if (window(p, t, null)) return;
+            title(p, t);
+        }
         switch (t.step) {
             case CODE -> Msg.info(p, "This name needs a code first. The owner gets one in the launcher under Players, or with /password code " + t.name + " in the console. Then type /login <code>.");
             case NEW -> Msg.info(p, t.guest ? "Nobody else sees your password. Take one that you use nowhere else."
@@ -446,6 +461,38 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
                 if (!t.guest) Msg.info(p, "Type your old password in chat, or cancel.");
             }
         }
+    }
+
+    /**
+     * Everything in one window, where Minecraft has windows with fields. Leaving it brings the title, which says
+     * what to type instead. @param problem what was wrong with the last try, or null @return false on older servers
+     */
+    private boolean window(Player p, Typist t, String problem) {
+        if (!t.guest || !Dialogs.supported() || p.getProtocolVersion() < DIALOGS) return false;
+        Dialogs.Screen screen = Dialogs.screen(t.step == Step.ENTER ? "Welcome back!" : "Welcome!");
+        if (problem != null) screen.text("§c" + Msg.tr(p, problem));
+        switch (t.step) {
+            case CODE -> screen.text("This name needs a code first. The owner of the server gets one in the launcher, under Players.")
+                    .field("code", "Code", "").submit("Go on", Material.LIME_DYE, (q, typed) -> typed(q, typed.getOrDefault("code", "")));
+            case ENTER -> screen.field("password", "Your password", "")
+                    .submit("Log in", Material.LIME_DYE, (q, typed) -> typed(q, typed.getOrDefault("password", "")));
+            case NEW, AGAIN -> screen.text("Choose a password for this server. Take one that you use nowhere else.")
+                    .field("password", "Password", "").field("again", "The same password again", "")
+                    .submit("Register", Material.LIME_DYE, (q, typed) -> {
+                        String password = typed.getOrDefault("password", "");
+                        if (password.isEmpty()) window(q, t, "Type a password.");
+                        else if (password.contains(" ")) window(q, t, "Use one word as your password, without spaces.");
+                        else if (!password.equals(typed.get("again"))) window(q, t, "The two passwords are not the same.");
+                        else typed(q, password);
+                    });
+        }
+        screen.leave("Type it in chat", q -> {
+            t.window = 0;
+            title(q, t);
+        }).open(p);
+        t.window = now() + WINDOW_SECONDS;
+        p.clearTitle();
+        return true;
     }
 
     // ---- typing
@@ -498,6 +545,10 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
         String line = e.getMessage();
         e.setCancelled(true);
         e.setMessage("/login");
+        if (line.startsWith("/" + Dialogs.COMMAND + " ")) { // the window above; what was typed goes no further
+            Dialogs.click(p, line.substring(Dialogs.COMMAND.length() + 2).split(" "));
+            return;
+        }
         if (!login) Msg.err(p, "Log in first.");
         if (login) command(p, line);
         else ask(p, GUESTS.get(p.getUniqueId()));
@@ -583,7 +634,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
                 }
                 String problem = LoginRules.problem(text, t.name, (int) settings.getInt("login.min-length"));
                 if (problem != null) {
-                    Msg.err(p, problem);
+                    if (!window(p, t, problem)) Msg.err(p, problem);
                     return;
                 }
                 if (t.guest) {
@@ -642,6 +693,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
     /** Works on a hash away from the main thread, then goes on there if the player is still typing. */
     private <T> void hash(Player p, Typist t, Supplier<T> work, Consumer<T> then) {
         t.busy = true;
+        if (t.guest) title(p, t);
         try {
             hasher.execute(() -> {
                 T result;
@@ -667,7 +719,7 @@ public final class LoginModule implements Listener, CommandExecutor, TabComplete
     private void wrong(Player p, Typist t, String why) {
         long now = now();
         if (!tries.wrong(t.key, (int) settings.getInt("login.tries"), now)) {
-            Msg.err(p, why);
+            if (!window(p, t, why)) Msg.err(p, why);
             return;
         }
         plugin.getLogger().warning("Too many wrong passwords for " + t.name + ".");

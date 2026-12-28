@@ -13,15 +13,14 @@ const yazl = require('yazl');
 const { createOggEncoder } = require('wasm-media-encoders');
 const list = require('./sound-list.json');
 const oldName = require('./old-name');
+const { tidy } = require('../../renderer/recorder');
 const { UserError } = require('./net');
 
 const folderOf = (serverDir) => path.join(oldName.dataFolder(serverDir), 'sounds');
 /* A sound said live to the players. It is in the pack until the next start, and is not one of the recordings. */
 const liveFile = (serverDir) => path.join(folderOf(serverDir), 'live.ogg');
 const RATE = 44100;
-const MAX_SECONDS = 10;
 const MAX_TAKES = 10;
-const WINDOW = RATE / 100;
 const TAKE = /^([a-z]+(?:-[a-z]+)*)-([0-9a-f]{8})\.ogg$/;
 // A friend's own recording of a player sound lies in takes/voice/<name>/, and the twist "our sounds" plays it.
 const NAME = /^[a-z0-9_]{1,16}$/;
@@ -41,24 +40,8 @@ function find(id) {
 /** Cuts the silence at both ends and makes it as loud as Minecraft's own sounds. Takes and gives one channel at RATE. */
 function prepare(samples) {
   if (!(samples instanceof Float32Array)) throw new UserError('This recording can not be used.');
-  let peak = 0;
-  for (const value of samples) if (Math.abs(value) > peak) peak = Math.abs(value);
-  if (!(peak > 0.01) || peak === Infinity) throw new UserError('There was nothing to hear. Is the right microphone switched on in your system settings?');
-  const windows = Math.ceil(samples.length / WINDOW);
-  const loud = (at) => samples.subarray(at * WINDOW, (at + 1) * WINDOW).some((value) => Math.abs(value) > peak * 0.05);
-  let first = 0;
-  while (!loud(first)) first++;
-  let last = windows - 1;
-  while (!loud(last)) last--;
-  const start = Math.max(0, first - 2) * WINDOW;
-  const end = Math.min(samples.length, (last + 6) * WINDOW, start + MAX_SECONDS * RATE);
-  const out = samples.slice(start, end).map((value) => (value / peak) * 0.9);
-  // Without this a cut in the middle of a wave clicks.
-  const fade = Math.min(WINDOW, Math.floor(out.length / 2));
-  for (let i = 0; i < fade; i++) {
-    out[i] *= i / fade;
-    out[out.length - 1 - i] *= i / fade;
-  }
+  const out = tidy(samples);
+  if (!out) throw new UserError('There was nothing to hear. Is the right microphone switched on in your system settings?');
   return out;
 }
 
@@ -116,6 +99,12 @@ async function add(serverDir, id, samples, voice = '') {
 
 async function remove(serverDir, file) {
   await fs.promises.rm(takeFile(serverDir, file), { force: true });
+  await build(serverDir);
+}
+
+/** All of them but the friends' own voices. */
+async function removeAll(serverDir) {
+  for (const { file } of takes(serverDir).filter((take) => !take.voice)) await fs.promises.rm(takeFile(serverDir, file), { force: true });
   await build(serverDir);
 }
 
@@ -196,4 +185,4 @@ function answer(line) {
   return { ok: result === 'done', text };
 }
 
-module.exports = { RATE, VOICED, add, answer, build, dropLive, encode, events, find, isAnswer, list, prepare, remove, setLive, stamp, takeFile, takes, voiceEvents };
+module.exports = { RATE, VOICED, add, answer, build, dropLive, encode, events, find, isAnswer, list, prepare, remove, removeAll, setLive, stamp, takeFile, takes, voiceEvents };

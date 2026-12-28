@@ -189,6 +189,10 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
         for (Player p : Bukkit.getOnlinePlayers()) if (world == null || worlds.at(p).equals(world)) Msg.info(p, rule.text(on));
     }
 
+    private boolean waits(String side) {
+        return settings.getInt("unlocks." + side + "-day") > 1 || settings.getInt("unlocks." + side + "-minutes") > 0;
+    }
+
     // ---- /keepinventory, /nether, /end
 
     @Override
@@ -200,7 +204,7 @@ public final class MainRulesModule implements Listener, CommandExecutor, TabComp
         String word = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         if (!word.equals("on") && !word.equals("off")) {
             Msg.info(sender, rule.text(is(here, rule)));
-            if (rule != Rule.KEEP_INVENTORY && is(here, rule) && settings.isModuleEnabled("unlocks") && settings.getInt("unlocks." + command.getName().toLowerCase(Locale.ROOT) + "-day") > 1) {
+            if (rule != Rule.KEEP_INVENTORY && is(here, rule) && settings.isModuleEnabled("unlocks") && waits(command.getName().toLowerCase(Locale.ROOT))) {
                 Msg.info(sender, "It has a day of its own: /unlocks");
             }
             if (!sender.hasPermission(CHANGE)) return true;

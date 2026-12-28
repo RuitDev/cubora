@@ -49,7 +49,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * The world of the parkour ({@code /worlds create parkour}). Everyone gets an island of their own with a course in
+ * The world of the endless parkour ({@code /worlds create endless}). Everyone gets an island of their own with a course in
  * front of it, run by {@link EndlessParkour}: an endless one, or one with a finish for a race, which is the same for
  * both players. There is no hunger and no damage, and nobody changes a block. Always on, idle while there is no such
  * world. Main thread only.
@@ -84,6 +84,8 @@ public final class ParkourWorld extends LandGuard {
     private final HubFigures boards = new HubFigures();
     private final Map<UUID, Integer> lanes = new HashMap<>();
     private final List<Race> races = new ArrayList<>();
+    /** Who wants a course with a finish when they arrive. */
+    private final java.util.Set<UUID> finish = new java.util.HashSet<>();
     private World known;
     private int ticks;
 
@@ -114,6 +116,12 @@ public final class ParkourWorld extends LandGuard {
     }
 
     public void enter(Player p) {
+        enter.accept(p);
+    }
+
+    /** Brings them there onto a course with a finish. */
+    public void enterCourse(Player p) {
+        finish.add(p.getUniqueId());
         enter.accept(p);
     }
 
@@ -184,12 +192,22 @@ public final class ParkourWorld extends LandGuard {
         w.setGameRule(GameRule.DO_MOB_SPAWNING, false);
         w.setGameRule(GameRule.RANDOM_TICK_SPEED, 0);
         w.setSpawnLocation(home(w, 0));
-        build(w, 0);
+        // The ground first, and not by waiting for it: other worlds may be growing right now.
+        List<java.util.concurrent.CompletableFuture<?>> ground = new ArrayList<>();
+        int x = ParkourIsland.x(0), r = ParkourIsland.RADIUS + 2;
+        for (int cx = x - r >> 4; cx <= x + r >> 4; cx++) for (int cz = -r >> 4; cz <= r >> 4; cz++) ground.add(w.getChunkAtAsync(cx, cz));
+        java.util.concurrent.CompletableFuture.allOf(ground.toArray(java.util.concurrent.CompletableFuture[]::new)).thenRun(() -> {
+            if (known == w) build(w, 0);
+        });
         engine.load();
     }
 
     /** The endless course, from their island. */
     private void begin(Player p) {
+        if (finish.remove(p.getUniqueId())) {
+            practise(p);
+            return;
+        }
         String no = engine.start(p, lane(p), 0, ThreadLocalRandom.current().nextLong(), false);
         if (no != null) p.sendActionBar(LegacyComponentSerializer.legacySection().deserialize("§c" + Msg.tr(p, no)));
     }
@@ -434,6 +452,7 @@ public final class ParkourWorld extends LandGuard {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         lanes.remove(e.getPlayer().getUniqueId());
+        finish.remove(e.getPlayer().getUniqueId());
     }
 
     @Override

@@ -1,7 +1,8 @@
 [
   {"id":"mainrules","name":"Main rules","text":"What you keep when you die, whether the Nether and the End are open, and gear that unlocks day by day.", "features": [
     {"id":"mainrules","name":"Keep inventory, Nether and End","text":"Decide whether players keep their items when they die, and open or close the Nether and the End: /keepinventory, /nether, /end.","later":true},
-    {"id":"unlocks","name":"Gear unlocks by day","text":"Diamond, netherite and the elytra unlock on later days, so nobody is far ahead of friends who play less. You choose the days: /unlocks.","later":true}
+    {"id":"unlocks","name":"Gear unlocks by day","text":"Diamond, netherite and the elytra unlock on later days, so nobody is far ahead of friends who play less. You choose the days: /unlocks.","later":true},
+    {"id":"gearlimits","name":"Gear limits","text":"The best armor and tools of your server, and how strong enchantments such as Protection and Sharpness may be.","later":true}
   ]},
   {"id":"basics","name":"Basics","text":"What most groups of friends want.", "features": [
     {"id":"homes","name":"Homes","text":"Save a place as your home and go back to it: /home."},
@@ -9,7 +10,7 @@
     {"id":"tpa","name":"Teleport to friends","text":"Ask a friend to let you come to them: /tpa."},
     {"id":"claims","name":"Land Claims","text":"Claim land so others can not build there: /claim.","clashes":["factions"]},
     {"id":"kits","name":"Starter Kit","text":"Items for everyone who joins the first time, and kits to claim now and then: /kit."},
-    {"id":"veinminer","name":"Vein Miner","text":"Sneak to mine a whole ore vein or tree at once."},
+    {"id":"veinminer","name":"Vein Miner","text":"Sneak to mine a whole ore vein or tree at once. A sapling takes its place."},
     {"id":"rtp","name":"Random teleport","text":"Start somewhere new, far from the others: /rtp."},
     {"id":"warps","name":"Warps","text":"Places you choose that everyone can go to: /warp."},
     {"id":"backpacks","name":"Double ender chest","text":"An ender chest with twice the room: /enderchest."},
@@ -32,6 +33,7 @@
     {"id":"quests","name":"Daily quests","text":"A few new tasks every day: /quests.","needs":["economy"]},
     {"id":"crates","name":"Crates","text":"Open them with keys. The odds are always shown: /crate.","needs":["economy"]},
     {"id":"achievements","name":"Achievements","text":"Goals to reach once: /achievements.","needs":["economy"]},
+    {"id":"levels","name":"Server level","text":"Playing anywhere on the server earns a level and a rank: /level."},
     {"id":"seasons","name":"Seasons","text":"A reward track that starts again each season: /season.","needs":["economy"]}
   ]},
   {"id":"social","name":"Friends and chat","text":"Messages, teams and a nicer chat.", "features": [
@@ -70,12 +72,12 @@
     {"id":"mines","name":"Prison mines","text":"Mines that refill, and ranks to climb: /mine.","later":true},
     {"id":"hub","name":"Lobby","text":"A village where players choose where to go: /hub.","later":true}
   ]},
-  {"id":"games","name":"Games and fun","text":"Minigames, events, pranks and your own sounds.", "features": [
-    {"id":"arenas","name":"Minigames","text":"Duels, bridge, spleef, TNT run and more: /arena, /duels."},
+  {"id":"games","name":"Games and fun","text":"Duels, events, pranks and your own sounds.", "features": [
+    {"id":"arenas","name":"Duels","text":"One against one, Bridge, Fireball, Spleef, TNT Run and team fights: /duels."},
     {"id":"sheep","name":"Hide among the sheep","text":"Look like a sheep and don't get found: /sheep."},
     {"id":"gameevents","name":"Events","text":"Tournaments, treasure hunts and bosses: /gameevent."},
     {"id":"sounds","name":"Own sounds","text":"Players hear sounds you recorded, such as your own oink. Record them from the Worlds page."},
-    {"id":"troll","name":"Troll commands","text":"Harmless pranks for operators: scary sounds, fake lag, chicken rain: /troll."}
+    {"id":"troll","name":"Troll commands","text":"30 harmless pranks, for you and whoever you allow: /troll."}
   ]},
   {"id":"staff","name":"Staff","text":"Tools for you and your helpers.", "features": [
     {"id":"adminutils","name":"Operator tools","text":"Fly, heal, look into inventories and more."},

@@ -1,87 +1,102 @@
 package com.mcserver.discordbot.game.arena;
 
 import com.mcserver.discordbot.game.SavedLocation;
+import com.mcserver.discordbot.game.scene.GameMap;
+import com.mcserver.discordbot.game.scene.Look;
+import com.mcserver.discordbot.game.scene.Maps;
 
-/**
- * The ground a duel from {@code /duels} is fought on: a walled garden in the air, closed at the top so that nobody
- * leaves it with an ender pearl. On LAND players may dig and build; {@link Duels} puts every block back afterwards.
- * Pure: it only says which block goes where.
- */
-final class DuelGround {
+import java.util.BitSet;
+import java.util.List;
 
-    /** Floor, what lies below it, wall. */
-    private static final String[][] LOOKS = {
-            {"GRASS_BLOCK", "DIRT", "STONE_BRICKS"},
-            {"SMOOTH_SANDSTONE", "SANDSTONE", "CUT_SANDSTONE"},
-            {"SNOW_BLOCK", "STONE", "SPRUCE_PLANKS"},
-            {"MOSS_BLOCK", "STONE", "MOSSY_STONE_BRICKS"}};
-    static final int LOOK_COUNT = LOOKS.length;
-    private static final int WALL = 4;
+/** A ready-made map that stands somewhere in the world of the duels, {@code x, y, z} being the middle of its floor. Pure. */
+record DuelGround(Maps kind, int slot, GameMap map, int x, int y, int z) {
 
-    private final DuelKit.Ground kind;
-    private final int x;
-    private final int y;
-    private final int z;
-    private final int radius;
-    private final int depth;
-    private final int height;
-    private final String[] look;
+    static final int Y = 64;
+    /** Far enough apart that nobody sees or reaches another match. */
+    private static final int APART = 300;
+    /** From this slot on they belong to an arena of the lobby each, and duels leave them alone. */
+    static final int ARENAS = 40;
 
-    /** @param y the lowest layer, which nothing breaks */
-    DuelGround(DuelKit.Ground kind, int x, int y, int z, int look) {
-        this.kind = kind;
-        this.x = x;
-        this.y = y;
-        this.z = z;
-        this.look = LOOKS[Math.floorMod(look, LOOKS.length)];
-        this.radius = kind == DuelKit.Ground.FIELD ? 17 : 23;
-        this.depth = kind == DuelKit.Ground.LAND ? 5 : 1;
-        this.height = depth + (kind == DuelKit.Ground.LAND ? 18 : 14);
+    static Maps kind(DuelKit.Ground ground) {
+        return switch (ground) {
+            case FIELD -> Maps.FIELD;
+            case COVER -> Maps.COVER;
+            case LAND -> Maps.LAND;
+            case RING -> Maps.RING;
+        };
     }
 
-    Region region() {
-        return new Region(x - radius, y, z - radius, x + radius, y + height, z + radius);
+    /** The map for a game of the lobby, or null when it needs one of the owner's own. */
+    static Maps kind(GameKind game) {
+        return switch (game) {
+            case FFA -> Maps.RUINS;
+            case SUMO -> Maps.RING;
+            case SPLEEF -> Maps.SPLEEF;
+            case TNTRUN -> Maps.TNTRUN;
+            case TEAMFIGHT, TDM, CTF -> Maps.RIVER;
+            case DUEL, PARKOUR, HIDESEEK -> null;
+        };
     }
 
-    /** The material at a place of {@link #region()}. */
-    String at(int bx, int by, int bz) {
-        int dx = Math.abs(bx - x);
-        int dz = Math.abs(bz - z);
-        int up = by - y;
-        if (up == 0) return "BEDROCK";
-        if (up == height) return "BARRIER";
-        if (dx == radius || dz == radius) {
-            if (up > depth + WALL) return "BARRIER";
-            return up == depth + WALL - 1 && (dx == radius ? dz : dx) % 6 == 3 ? "SEA_LANTERN" : look[2];
-        }
-        if (up < depth) return look[1];
-        if (up == depth) return look[0];
-        return cover(dx, dz) >= up - depth ? look[2] : "AIR";
+    static Look look(Maps kind, int slot) {
+        // Water around a bridge and lava in a river: not every look suits every game.
+        List<Look> all = switch (kind) {
+            case RIVER -> List.of(Look.MEADOW, Look.DESERT, Look.BLOSSOM);
+            case SPLEEF -> List.of(Look.FROST);
+            case TNTRUN -> List.of(Look.EMBER);
+            case LAND -> List.of(Look.MEADOW, Look.ENDER, Look.BLOSSOM);
+            default -> List.of(Look.values());
+        };
+        return all.get(Math.floorMod(slot + (kind == Maps.BRIDGE ? 1 : 0), all.size()));
     }
 
-    /** How high a wall to hide behind is here; the same on both sides. */
-    private int cover(int dx, int dz) {
-        if (kind != DuelKit.Ground.COVER) return 0;
-        if (dx <= 1 && dz <= 3) return 3;
-        if (dx == 8 && dz >= 5 && dz <= 8) return 2;
-        if (dx == 13 && dz <= 1 || dx == 15 && dz >= 11 && dz <= 13) return 2;
-        return dx <= 2 && dz >= 13 && dz <= 14 ? 3 : 0;
+    static DuelGround of(Maps kind, int slot) {
+        return new DuelGround(kind, slot, kind.draw(look(kind, slot), slot + 1), slot * APART, Y, -900 - APART * kind.ordinal());
     }
 
-    /** Inside the walls and above the lowest layer: blocks may be put here. */
+    /** Changes with the map, so a server knows whether what stands there is still right. */
+    String version() {
+        return Maps.VERSION + "." + look(kind, slot).name();
+    }
+
+    String key() {
+        return "scene." + kind + "." + slot;
+    }
+
+    /** Blocks may be put here. */
     boolean open(int bx, int by, int bz) {
-        return kind == DuelKit.Ground.LAND && Math.abs(bx - x) < radius && Math.abs(bz - z) < radius && by > y && by < y + height - 3;
+        return map.open.test(bx - x, by - y, bz - z);
+    }
+
+    private SavedLocation at(String world, GameMap.Spot s) {
+        return new SavedLocation(world, x + s.x(), y + s.y(), z + s.z(), s.yaw(), 0);
     }
 
     void setUp(Arena a, String world) {
-        Region r = region();
+        GameMap.Box b = map.box;
         a.world = world;
-        a.cornerA = new int[] {r.x1(), r.y1(), r.z1()};
-        a.cornerB = new int[] {r.x2(), r.y2(), r.z2()};
-        int far = kind == DuelKit.Ground.FIELD ? 9 : kind == DuelKit.Ground.COVER ? 18 : 13;
+        a.cornerA = new int[] {x + b.x1(), y + b.y1(), z + b.z1()};
+        a.cornerB = new int[] {x + b.x2(), y + b.y2(), z + b.z2()};
         a.spawns.clear();
-        a.spawns.add(new SavedLocation(world, x + 0.5 - far, y + depth + 1, z + 0.5, -90, 0));
-        a.spawns.add(new SavedLocation(world, x + 0.5 + far, y + depth + 1, z + 0.5, 90, 0));
-        a.watch = new SavedLocation(world, x + 0.5, y + depth + 8, z + 0.5 - 8, 0, 45);
+        for (GameMap.Spot s : map.spawns) a.spawns.add(at(world, s));
+        if (a.game.teams()) {
+            map.red.forEach(s -> a.spawns(Side.RED).add(at(world, s)));
+            map.blue.forEach(s -> a.spawns(Side.BLUE).add(at(world, s)));
+            if (a.game == GameKind.CTF) {
+                a.flags[0] = new int[] {x + map.redFlag[0], y + map.redFlag[1], z + map.redFlag[2]};
+                a.flags[1] = new int[] {x + map.blueFlag[0], y + map.blueFlag[1], z + map.blueFlag[2]};
+            }
+        }
+        a.out = map.out == null ? null : y + map.out;
+        a.watch = new SavedLocation(world, x + 0.5, y + 9, z - 7.5, 0, 45);
+        if (map.floor == null) return;
+        Region r = a.region();
+        BitSet blocks = new BitSet();
+        for (int by = r.y1(); by <= r.y2(); by++) {
+            for (int bz = r.z1(); bz <= r.z2(); bz++) {
+                for (int bx = r.x1(); bx <= r.x2(); bx++) if (map.floor.equals(map.blocks.at(bx - x, by - y, bz - z))) blocks.set(r.index(bx, by, bz));
+            }
+        }
+        a.floor = new Floor(map.floor.toUpperCase(java.util.Locale.ROOT), r, blocks);
     }
 }

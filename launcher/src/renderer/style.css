@@ -71,7 +71,7 @@ nav button:hover { color: var(--text); }
 nav button[aria-current] { background: var(--raised); color: var(--text); font-weight: 600; }
 nav .count { color: var(--grass); }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; padding: 0 10px 16px; }
-.brand img { width: 30px; }
+.brand img { width: 36px; }
 nav button.switcher { background: var(--panel); border-radius: 6px; padding: 9px 12px; margin-bottom: 10px; color: var(--text); overflow-wrap: anywhere; }
 nav .switcher:hover { background: var(--raised); }
 nav .switcher .help { display: block; }
@@ -228,6 +228,7 @@ section.console { max-width: none; height: calc(100vh - 88px); }
 /* first screens */
 .welcome { min-height: calc(100vh - 88px); justify-content: center; }
 .logo { width: 84px; }
+.start-banner { display: block; width: 100%; max-height: 40vh; object-fit: cover; border-radius: 12px; }
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 8px 0; }
 .choices.three { grid-template-columns: repeat(3, 1fr); }
 .choice { display: flex; flex-direction: column; gap: 6px; padding: 22px; text-align: left; background: var(--panel); }
@@ -283,6 +284,10 @@ dialog p { margin: 10px 0 22px; color: var(--muted); }
 .tree li { padding: 3px 0 3px 14px; }
 .tree li.category { padding: 10px 0 3px; font-weight: 650; }
 .tag.new { color: var(--grass); border-color: var(--grass-deep); }
+.discord-parts .help { display: block; }
+.discord-parts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; }
+.discord-parts h3 { margin: 10px 0 2px; }
+dialog .hint.warn + p { margin: 0; }
 .ticks { max-height: 260px; overflow-y: auto; }
 .ticks label { display: block; padding: 4px 0; cursor: pointer; }
 .panel p.lines { white-space: pre-wrap; margin-top: 6px; }
@@ -359,7 +364,7 @@ dialog p { max-height: 45vh; overflow-y: auto; overflow-wrap: anywhere; }
 .guide > li::marker { color: var(--muted); font-weight: 700; }
 .guide > li > * + *, .invite > * + * { margin-top: 8px; }
 .guide input { flex: 1; }
-.secret { border: 2px solid var(--red); border-radius: 8px; background: #5a272055; padding: 12px 16px; }
+.secret { border: 2px solid var(--red); border-radius: 8px; background: color-mix(in srgb, var(--red) 12%, transparent); padding: 12px 16px; }
 .secret strong { display: block; color: var(--red); font-size: 17px; }
 .theirs.green { background: #2b7a46; }
 .pick { display: flex; gap: 10px; align-items: baseline; cursor: pointer; }
@@ -430,12 +435,11 @@ dialog p { max-height: 45vh; overflow-y: auto; overflow-wrap: anywhere; }
 .chip-set { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { padding: 7px 14px; border-radius: 6px; background: var(--ground); font-size: 14.5px; }
 .chip[aria-pressed=true] { border-color: var(--grass); background: var(--selected); box-shadow: inset 0 0 0 1px var(--grass); font-weight: 600; }
-.pixel { width: 40px; height: 40px; image-rendering: pixelated; }
 
 /* the first page */
 .start { max-width: 720px; align-items: center; text-align: center; gap: 22px; }
 .choices.two { grid-template-columns: 1fr 1fr; width: 100%; margin: 6px 0; }
-.start .choice { align-items: center; text-align: center; padding: 26px 18px; }
+.start .choice { align-items: center; text-align: center; padding: 18px; }
 .foot .link { color: inherit; }
 
 /* what to play */
@@ -469,11 +473,12 @@ dialog.wide .form { margin: 16px 0 20px; }
 button.wide { width: 100%; }
 .setup .panel.form .field:first-child { margin-top: 0; }
 
-/* Everything about Discord is blue. */
-.blue { --grass: #8b9dff; --grass-deep: #2c3670; --amber: #8b9dff; --red: #a9b6ff; --selected: #232a4a; --primary-text: #0d1230; --primary-hover: #a9b6ff; }
-:root[data-theme=light] .blue { --grass: #4350c4; --grass-deep: #d5dbff; --amber: #4350c4; --red: #4350c4; --selected: #e6e9ff; --primary-text: #fff; --primary-hover: #37429f; }
-.blue .theirs.green { background: #4a54c9; }
-.blue .secret { background: #2c367055; }
+/* The pages about Discord are like all others; only their buttons are blue. */
+.blue { --button: #4db2ff; --button-hover: #7cc7ff; --button-text: #06202e; }
+:root[data-theme=light] .blue { --button: #1677d2; --button-hover: #0f63b1; --button-text: #ffffff; }
+.blue button.primary { background: var(--button); border-color: var(--button); color: var(--button-text); }
+.blue button.primary:hover:not(:disabled) { background: var(--button-hover); border-color: var(--button-hover); }
+.blue .theirs:not(.menu) { background: var(--button); color: var(--button-text); }
 
 dialog.wide > .row.end { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 14px 24px; background: var(--panel); border-top: 1px solid var(--edge); }
 
@@ -490,3 +495,43 @@ dialog.wide > .row.end { position: sticky; bottom: -24px; margin: 0 -24px -24px;
 .join-card > .join-status { grid-column: 1 / -1; margin: 0; }
 .join-card > .line { grid-column: 1 / -1; }
 .start-over .form { margin: 14px 0 20px; }
+
+/* Small pictures in the favourite colour, which is green until somebody chooses another. */
+.glyph { flex: none; width: 20px; height: 20px; fill: var(--grass); }
+nav button { align-items: center; justify-content: flex-start; gap: 10px; }
+nav button .name { flex: 1; min-width: 0; }
+nav button.group .arrow { display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; border-radius: 5px; background: var(--raised); transition: rotate .2s ease; }
+nav button.group .arrow .glyph { width: 20px; height: 20px; fill: var(--text); }
+nav button.group:hover .arrow { background: var(--hover); }
+nav button.group[aria-expanded=true] .arrow { rotate: 90deg; }
+nav button.group.holds[aria-expanded=false] .arrow { background: var(--hover); }
+.brand-name { display: flex; flex-direction: column; line-height: 1.15; }
+.brand-name .by { font-size: 12.5px; font-weight: 600; color: var(--grass); }
+.titled { display: inline-flex; align-items: center; gap: 10px; }
+.titled .tip { margin-left: -2px; }
+.big-glyph .glyph { width: 48px; height: 48px; }
+.mode-name { display: flex; align-items: center; gap: 9px; }
+.mode-kinds .card.add { justify-content: center; }
+
+/* the highest enchantments */
+.panel.lines > .fold { padding-top: 12px; border-top: 1px solid var(--edge); }
+.fold .count { margin-left: 8px; color: var(--grass); }
+.enchants h3 { margin: 4px 0; font-size: 14px; color: var(--muted); }
+.enchants .line { padding: 5px 0; }
+.enchants .segment button { min-width: 40px; }
+
+/* looking at other servers, requests, the check of a computer, worlds of players */
+.asleep .dot { background: #8fa7d6; }
+.hero.asleep { border-top-color: #8fa7d6; }
+.server-card.asleep { border-left-color: #8fa7d6; }
+.seen-name { display: flex; align-items: center; gap: 14px; min-width: 0; overflow-wrap: anywhere; }
+.seen-name img { width: 56px; height: 56px; border-radius: 6px; image-rendering: pixelated; flex: none; }
+.digits { font: 650 17px/1.4 "Cascadia Mono", Consolas, "SF Mono", Menlo, "DejaVu Sans Mono", monospace; letter-spacing: .06em; }
+.tiles.pair { grid-template-columns: 1fr 1fr; }
+.tiles.pair .tile > * + * { margin-top: 6px; }
+pre.question { margin: 0; white-space: pre-wrap; font: 13px/1.5 inherit; user-select: text; color: var(--muted); }
+.wide-fields { align-items: flex-start; gap: 20px; }
+.steps-box.single { padding: 18px 20px; }
+.steps-box.single .now { font-size: 17px; }
+.theirs.large { padding: 8px 18px; font-size: 16px; border-radius: 6px; border: 1px solid var(--edge-strong); }
+input[type=time] { background: var(--ground); border: 1px solid var(--edge); border-radius: 6px; padding: 6px 10px; }

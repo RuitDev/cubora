@@ -86,7 +86,7 @@ async function main() {
   await shot('widget-0-wallpaper');
   powershell('(New-Object -ComObject Shell.Application).MinimizeAll()');
   let opened = 0;
-  const launcher = { store: { data: { widget: { on: true } }, save() {} }, opened: null, installed: () => [] };
+  const launcher = { store: { data: { widget: { on: true, chosen: true } }, save() {} }, opened: null, installed: () => [] };
   const widget = new Widget({ launcher, showLauncher: () => { opened++; }, changed() {} });
   widget.apply();
   await sleep(3000);
@@ -132,6 +132,14 @@ async function main() {
   await sleep(2000);
   over('it stays after "Show desktop" when the wallpaper program started later');
   await shot('widget-4');
+  // The desktop's window is made anew and takes the widget with it.
+  const desktopWindow = new BrowserWindow({ x: 0, y: 0, width: 200, height: 200 });
+  const lost = widget.window;
+  clearInterval(widget.timer); // or it goes back to the real desktop before the test is over
+  user32.func('intptr_t __stdcall SetWindowLongPtrW(intptr_t window, int index, intptr_t value)')(own(), -8, handle(desktopWindow));
+  desktopWindow.destroy();
+  check('Windows closes the widget with the desktop it belongs to', await until(10, () => lost.isDestroyed()));
+  check('the widget comes back, and is not saved as off', await until(10, () => widget.window && topAt(middle) === own()) && widget.settings.on);
   widget.close();
   wallpaper.destroy();
 }

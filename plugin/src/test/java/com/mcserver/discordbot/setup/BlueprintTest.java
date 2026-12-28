@@ -21,10 +21,8 @@ class BlueprintTest {
     private static List<SetupChoices> everyAnswer(String look) {
         List<SetupChoices> all = new ArrayList<>();
         for (Blueprint.Audience a : Blueprint.Audience.values()) {
-            for (Blueprint.Size s : Blueprint.Size.values()) {
-                for (Set<String> uses : List.of(a.usualUses(), Set.<String>of(), Set.copyOf(Theme.FEATURES), Set.of("tickets"))) {
-                    all.add(new SetupChoices(a, s, uses, look, Set.of(), Map.of()));
-                }
+            for (Set<String> uses : List.of(a.usualUses(), Set.<String>of(), Set.copyOf(Theme.FEATURES), Set.of("tickets"))) {
+                all.add(new SetupChoices(a, uses, look, Set.of(), Map.of()));
             }
         }
         return all;
@@ -34,8 +32,8 @@ class BlueprintTest {
         return new CustomThemeEditor(theme).items().stream().map(CustomThemeEditor.Item::key).collect(Collectors.toSet());
     }
 
-    private static Theme compose(Blueprint.Audience audience, Blueprint.Size size, String... uses) {
-        return Blueprint.compose(new SetupChoices(audience, size, Set.of(uses), "t", Set.of(), Map.of()), CLASSIC);
+    private static Theme compose(Blueprint.Audience audience, String... uses) {
+        return Blueprint.compose(new SetupChoices(audience, Set.of(uses), "t", Set.of(), Map.of()), CLASSIC);
     }
 
     @Test
@@ -68,35 +66,66 @@ class BlueprintTest {
     }
 
     @Test
-    void theAnswersDecideWhatIsThere() {
-        Set<String> friends = keys(compose(Blueprint.Audience.FRIENDS, Blueprint.Size.SMALL, "bridge", "voice", "media"));
-        assertTrue(friends.containsAll(Set.of("chat", "memes", "help", "announcements", "lounge", "logs", "moderator")));
-        for (String key : List.of("rules", "tickets", "market", "staff-chat", "fan-art", "media", "coordinates")) assertFalse(friends.contains(key), key);
-        Set<String> big = keys(compose(Blueprint.Audience.COMMUNITY, Blueprint.Size.LARGE, "tickets", "market"));
-        assertTrue(big.containsAll(Set.of("moderator", "helper", "rules", "tickets", "market", "staff-chat", "mod-logs")));
-        for (String key : List.of("lounge", "fan-art", "suggestions")) assertFalse(big.contains(key), key);
-        assertTrue(keys(compose(Blueprint.Audience.FANS, Blueprint.Size.SMALL)).containsAll(Set.of("new-videos", "fan-art")));
+    void aNewServerIsSmallAndExtrasAreAddedOneByOne() {
+        Theme small = Blueprint.compose(SetupChoices.usual(Blueprint.Audience.FRIENDS), CLASSIC);
+        assertEquals(List.of("welcome", "rules", "announcements", "links", "chat", "suggestions", "tickets", "lounge", "mining", "building", "staff-chat", "logs"),
+                small.categories().stream().flatMap(c -> c.channels().stream()).map(Theme.ChannelDef::key).toList());
+        Set<String> before = keys(small);
+        for (Blueprint.Use use : Blueprint.USES) {
+            if (use.basic()) continue;
+            Set<String> uses = new HashSet<>(Blueprint.Audience.FRIENDS.usualUses());
+            uses.add(use.key());
+            Set<String> with = keys(compose(Blueprint.Audience.FRIENDS, uses.toArray(String[]::new)));
+            assertTrue(with.containsAll(before) && with.size() > before.size(), use.key() + " adds nothing");
+        }
+        Set<String> none = keys(compose(Blueprint.Audience.COMMUNITY));
+        for (String key : List.of("suggestions", "tickets", "lounge", "events", "memes")) assertFalse(none.contains(key), key);
+    }
+
+    @Test
+    void everythingThatCanBeSwitchedIsAFeatureAThemeKnows() {
+        for (Blueprint.Use use : Blueprint.USES) assertTrue(Theme.FEATURES.contains(use.key()), use.key());
+    }
+
+    @Test
+    void onlyAdminsAndTheBotWriteInTheFirstCategory() {
+        Theme.CategoryDef first = Blueprint.compose(SetupChoices.usual(Blueprint.Audience.COMMUNITY), CLASSIC).categories().get(0);
+        for (Theme.ChannelDef channel : first.channels()) assertEquals(Theme.Access.NEWS, channel.access(), channel.key());
+    }
+
+    @Test
+    void answersFromBeforeTheExtrasKeepWhatTheyStoodForAndGetTicketsBack() {
+        SetupChoices old = SetupChoices.decode("audience=community\nsize=large\nuses=bridge,voice,events\nlook=dot\nremove=");
+        assertTrue(old.uses().containsAll(Set.of("bridge", "voice", "events", "giveaways", "tickets", "suggestions", "helpers", "modlog", "morevoice", "team")));
+        assertEquals(Set.of("bridge", "suggestions", "tickets"), SetupChoices.decode("audience=friends\nsize=small\nuses=bridge").uses());
+        assertEquals(Set.of("bridge"), SetupChoices.decode("audience=friends\nuses=bridge").uses(), "what is switched off now stays off");
+    }
+
+    @Test
+    void oneListOfTicksLeavesTheOtherAlone() {
+        SetupChoices c = SetupChoices.usual(Blueprint.Audience.FRIENDS).withPart(false, List.of("memes")).withPart(true, List.of("bridge"));
+        assertEquals(Set.of("bridge", "memes"), c.uses());
     }
 
     @Test
     void everyServerStartsWithTheSameUsefulCategory() {
         for (Blueprint.Audience audience : Blueprint.Audience.values()) {
-            Theme.CategoryDef first = compose(audience, Blueprint.Size.SMALL).categories().get(0);
+            Theme.CategoryDef first = compose(audience).categories().get(0);
             assertEquals("info", first.key());
-            assertTrue(first.channels().stream().map(Theme.ChannelDef::key).toList().containsAll(List.of("welcome", "status", "links")));
+            assertTrue(first.channels().stream().map(Theme.ChannelDef::key).toList().containsAll(List.of("welcome", "rules", "announcements", "links")));
         }
     }
 
     @Test
     void theModerationLogFallsBackToTheOneLogOfASmallServer() {
-        assertEquals("logs", compose(Blueprint.Audience.FRIENDS, Blueprint.Size.SMALL).bindings().get("log-channel"));
-        assertEquals("mod-logs", compose(Blueprint.Audience.COMMUNITY, Blueprint.Size.MEDIUM).bindings().get("log-channel"));
-        assertEquals("support", compose(Blueprint.Audience.FRIENDS, Blueprint.Size.SMALL, "tickets").bindings().get("ticket-category"));
+        assertEquals("logs", compose(Blueprint.Audience.FRIENDS).bindings().get("log-channel"));
+        assertEquals("mod-logs", compose(Blueprint.Audience.COMMUNITY, "modlog").bindings().get("log-channel"));
+        assertEquals("support", compose(Blueprint.Audience.FRIENDS, "tickets").bindings().get("ticket-category"));
     }
 
     @Test
     void thereIsOneChatForDiscordAndMinecraft() {
-        Theme theme = compose(Blueprint.Audience.COMMUNITY, Blueprint.Size.LARGE, "bridge");
+        Theme theme = compose(Blueprint.Audience.COMMUNITY, "bridge");
         assertEquals("chat", theme.bindings().get("bridge-channel"));
         assertTrue(theme.categories().stream().flatMap(c -> c.channels().stream()).noneMatch(c -> c.name().contains("minecraft-chat")));
         assertEquals("💬」general", theme.categories().stream().flatMap(c -> c.channels().stream())
@@ -137,10 +166,10 @@ class BlueprintTest {
 
     @Test
     void answersSurviveBeingStored() {
-        SetupChoices choices = new SetupChoices(Blueprint.Audience.FANS, Blueprint.Size.LARGE, Set.of("voice", "market"), "cozy",
+        SetupChoices choices = new SetupChoices(Blueprint.Audience.FANS, Set.of("voice", "market"), "cozy",
                 Set.of("afk"), Map.of("chat", "☕・a=b"));
         assertEquals(choices, SetupChoices.decode(choices.encode()));
-        SetupChoices bare = new SetupChoices(Blueprint.Audience.FRIENDS, Blueprint.Size.SMALL, Set.of(), "clean", Set.of(), Map.of());
+        SetupChoices bare = new SetupChoices(Blueprint.Audience.FRIENDS, Set.of(), "clean", Set.of(), Map.of());
         assertEquals(bare, SetupChoices.decode(bare.encode()));
         assertEquals(null, SetupChoices.decode(null));
         assertEquals(null, SetupChoices.decode("garbage"));
@@ -148,16 +177,16 @@ class BlueprintTest {
 
     @Test
     void anotherAudienceBringsItsUsualPartsAndTheSameOneKeepsYours() {
-        SetupChoices mine = SetupChoices.usual(Blueprint.Audience.FRIENDS, Blueprint.Size.SMALL).withUses(Set.of("market"));
+        SetupChoices mine = SetupChoices.usual(Blueprint.Audience.FRIENDS).withUses(Set.of("market"));
         assertEquals(Set.of("market"), mine.withAudience(Blueprint.Audience.FRIENDS).uses());
         assertEquals(Blueprint.Audience.FANS.usualUses(), mine.withAudience(Blueprint.Audience.FANS).uses());
     }
 
     @Test
     void editsOfPartsThisServerDoesNotHaveAreKeptForLater() {
-        SetupChoices big = new SetupChoices(Blueprint.Audience.COMMUNITY, Blueprint.Size.LARGE, Set.of("voice"), "t",
+        SetupChoices big = new SetupChoices(Blueprint.Audience.COMMUNITY, Set.of("voice", "morevoice", "helpers"), "t",
                 Set.of("adventure"), Map.of("helper", "Guide", "chat", "talk"));
-        SetupChoices small = big.withSize(Blueprint.Size.SMALL);
+        SetupChoices small = big.withUses(Set.of("voice"));
         Theme base = Blueprint.compose(small, CLASSIC);
         assertEquals("t", small.apply(base).id());
         CustomThemeEditor editor = new CustomThemeEditor(base, small.editsFor(base));
@@ -167,6 +196,6 @@ class BlueprintTest {
         assertEquals(Set.of("adventure"), edited.removed());
         editor.reset();
         assertEquals(Map.of("helper", "Guide"), small.withEdits(base, editor.toCustomTheme()).renames());
-        assertEquals(new HashSet<>(List.of("adventure")), edited.withSize(Blueprint.Size.LARGE).removed());
+        assertEquals(new HashSet<>(List.of("adventure")), edited.withUses(Set.of("voice", "morevoice")).removed());
     }
 }

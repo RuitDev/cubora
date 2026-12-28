@@ -1,14 +1,17 @@
 package com.mcserver.discordbot.game.economy;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.util.Money;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * The money ledger. Every method here is blocking and runs its statements in one SQLite transaction,
+ * The money ledger. Every world has its own money: an account belongs to a player in one {@link Realm}. Every method here is blocking and runs its statements in one SQLite transaction,
  * so a balance change and its {@code eco_log} line either both happen or neither does. Amounts are
  * whole cents. Call from the database thread (see {@link EconomyService}).
  */
@@ -36,7 +39,19 @@ public class EconomyStore {
 
     /** The balance, or null if the player has no account yet. */
     public Long find(UUID uuid) {
-        return db.queryOne("SELECT balance FROM balances WHERE uuid = ?", row -> row.getLong(1), uuid.toString());
+        return find(uuid, Realm.of(uuid));
+    }
+
+    /** The balance in one world, or null without an account there. */
+    public Long find(UUID uuid, String realm) {
+        return db.queryOne("SELECT balance FROM balances WHERE uuid = ? AND realm = ?", row -> row.getLong(1), uuid.toString(), realm);
+    }
+
+    /** What the player has in each world where they have an account, the oldest account first. */
+    public Map<String, Long> all(UUID uuid) {
+        Map<String, Long> out = new LinkedHashMap<>();
+        db.query("SELECT realm, balance FROM balances WHERE uuid = ? ORDER BY rowid", row -> out.put(row.getString(1), row.getLong(2)), uuid.toString());
+        return out;
     }
 
     /** Creates the account with the starting balance if it does not exist yet; returns the current balance. */
@@ -51,7 +66,7 @@ public class EconomyStore {
         Long existing = find(uuid);
         if (existing != null) return existing;
         long start = Math.max(0, Math.min(startingCents, Money.MAX_CENTS));
-        db.update("INSERT INTO balances(uuid, balance, updated_at) VALUES (?,?,?)", uuid.toString(), start, now());
+        db.update("INSERT INTO balances(uuid, realm, balance, updated_at) VALUES (?,?,?,?)", uuid.toString(), Realm.of(uuid), start, now());
         if (start > 0) log("START", "", uuid.toString(), start, -1, start, "system", "Starting balance");
         return start;
     }
@@ -74,7 +89,8 @@ public class EconomyStore {
     public Result transfer(UUID from, UUID to, long cents, String note, long startingCents) {
         if (cents <= 0 || from.equals(to)) return INVALID;
         Result[] out = new Result[1];
-        db.transaction(() -> {
+        // Money never changes worlds: it arrives where the payer has it from.
+        Realm.run(Realm.of(from), () -> db.transaction(() -> {
             if (startingCents >= 0) {
                 openAccount(from, startingCents);
                 openAccount(to, startingCents);
@@ -93,7 +109,7 @@ public class EconomyStore {
             write(to, toBalance + cents);
             log("PAY", from.toString(), to.toString(), cents, fromBalance - cents, toBalance + cents, from.toString(), note);
             out[0] = new Result(Status.OK, fromBalance - cents, toBalance + cents);
-        });
+        }));
         return out[0];
     }
 
@@ -112,6 +128,10 @@ public class EconomyStore {
      */
     public Result swap(UUID a, UUID b, long aGives, long bGives, String note, Runnable alsoInTransaction) {
         if (aGives < 0 || bGives < 0 || a.equals(b)) return INVALID;
+        return Realm.in(Realm.of(a), () -> swapHere(a, b, aGives, bGives, note, alsoInTransaction));
+    }
+
+    private Result swapHere(UUID a, UUID b, long aGives, long bGives, String note, Runnable alsoInTransaction) {
         if (aGives == 0 && bGives == 0) {
             if (alsoInTransaction != null) db.transaction(alsoInTransaction);
             return new Result(Status.OK, balanceOrZero(a), balanceOrZero(b));
@@ -224,41 +244,42 @@ public class EconomyStore {
     }
 
     private void write(UUID uuid, long balance) {
-        db.update("INSERT INTO balances(uuid, balance, updated_at) VALUES (?,?,?)"
-                        + " ON CONFLICT(uuid) DO UPDATE SET balance = excluded.balance, updated_at = excluded.updated_at",
-                uuid.toString(), balance, now());
+        db.update("INSERT INTO balances(uuid, realm, balance, updated_at) VALUES (?,?,?,?)"
+                        + " ON CONFLICT(uuid, realm) DO UPDATE SET balance = excluded.balance, updated_at = excluded.updated_at",
+                uuid.toString(), Realm.of(uuid), balance, now());
     }
 
     private void log(String type, String from, String to, long amount, long fromAfter, long toAfter, String actor, String note) {
-        db.update("INSERT INTO eco_log(created_at, type, from_uuid, to_uuid, amount, from_after, to_after, actor, note)"
-                        + " VALUES (?,?,?,?,?,?,?,?,?)",
-                now(), type, from, to, amount, fromAfter < 0 ? null : fromAfter, toAfter < 0 ? null : toAfter, actor, note);
+        db.update("INSERT INTO eco_log(created_at, type, from_uuid, to_uuid, amount, from_after, to_after, actor, note, realm)"
+                        + " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                now(), type, from, to, amount, fromAfter < 0 ? null : fromAfter, toAfter < 0 ? null : toAfter, actor, note, Realm.of(UUID.fromString(from.isEmpty() ? to : from)));
     }
 
+    /** The richest of the world this is asked for with {@link Realm#in}, or else of the whole server's. */
     public List<TopEntry> top(int limit, int offset) {
         return db.query("SELECT b.uuid, COALESCE(p.name, b.uuid), b.balance FROM balances b"
-                        + " LEFT JOIN players p ON p.uuid = b.uuid ORDER BY b.balance DESC, b.uuid LIMIT ? OFFSET ?",
-                row -> new TopEntry(UUID.fromString(row.getString(1)), row.getString(2), row.getLong(3)), limit, offset);
+                        + " LEFT JOIN players p ON p.uuid = b.uuid WHERE b.realm = ? ORDER BY b.balance DESC, b.uuid LIMIT ? OFFSET ?",
+                row -> new TopEntry(UUID.fromString(row.getString(1)), row.getString(2), row.getLong(3)), Realm.here(), limit, offset);
     }
 
     /** Number of accounts and the total money in circulation, as {count, sum}. */
     public long[] totals() {
-        long[] t = db.queryOne("SELECT COUNT(*), COALESCE(SUM(balance), 0) FROM balances",
-                row -> new long[]{row.getLong(1), row.getLong(2)});
+        long[] t = db.queryOne("SELECT COUNT(*), COALESCE(SUM(balance), 0) FROM balances WHERE realm = ?",
+                row -> new long[]{row.getLong(1), row.getLong(2)}, Realm.here());
         return t == null ? new long[]{0, 0} : t;
     }
 
-    /** Newest first. */
+    /** What happened to the money of one world, newest first. */
     public List<LogEntry> history(UUID uuid, int limit, int offset) {
         String id = uuid.toString();
         return db.query("SELECT l.id, l.created_at, l.type, l.from_uuid, l.to_uuid,"
                         + " COALESCE(pf.name, l.from_uuid), COALESCE(pt.name, l.to_uuid), l.amount,"
                         + " COALESCE(l.from_after, -1), COALESCE(l.to_after, -1), l.actor, l.note"
                         + " FROM eco_log l LEFT JOIN players pf ON pf.uuid = l.from_uuid LEFT JOIN players pt ON pt.uuid = l.to_uuid"
-                        + " WHERE l.from_uuid = ? OR l.to_uuid = ? ORDER BY l.id DESC LIMIT ? OFFSET ?",
+                        + " WHERE (l.from_uuid = ? OR l.to_uuid = ?) AND l.realm = ? ORDER BY l.id DESC LIMIT ? OFFSET ?",
                 row -> new LogEntry(row.getLong(1), row.getLong(2), row.getString(3), row.getString(4), row.getString(5),
                         row.getString(6), row.getString(7), row.getLong(8), row.getLong(9), row.getLong(10),
-                        row.getString(11), row.getString(12)), id, id, limit, offset);
+                        row.getString(11), row.getString(12)), id, id, Realm.of(uuid), limit, offset);
     }
 
     private static long now() {

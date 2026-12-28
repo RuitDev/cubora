@@ -2,13 +2,15 @@
 
 <img src="docs/images/banner.jpg" width="100%" alt="Cubora: bring back peak Minecraft. Free and open source, all of it.">
 
-# Cubora - Launch your Minecraft server within minutes
+# Cubora by Ruit
 
-**by Ruit**
+**Launch your Minecraft server within minutes**
 
 **Everything is open source. Let's revive peak Minecraft.**
 
 Your own Minecraft server on your own computer: one address for your friends, and your phone as the remote. Friends on phones and Windows (Bedrock edition) can join, and so can players without a Microsoft account. Play plain survival, or a world where everyone is ten times smaller.
+
+**Near-zero ping for you:** the server runs on the computer you play on. Your friends get the ping their connection to you allows.
 
 <a href="https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Launcher-Windows.exe"><img src="docs/images/download-windows.svg" width="420" alt="Download Cubora for Windows"></a>
 
@@ -72,7 +74,7 @@ The computer has to be on, with the launcher open.
 - **Bedrock players** on phones and Windows can join too.
 - **Players without a Microsoft account** can join if you switch online mode off. Then anyone can use any name, so Cubora offers password login ([what to know](docs/LAUNCHER.md#online-mode-and-password-login)).
 - **Challenges and Manhunt,** like in the viral shorts: tiny players, random drops, rising lava, one health bar for everyone.
-- **Several game modes on one server:** Survival, Lifesteal, Skyblock, One Block, creative plots and minigames, each in its own world, with a lobby.
+- **Several game modes on one server:** Survival, Lifesteal, Skyblock, One Block, creative plots, duels, Crystal Chaos and parkour, each in its own world, with a lobby.
 - **A Discord bot that lives inside the server.** One shared chat, and it builds your Discord server for you.
 - **Take turns.** Friends can run the same world on their own computers, one after another.
 - **More than 100 features, each with a switch.** Turning one off keeps its data.
@@ -137,13 +139,13 @@ Mix several in one world, or let chance draw a new one every 20 minutes ([guide]
 - **Pranks:** fake lag, a fake ban, chicken rain, explosions that aren't, scary sounds, songs only they hear, a spinning view, things that vanish and come back
 - **Your own sounds:** record your oink, ouch or munching, and the game plays it ([guide](docs/SOUNDS.md))
 - **Hide among the sheep:** look like one of the flock while a seeker looks for you
-- **Minigames:** duels, free-for-all, sumo, spleef, TNT run, parkour, hide-and-seek, team fights, team deathmatch, capture the flag
+- **Duels:** one lobby for 1v1 with kits, Bridge, Fireball, free-for-all, sumo, spleef, TNT run, parkour, hide-and-seek, team fights, team deathmatch, capture the flag
 - **Events:** tournaments, treasure hunts and world bosses
 
 ### Game modes and worlds
 
 - **Several worlds on one server,** each with its own rules, features and items ([guide](docs/WORLDS.md))
-- **Game modes:** Survival, Lifesteal, Hardcore, Crystal SMP, Manhunt, Challenges, Skyblock, One Block, Creative, Creative Plots, Parkour, Prison mines, Team Land Claims, Roleplay, or one of your own
+- **Game modes:** Survival, Lifesteal, Hardcore, Crystal SMP, Manhunt, Challenges, Skyblock, One Block, Creative, Creative Plots, Duels, Crystal Chaos, Parkour, Endless Parkour, Prison mines, Team Land Claims, Roleplay, or one of your own
 - **A lobby:** a ready-built village with figures that take you to each game mode, and an endless parkour. Or bring your own build
 - **Ready-made server types** that switch on what fits together, or your own mix
 
@@ -171,6 +173,11 @@ Mix several in one world, or let chance draw a new one every 20 minutes ([guide]
 - **Everything with buttons:** players, worlds, features, time, weather, memory, updates, backups
 - **Phone control** from anywhere, with invitations for friends
 - **Several servers,** and friends who take turns running the same one
+- **Can your PC do it?** An honest estimate, also for the old one in the cupboard, and a text to ask any AI
+- **Sleep when nobody plays,** if you like: friends still see the server, and whoever joins wakes it up
+- **A crash in plain words,** with a button to what helps
+- **Help a friend run theirs:** type their address, ask for access, and they decide what you may do
+- **Worlds made by players,** ready to add, and yours can be next ([send it in](community/README.md))
 - **A desktop widget** that shows who is on, and themes to choose from
 - **Updates itself,** and downloads only what changed
 - **Ready to translate** into any language ([it takes one file](docs/TRANSLATING.md))
@@ -191,6 +198,10 @@ Mix several in one world, or let chance draw a new one every 20 minutes ([guide]
 ## Help translate, it takes one file
 
 Download [one file with every English text](translations/en/all.yml), let Claude or another AI translate it into your language, check it and upload it in your browser. [The easy guide](docs/TRANSLATING.md) has the prompt to copy. No programming.
+
+## Send in a world
+
+Your parkour, town or adventure can be in the launcher for everyone, with your name beside it. The launcher makes the file; you send it by [pull request](https://github.com/RuitDev/cubora/upload/main/community/worlds) or in a ticket on [Discord](https://discord.gg/YEbB3juR5r). [How it works](community/README.md).
 
 ## Help build it
 

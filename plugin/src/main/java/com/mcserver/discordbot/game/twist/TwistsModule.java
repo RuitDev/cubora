@@ -142,6 +142,13 @@ public final class TwistsModule implements Listener, CommandExecutor, TabComplet
         return g != null && g.phase == Phase.ON;
     }
 
+    /** The server worlds in which this challenge runs now. */
+    public Set<String> playing(String id) {
+        Set<String> out = new HashSet<>();
+        for (Show s : shows.values()) if (s.on && s.info.id().equals(id)) out.addAll(s.ground.worlds());
+        return out;
+    }
+
     private Stage stage(WorldsModule.Ground ground) {
         return new Stage(plugin, settings, ground.worlds(), worlds::settled, () -> true, why -> { });
     }

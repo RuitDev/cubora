@@ -6,7 +6,7 @@ import java.util.List;
 public final class ExtraModules {
 
     /** Ids in registration order. */
-    public static final List<String> IDS = List.of("groups", "chestshops", "worlds", "hub", "twists", "manhunt", "oneblock", "sheep", "troll", "sounds", "login", "skins", "oldcombat", "mainrules", "unlocks", "orders", "veinminer");
+    public static final List<String> IDS = List.of("groups", "chestshops", "worlds", "hub", "twists", "manhunt", "oneblock", "sheep", "troll", "sounds", "login", "skins", "oldcombat", "mainrules", "unlocks", "gearlimits", "orders", "veinminer");
 
     private ExtraModules() { }
 
@@ -14,6 +14,7 @@ public final class ExtraModules {
         module(r, "groups", "Permission groups", "Groups with permissions, also for a limited time: /group. Not needed with LuckPerms.");
         integer(r, "groups.notice-days", 3, 0, 365, "Players hear at joining that a group ends within this many days (0 = on the last day only).");
         r.define(SettingDefinition.string("groups.owner", "groups", "", 20, null, "The player who runs the server. They get the Owner rank, shown before their name. Empty = nobody."));
+        bool(r, "groups.crown", true, "The owner and operators have a golden crown before their name, above their head and in the player list. Works without the groups too.");
 
         module(r, "chestshops", "Chest shops", "Players sell and buy items from a chest with a sign: /chestshop.");
         integer(r, "chestshops.max-per-player", 10, 1, 10_000, "Shops one player may have.");
@@ -27,7 +28,7 @@ public final class ExtraModules {
         module(r, "worlds", "Worlds", "Several worlds on one server, each with its own features, rules and items: /worlds.");
         bool(r, "worlds.lobby", true, "The first extra world also switches on the hub and builds it.");
         bool(r, "worlds.separate-items", true, "Every world has its own items, ender chest, XP and health. Creative worlds always do.");
-        bool(r, "worlds.spawn-figures", true, "Figures for the shop and the orders stand at each world's spawn while those are on, and players who enter a world arrive there.");
+        bool(r, "worlds.spawn-figures", false, "Figures for the shop and the orders stand at each world's spawn while those are on, and players who enter a world arrive there.");
         bool(r, "worlds.show-mode", false, "The player list shows who is in which world, and a title says where you arrive.");
 
         bool(r, "worlds.tab-own-world", false, "The player list shows only who is in the same world. Off: everyone on the server.");
@@ -73,8 +74,9 @@ public final class ExtraModules {
         bool(r, "manhunt.keep-maps", false, "Keeps the map of a round on the disk when the next one gets a new map. Otherwise it is deleted.");
         r.requires("manhunt", "worlds");
 
-        module(r, "oneblock", "One Block", "A single block in the sky that comes back when you break it: one for all, or one for each player.");
-        bool(r, "oneblock.together", true, "One island together: everyone plays on the same block. Off: every player gets a block and an island of their own.");
+        module(r, "oneblock", "One Block", "A single block in the sky that comes back when you break it, in ten phases up to the End: /oneblock.");
+        bool(r, "oneblock.choose", true, "Every player chooses at the first visit: the block everyone shares, or one of their own.");
+        bool(r, "oneblock.together", true, "When nobody is asked: everyone plays on the same block. Off: every player gets a block and an island of their own.");
         bool(r, "oneblock.void-rescue", true, "Who falls into the void is put back on the block with everything they carry, instead of dying.");
         bool(r, "oneblock.chests", true, "Now and then the block is a chest with useful things.");
         bool(r, "oneblock.creatures", true, "Now and then an animal or a monster appears on the block.");
@@ -88,23 +90,46 @@ public final class ExtraModules {
         integer(r, "sheep.head-start", 15, 0, 120, "Seconds the seeker is blind at the start.");
         integer(r, "sheep.guesses", 5, 1, 50, "Real sheep a seeker may hit before they are out.");
 
-        module(r, "troll", "Troll commands", "Harmless pranks for staff: scary sounds, songs, fake lag, chicken rain and more: /troll.");
+        module(r, "troll", "Troll commands", "30 harmless pranks: a creeper full of confetti, anvils, a rainbow sheep and more: /troll.");
+        r.define(SettingDefinition.string("troll.allowed", "troll", "", 300, null, "Who may troll besides the owner: Minecraft names with commas between them."));
+        bool(r, "troll.creeper", true, "A hissing creeper chases them and blows up into confetti.");
+        bool(r, "troll.stare", true, "Somebody with their face stares at them, and is gone when they look.");
+        bool(r, "troll.guardian", true, "A ghost screams right into their face.");
+        bool(r, "troll.doors", true, "Every door around them seems to slam open and shut.");
         bool(r, "troll.sound", true, "A scary sound behind somebody's back.");
-        bool(r, "troll.song", true, "A short tune only they hear.");
-        bool(r, "troll.lag", true, "Fake lag: now and then they are put back where they just were.");
-        bool(r, "troll.boom", true, "An explosion that only they see and hear. Nothing is damaged.");
-        bool(r, "troll.ban", true, "A fake ban message, followed by \"just kidding\".");
-        bool(r, "troll.spin", true, "Their view spins round for a moment.");
-        bool(r, "troll.chickens", true, "Baby chickens rain on them and vanish again.");
-        bool(r, "troll.lightning", true, "Lightning strikes beside them: flash and thunder only, no fire and no damage.");
         bool(r, "troll.cave", true, "Cave noises, again and again for a few seconds.");
-        bool(r, "troll.vanish", true, "Their things disappear for a few seconds and come back. Nothing is lost.");
-        integer(r, "troll.vanish-seconds", 5, 1, 30, "How long their things are gone.");
+        bool(r, "troll.lightning", true, "Lightning strikes beside them: flash and thunder only, no fire and no damage.");
+        bool(r, "troll.boom", true, "An explosion that only they see and hear. Nothing is damaged.");
+        bool(r, "troll.ban", true, "A screen that says they were kicked, followed by \"just kidding\".");
+        bool(r, "troll.sheep", true, "A rainbow sheep follows them wherever they go.");
+        bool(r, "troll.swap", true, "They swap places with a chicken that has their name.");
+        bool(r, "troll.fart", true, "For a minute, everyone hears it when they crouch.");
+        bool(r, "troll.say", true, "They write something silly in the chat.");
+        bool(r, "troll.giant", true, "They are four times as big for 20 seconds. Minecraft 1.20.5 or newer.");
+        bool(r, "troll.tiny", true, "They are as small as a flower for 30 seconds. Minecraft 1.20.5 or newer.");
+        bool(r, "troll.upsidedown", true, "Every animal and monster near them stands on its head.");
+        bool(r, "troll.drunk", true, "Everything sways for 15 seconds, and so do they.");
+        bool(r, "troll.credits", true, "They get the credits of the game, as if it was over.");
+        bool(r, "troll.demo", true, "Minecraft tells them that this is only the demo version.");
+        bool(r, "troll.song", true, "A short tune only they hear.");
+        bool(r, "troll.chickens", true, "Baby chickens rain on them and vanish again.");
+        bool(r, "troll.spin", true, "Their view spins round for a moment.");
+        bool(r, "troll.anvil", true, "Anvils fall on their head and squash them flat. Nobody is hurt.");
+        bool(r, "troll.rocket", true, "They fly up into the sky and sail back down.");
+        bool(r, "troll.tnt", true, "Lit TNT rains on them, full of confetti. Nothing is damaged.");
+        bool(r, "troll.hole", true, "The ground under their feet seems to be gone for a moment.");
+        bool(r, "troll.jail", true, "Iron bars around them for ten seconds, which only they see.");
+        bool(r, "troll.diamonds", true, "Diamonds everywhere, gone as soon as they come close.");
+        bool(r, "troll.vanish", true, "Everything they carry turns into potatoes for a few seconds and comes back. Nothing is lost.");
+        bool(r, "troll.lag", true, "Fake lag: now and then they are put back where they just were.");
+        integer(r, "troll.vanish-seconds", 8, 1, 30, "How long their things are potatoes.");
         integer(r, "troll.lag-seconds", 10, 2, 60, "How long fake lag lasts.");
-        integer(r, "troll.cooldown-seconds", 10, 0, 3600, "Seconds before the same player can be pranked again.");
+        integer(r, "troll.cooldown-seconds", 3, 0, 3600, "Seconds before the same player can be pranked again.");
 
         module(r, "sounds", "Own sounds", "Players hear sounds you recorded in the launcher, such as your own oink: /sounds.");
         bool(r, "sounds.required", false, "Players who do not want the sounds can not play here.");
+        integer(r, "sounds.record-seconds", 90, 20, 600, "Be the sounds: how long the drawn player has to record.");
+        integer(r, "sounds.pause-seconds", 40, 5, 3600, "Be the sounds: how long the game runs at least before the next sound stops it.");
         r.define(SettingDefinition.string("sounds.address", "sounds", "", 300, null, "Web address of the sound pack. Only needed behind a proxy such as Velocity."));
 
         module(r, "login", "Password login", "/register <password> the first time, then /login <password> at every join.");
@@ -137,17 +162,26 @@ public final class ExtraModules {
         module(r, "unlocks", "Gear unlocks by day", "Better gear unlocks day by day, so nobody races ahead: /unlocks.");
         for (com.mcserver.discordbot.game.unlock.Unlocks.Stage s : com.mcserver.discordbot.game.unlock.Unlocks.Stage.values()) {
             integer(r, s.key(), s.usual, 0, 365, s.label + ": the day it unlocks (1 = from the start, 0 = never).");
+            integer(r, s.minutesKey(), 0, 0, com.mcserver.discordbot.game.unlock.Unlocks.MOST_MINUTES, s.label + ": unlocks after this many minutes instead (0 = the day above counts).");
         }
         bool(r, "unlocks.minecraft-days", false, "Count days of Minecraft (20 minutes each, only while the server runs) instead of real days.");
+
+        module(r, "gearlimits", "Gear limits", "The best armor and tools of the server, and how strong enchantments may be.");
+        r.define(SettingDefinition.string("gearlimits.armor", "gearlimits", "netherite", 9, null, "The best armor: iron, diamond or netherite (no limit)."));
+        r.define(SettingDefinition.string("gearlimits.tools", "gearlimits", "netherite", 9, null, "The best tools and weapons: iron, diamond or netherite (no limit)."));
+        for (com.mcserver.discordbot.game.unlock.GearLimits.Enchant e : com.mcserver.discordbot.game.unlock.GearLimits.ENCHANTS) {
+            integer(r, e.key(), e.max(), 0, e.max(), e.label() + ": the highest level (0 = not allowed).");
+        }
 
         module(r, "orders", "Buy orders", "Players say what they want to buy and for how much, others deliver it: /order.");
         integer(r, "orders.max-per-player", 5, 1, 100, "Open orders one player can have.");
         r.requires("orders", "economy");
 
-        module(r, "veinminer", "Vein miner", "Sneak and break one ore or log, and the whole vein or trunk comes with it.");
+        module(r, "veinminer", "Vein miner", "Sneak and break one ore or one log of a tree, and the whole vein or tree comes with it.");
         bool(r, "veinminer.ores", true, "Ore veins, with a pickaxe.");
-        bool(r, "veinminer.trees", true, "Tree trunks, with an axe.");
-        integer(r, "veinminer.max-blocks", 64, 2, 256, "Most blocks broken at once.");
+        bool(r, "veinminer.trees", true, "Grown trees, with an axe. Logs of buildings stay.");
+        bool(r, "veinminer.replant", true, "A sapling is planted where the tree stood.");
+        integer(r, "veinminer.max-blocks", 160, 2, 256, "Most blocks broken at once.");
     }
 
     private static void module(ModuleRegistry r, String id, String name, String description) {

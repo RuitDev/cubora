@@ -4,11 +4,11 @@ import static com.mcserver.discordbot.game.hub.HubCanvas.chance;
 import static com.mcserver.discordbot.game.hub.HubCanvas.pick;
 
 /** Trees and rocks for the hub. {@code y} is always the block they stand on. */
-final class HubNature {
+public final class HubNature {
 
     private final HubCanvas c;
 
-    HubNature(HubCanvas canvas) {
+    public HubNature(HubCanvas canvas) {
         c = canvas;
     }
 
@@ -17,7 +17,7 @@ final class HubNature {
     }
 
     /** A cloud of leaves with a rough skin. */
-    private void crown(double x, double y, double z, double wide, double high, String... kinds) {
+    public void crown(double x, double y, double z, double wide, double high, String... kinds) {
         for (int a = (int) Math.floor(x - wide - 1); a <= x + wide + 1; a++) {
             for (int b = (int) Math.floor(y - high - 1); b <= y + high + 1; b++) {
                 for (int d = (int) Math.floor(z - wide - 1); d <= z + wide + 1; d++) {
@@ -30,7 +30,7 @@ final class HubNature {
     }
 
     /** A thick line of wood that gets thinner. */
-    private void limb(double x1, double y1, double z1, double x2, double y2, double z2, double r1, double r2, String wood) {
+    public void limb(double x1, double y1, double z1, double x2, double y2, double z2, double r1, double r2, String wood) {
         int steps = (int) (Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1) + (z2 - z1) * (z2 - z1)) * 2) + 1;
         for (int i = 0; i <= steps; i++) {
             double t = i / (double) steps;
@@ -49,7 +49,7 @@ final class HubNature {
         }
     }
 
-    void oak(int x, int y, int z) {
+    public void oak(int x, int y, int z) {
         int tall = 5 + (int) (chance(x, 21, z) * 4);
         c.fill(x, y + 1, z, x, y + tall + 1, z, "oak_log");
         double lean = chance(x, 22, z) * Math.PI * 2;
@@ -59,13 +59,13 @@ final class HubNature {
         crown(x - Math.cos(lean) * 1.8, y + tall + 0.4, z - Math.sin(lean) * 1.8, wide * 0.7, 1.7, "oak");
     }
 
-    void birch(int x, int y, int z) {
+    public void birch(int x, int y, int z) {
         int tall = 8 + (int) (chance(x, 24, z) * 4);
         c.fill(x, y + 1, z, x, y + tall, z, "birch_log");
         crown(x, y + tall - 1.5, z, 2.1, 4.2, "birch");
     }
 
-    void spruce(int x, int y, int z, int tall) {
+    public void spruce(int x, int y, int z, int tall) {
         c.fill(x, y + 1, z, x, y + tall - 3, z, "spruce_log");
         double most = 1.6 + tall * 0.13;
         for (int h = 3; h <= tall + 1; h++) {
@@ -77,13 +77,13 @@ final class HubNature {
         }
     }
 
-    void bush(int x, int y, int z, String kind) {
+    public void bush(int x, int y, int z, String kind) {
         leaf(x, y + 1, z, kind);
         for (int[] s : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (chance(x + s[0], 25, z + s[1]) < 0.6 && c.at(x + s[0], y, z + s[1]) != null) leaf(x + s[0], y + 1, z + s[1], kind);
         if (chance(x, 26, z) < 0.4) leaf(x, y + 2, z, kind);
     }
 
-    void rock(int x, int y, int z, double r) {
+    public void rock(int x, int y, int z, double r) {
         int n = (int) Math.ceil(r);
         for (int a = -n; a <= n; a++) {
             for (int b = -1; b <= n; b++) {

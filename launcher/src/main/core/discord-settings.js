@@ -69,7 +69,7 @@ function change(server, key, value) {
 
 const SETUP = 'Cubora discord setup: ';
 const WORD = /^[a-z0-9-]{1,32}$/;
-const PARTS = ['welcome', 'rules', 'how-to-join', 'tutorial', 'tickets'];
+const PARTS = ['welcome', 'rules', 'how-to-join', 'tutorial', 'help', 'suggestions', 'tickets', 'staff-chat'];
 
 const isSetup = (text) => text.startsWith(SETUP) || isAnswer(text);
 const parseSetup = (line) => read(line, SETUP);
@@ -82,7 +82,7 @@ const number = (id) => {
 /** The answers as the plugin reads them. What is left out stays as it was. */
 function answers(given = {}) {
   const out = [];
-  for (const key of ['audience', 'size', 'look', 'names']) {
+  for (const key of ['audience', 'look', 'names']) {
     if (given[key] === undefined) continue;
     if (!WORD.test(given[key])) throw new UserError('Unknown answer.');
     out.push(`${key}=${given[key]}`);

@@ -28,7 +28,8 @@ public record Theme(String id, String name, String description, List<RoleDef> ro
     public enum Kind { TEXT, VOICE }
 
     /** Optional parts of a theme the owner can switch off in the wizard. */
-    public static final List<String> FEATURES = List.of("bridge", "voice", "media", "suggestions", "tickets", "events", "market");
+    public static final List<String> FEATURES = List.of("bridge", "suggestions", "tickets", "voice", "media", "memes", "help", "commands",
+            "team", "market", "events", "giveaways", "videos", "fanart", "morevoice", "helpers", "modlog");
 
     /** The only permissions a theme may give a role. Administrator, Manage Server/Roles/Channels and the like are refused. */
     public static final Set<String> SAFE_PERMISSIONS = Set.of(

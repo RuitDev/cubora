@@ -21,10 +21,14 @@ function trayPanel(tray, set) {
 
 /** Ways to help that cost nothing, and where to find us. */
 function supportPanel() {
-  return h('div.panel', { id: 'support' }, h('h2', 'Support Cubora'),
-    h('div.row', h('button.primary', { type: 'button', id: 'star', onclick: (event) => act(event, () => call('openLink', 'project')) }, 'Star it on GitHub'),
+  return h('div.panel', { id: 'support' }, h('h2', 'Support Cubora'), supportButtons());
+}
+
+function supportButtons() {
+  return [h('div.row', h('button.primary', { type: 'button', id: 'star', onclick: (event) => act(event, () => call('openLink', 'project')) }, 'Star it on GitHub'),
       h('button', { type: 'button', id: 'tell-a-friend', onclick: (event) => act(event, async () => { await call('copy', 'https://github.com/RuitDev/cubora'); notice('ok', 'The address is copied. Send it to a friend.'); }) }, 'Tell a friend')),
-    h('div.row', link('community', 'Discord'), link('youtube', 'YouTube'), link('tiktok', 'TikTok'), link('instagram', 'Instagram')));
+    h('div.row', link('community', 'Discord'), link('youtube', 'YouTube'), link('tiktok', 'TikTok'), link('instagram', 'Instagram')),
+    h('div.row', link('contributing', 'Help build it'), link('translating', 'Translate it'))];
 }
 
 const ACCENTS = [['', 'Green'], ['#5cb8f0', 'Blue'], ['#b794ff', 'Purple'], ['#ff8ac4', 'Pink'], ['#ff7b6b', 'Red'], ['#ffa94d', 'Orange']];
@@ -35,8 +39,8 @@ function accentPicker(accent, set) {
     dot.style.background = colour || '#7ccb57';
     return h('button.swatch', { type: 'button', id: `accent-${name.toLowerCase()}`, role: 'radio', 'aria-checked': String(accent === colour), onclick: () => set({ accent: colour }) }, dot, name);
   };
-  return h('div.field', h('span.label', 'Favourite colour'),
-    h('div.row.swatches', { role: 'radiogroup', 'aria-label': 'Favourite colour' }, ACCENTS.map(swatch),
+  return h('div.field', h('span.label', 'Colour of buttons and icons'),
+    h('div.row.swatches', { role: 'radiogroup', 'aria-label': 'Colour of buttons and icons' }, ACCENTS.map(swatch),
       h('label.swatch', 'Your own', h('input', { id: 'accent-own', type: 'color', value: accent || '#7ccb57', onchange: (e) => set({ accent: e.target.value }) }))));
 }
 
@@ -56,6 +60,7 @@ function launcherPage() {
       h('button', { id: 'tour-again', onclick: () => startTour() }, 'Show it again')),
     canUpdate && h('div.panel.line', h('div', h('strong', 'Update the launcher'), tip('It closes and opens again. Your servers stay as they are.')),
       updateLauncherButton('Look for an update')),
+    h('div.panel.line', h('strong', 'Can this computer run a server?'), h('button', { id: 'open-computer', onclick: () => go('computer') }, 'Check it')),
     supportPanel(),
     h('div.panel', h('h2', 'Licence'),
       h('p', 'Cubora by Ruit and contributors.'),

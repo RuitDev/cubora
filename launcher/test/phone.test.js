@@ -143,7 +143,7 @@ test('a button does its steps on the server, and says what the server answered',
     const [button] = server.deck();
     assert.deepEqual([button.name, button.icon, button.colour], ['Evening', 'star', 'grey']);
     assert.equal(await server.pressButton(button.id), 'Typed list');
-    const typed = server.server.lines.filter((line) => line.includes('Typed ')).map((line) => line.split('Typed ')[1]).filter((line) => line !== 'settings list'); // asked after every start
+    const typed = server.server.lines.filter((line) => line.includes('Typed ')).map((line) => line.split('Typed ')[1]).filter((line) => !['settings list', 'cubora access open'].includes(line)); // said after every start
     assert.deepEqual(typed, ['time set night', 'minecraft:title @a title {"text":"Say \\"hi\\" stop"}', 'list']);
     assert.equal(await server.toPlayer('goto', 'Alma', 'Korte'), 'Typed minecraft:tp Alma Korte');
     await assert.rejects(server.pressButton('nothing'), /not there any more/);
@@ -161,9 +161,14 @@ test('only known steps and real names reach the console', () => {
   assert.throws(() => deck.check([{ name: '', steps: [{ do: 'wait', value: 1 }] }]), /name/);
   assert.throws(() => deck.toPlayer('goto', 'Alma', '@a'), /not a Minecraft name/);
   assert.throws(() => deck.toPlayer('heal', 'Alma\nstop'), /not a Minecraft name/);
+  assert.throws(() => deck.toPlayer('goto', '*', 'Alma'), /not a Minecraft name/);
+  assert.throws(() => deck.toPlayer('message', 'Alma', ' '), /Write something/);
+  assert.deepEqual(deck.toPlayer('food', 'Alma'), ['minecraft:give Alma minecraft:cooked_beef 16', 'minecraft:effect give Alma minecraft:saturation 5 10 true']);
+  assert.deepEqual(deck.toPlayer('troll-anvil', '*'), ['troll everyone anvil']);
+  assert.deepEqual(deck.toPlayer('message', '*', 'Hi\n"you"'), ['minecraft:title @a title {"text":"Hi \\"you\\""}']);
   assert.deepEqual(deck.check(deck.DEFAULTS), deck.DEFAULTS);
   for (const kind of deck.STEPS.filter((one) => one.options && deck.COMMANDS[one.id])) {
-    for (const value of Object.keys(kind.options)) assert.ok(deck.COMMANDS[kind.id](value).every((command) => command.startsWith('minecraft:') && !command.includes('undefined')), value);
+    for (const value of Object.keys(kind.options)) assert.ok(deck.COMMANDS[kind.id](value).every((command) => command.startsWith(kind.id === 'troll' ? 'troll ' : 'minecraft:') && !command.includes('undefined')), value);
   }
 });
 

@@ -30,7 +30,7 @@ public final class JumpCourse {
     }
 
     /** The furthest distance between the middles of two blocks that a sprint jump covers with room to spare. */
-    static double reach(int up) {
+    public static double reach(int up) {
         return up > 0 ? 3.7 : up == 0 ? 4.3 : 4.6;
     }
 

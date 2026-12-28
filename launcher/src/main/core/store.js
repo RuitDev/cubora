@@ -17,6 +17,9 @@ const DEFAULTS = {
   memoryMb: 0,
   restartAfterCrash: true,
   dailyBackup: true,
+  sleepAfter: 0, // minutes without players until it sleeps; 0: never
+  restartAt: '', // time of the daily restart, such as 04:30
+  takesRequests: true, // people may ask the owner for access, see core/access.js
   autoUpdate: false, // move to a newer Minecraft by itself at a start
   token: null, // encrypted by the operating system where it can
   bot: null, // { id, name }
@@ -36,6 +39,7 @@ const DEFAULTS = {
   tunnel: null, // { id, address } at playit; the address stays the same
   bedrockTunnel: null, // the same for phones and consoles
   bedrockStale: false, // the settings copied from playit.gg belong to a Bedrock address that is gone
+  pendingAntiCheat: null, // { on, files } the same for the anti-cheat plugin
   pendingBedrock: null, // { on, files } phones and consoles, switched while the server was on
   startMs: null, // how long it took until players could join, the last time
   features: null, // what Cubora last said about its modules

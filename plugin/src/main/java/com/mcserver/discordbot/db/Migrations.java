@@ -1208,8 +1208,89 @@ final class Migrations {
                             + " uuid TEXT NOT NULL,"
                             + " pref TEXT NOT NULL,"
                             + " PRIMARY KEY (uuid, pref))"
+            ),
+            // v29: every world has its own money, homes, trades and waiting items. What there was goes to the first world
+            // where money is used; homes and chest shops belong to the world they stand in.
+            ownWorlds(),
+            // v30: what players save for themselves (kits, hotbars), and best times and most kills of the games Cubora builds
+            List.of(
+                    "CREATE TABLE mc_player_saves ("
+                            + " uuid TEXT NOT NULL,"
+                            + " key TEXT NOT NULL,"
+                            + " value TEXT NOT NULL,"
+                            + " PRIMARY KEY (uuid, key))",
+                    "CREATE TABLE mc_play_records ("
+                            + " game TEXT NOT NULL,"
+                            + " uuid TEXT NOT NULL,"
+                            + " name TEXT NOT NULL,"
+                            + " value INTEGER NOT NULL,"
+                            + " set_at INTEGER NOT NULL,"
+                            + " PRIMARY KEY (game, uuid))"
             )
     );
+
+    /** The world a player's money and items count for: its id, with the number of the round after it was started over. */
+    private static final String REALM = "w.id || COALESCE((SELECT '#' || o.value FROM mc_world_options o WHERE o.world_id = w.id AND o.key = 'rule:round' AND CAST(o.value AS INTEGER) > 1), '')";
+
+    private static List<String> ownWorlds() {
+        String several = "EXISTS (SELECT 1 FROM module_settings WHERE key = 'worlds.enabled' AND value = 'true')";
+        String money = "UPDATE realm_now SET id = COALESCE((SELECT " + REALM + " FROM mc_worlds w WHERE w.removed = 0"
+                + " AND NOT EXISTS (SELECT 1 FROM mc_world_options f WHERE f.world_id = w.id AND f.key = 'feature:economy' AND f.value = 'off')"
+                + " ORDER BY w.id = 'survival' DESC, w.created_at, w.id LIMIT 1), (SELECT " + REALM + " FROM mc_worlds w WHERE w.id = 'survival'), id) WHERE " + several;
+        String now = "(SELECT id FROM realm_now)";
+        String place = "CASE WHEN " + several + " THEN COALESCE((SELECT " + REALM + " FROM mc_worlds w WHERE h.world IN (w.world, w.world || '_nether', w.world || '_the_end') LIMIT 1),"
+                + " (SELECT " + REALM + " FROM mc_worlds w WHERE w.id = 'survival'), 'survival') ELSE 'survival' END";
+        List<String> out = new java.util.ArrayList<>(List.of(
+                "CREATE TEMP TABLE realm_now (id TEXT NOT NULL)",
+                "INSERT INTO realm_now VALUES ('survival')",
+                money,
+                "CREATE TABLE balances_new ("
+                        + " uuid TEXT NOT NULL,"
+                        + " realm TEXT NOT NULL DEFAULT 'survival',"
+                        + " balance INTEGER NOT NULL CHECK (balance >= 0),"
+                        + " updated_at INTEGER NOT NULL,"
+                        + " PRIMARY KEY (uuid, realm))",
+                "INSERT INTO balances_new(uuid, realm, balance, updated_at) SELECT uuid, " + now + ", balance, updated_at FROM balances",
+                "DROP TABLE balances",
+                "ALTER TABLE balances_new RENAME TO balances",
+                "CREATE INDEX idx_balances_top ON balances(realm, balance DESC)",
+                "CREATE TABLE mc_bank_new ("
+                        + " uuid TEXT NOT NULL,"
+                        + " realm TEXT NOT NULL DEFAULT 'survival',"
+                        + " balance INTEGER NOT NULL CHECK (balance >= 0),"
+                        + " interest_day INTEGER NOT NULL,"
+                        + " PRIMARY KEY (uuid, realm))",
+                "INSERT INTO mc_bank_new(uuid, realm, balance, interest_day) SELECT uuid, " + now + ", balance, interest_day FROM mc_bank",
+                "DROP TABLE mc_bank",
+                "ALTER TABLE mc_bank_new RENAME TO mc_bank",
+                "CREATE TABLE homes_new ("
+                        + " uuid TEXT NOT NULL,"
+                        + " realm TEXT NOT NULL DEFAULT 'survival',"
+                        + " name TEXT NOT NULL COLLATE NOCASE,"
+                        + " world TEXT NOT NULL,"
+                        + " x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL,"
+                        + " yaw REAL NOT NULL DEFAULT 0, pitch REAL NOT NULL DEFAULT 0,"
+                        + " created_at INTEGER NOT NULL,"
+                        + " PRIMARY KEY (uuid, realm, name))",
+                "INSERT INTO homes_new(uuid, realm, name, world, x, y, z, yaw, pitch, created_at)"
+                        + " SELECT h.uuid, " + place + ", h.name, h.world, h.x, h.y, h.z, h.yaw, h.pitch, h.created_at FROM homes h ORDER BY h.rowid",
+                "DROP TABLE homes",
+                "ALTER TABLE homes_new RENAME TO homes",
+                "CREATE TABLE mc_clan_money ("
+                        + " clan_id INTEGER NOT NULL,"
+                        + " realm TEXT NOT NULL,"
+                        + " balance INTEGER NOT NULL CHECK (balance >= 0),"
+                        + " PRIMARY KEY (clan_id, realm))",
+                "INSERT INTO mc_clan_money(clan_id, realm, balance) SELECT id, " + now + ", bank FROM mc_clans WHERE bank > 0",
+                "UPDATE mc_clans SET bank = 0"));
+        for (String table : List.of("eco_log", "mc_auctions", "mc_orders", "mc_bounties", "mc_deliveries", "mc_shop_holds")) {
+            out.add("ALTER TABLE " + table + " ADD COLUMN realm TEXT NOT NULL DEFAULT 'survival'");
+            out.add("UPDATE " + table + " SET realm = " + now + " WHERE " + now + " <> 'survival'");
+        }
+        out.add("DROP TABLE realm_now");
+        out.add("CREATE TABLE mc_server_xp (uuid TEXT PRIMARY KEY, xp INTEGER NOT NULL)");
+        return List.copyOf(out);
+    }
 
     private static String newName(String table, String column) {
         String placeholders = "replace(" + column + ", '%minecord_', '%cubora_')";

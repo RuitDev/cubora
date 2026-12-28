@@ -14,6 +14,7 @@ What you keep when you die, whether the Nether and the End are open, and gear th
 |---|---|---|
 | Keep inventory, Nether and End | Decide whether players keep their items when they die, and open or close the Nether and the End: /keepinventory, /nether, /end. | `mainrules` |
 | Gear unlocks by day | Diamond, netherite and the elytra unlock on later days, so nobody is far ahead of friends who play less. You choose the days: /unlocks. | `unlocks` |
+| Gear limits | The best armor and tools of your server, and how strong enchantments such as Protection and Sharpness may be. | `gearlimits` |
 
 ## Basics
 
@@ -26,7 +27,7 @@ What most groups of friends want.
 | Teleport to friends | Ask a friend to let you come to them: /tpa. | `tpa` |
 | Land Claims | Claim land so others can not build there: /claim. | `claims` |
 | Starter Kit | Items for everyone who joins the first time, and kits to claim now and then: /kit. | `kits` |
-| Vein Miner | Sneak to mine a whole ore vein or tree at once. | `veinminer` |
+| Vein Miner | Sneak to mine a whole ore vein or tree at once. A sapling takes its place. | `veinminer` |
 | Random teleport | Start somewhere new, far from the others: /rtp. | `rtp` |
 | Warps | Places you choose that everyone can go to: /warp. | `warps` |
 | Double ender chest | An ender chest with twice the room: /enderchest. | `backpacks` |
@@ -59,6 +60,7 @@ What players get for playing.
 | Daily quests | A few new tasks every day: /quests. Needs Economy (money). | `quests` |
 | Crates | Open them with keys. The odds are always shown: /crate. Needs Economy (money). | `crates` |
 | Achievements | Goals to reach once: /achievements. Needs Economy (money). | `achievements` |
+| Server level | Playing anywhere on the server earns a level and a rank: /level. | `levels` |
 | Seasons | A reward track that starts again each season: /season. Needs Economy (money). | `seasons` |
 
 ## Friends and chat
@@ -114,15 +116,15 @@ The modes themselves. Add them as worlds on the Worlds page.
 
 ## Games and fun
 
-Minigames, events, pranks and your own sounds.
+Duels, events, pranks and your own sounds.
 
 | Feature | What it does | Module |
 |---|---|---|
-| Minigames | Duels, bridge, spleef, TNT run and more: /arena, /duels. | `arenas` |
+| Duels | One against one, Bridge, Fireball, Spleef, TNT Run and team fights: /duels. | `arenas` |
 | Hide among the sheep | Look like a sheep and don't get found: /sheep. | `sheep` |
 | Events | Tournaments, treasure hunts and bosses: /gameevent. | `gameevents` |
 | Own sounds | Players hear sounds you recorded, such as your own oink. Record them from the Worlds page. | `sounds` |
-| Troll commands | Harmless pranks for operators: scary sounds, fake lag, chicken rain: /troll. | `troll` |
+| Troll commands | 30 harmless pranks, for you and whoever you allow: /troll. | `troll` |
 
 ## Staff
 

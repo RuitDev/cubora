@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.auction;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.gui.Items;
@@ -197,11 +198,12 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
         int maxActive = (int) settings.getInt("auction.max-listings");
         long now = now();
         long expires = now + hours * 3600;
+        String realm = Realm.at(id);
         Tasks.db(plugin, db, () -> store.list(id, player.getName(), data, summary, bidding, cents, fee, maxActive, now, expires), r -> {
             busy.remove(id);
             if (r == null || !r.ok()) {
-                if (player.isOnline()) Inventories.giveOrDrop(player, List.of(item));
-                else db.async(() -> deliveries.store().add(id, data, "Listing refused", now()));
+                if (player.isOnline() && realm.equals(Realm.at(id))) Inventories.giveOrDrop(player, List.of(item));
+                else db.async(() -> Realm.run(realm, () -> deliveries.store().add(id, data, "Listing refused", now())));
                 if (screen && player.isOnline()) MenuManager.close(player);
                 if (r == null) Msg.err(player, "Could not list it (database error). Your item was given back.");
                 else if (r.status() == AuctionStore.Status.LIMIT) Msg.err(player, "You already have " + r.amount() + " listings. Your item was given back.");
@@ -222,7 +224,7 @@ public final class AuctionModule implements CommandExecutor, TabCompleter {
     private void browse(Player player, String search, boolean own) {
         long now = now();
         String wanted = search.strip().toLowerCase(Locale.ROOT);
-        Tasks.db(plugin, db, () -> store.active(now, 1000), rows -> {
+        Tasks.db(plugin, db, () -> Realm.in(Realm.of(player.getUniqueId()), () -> store.active(now, 1000)), rows -> {
             if (!player.isOnline()) return;
             if (rows == null) {
                 Msg.err(player, "Could not load the auction house.");

@@ -39,6 +39,7 @@ const PORTS_TRIED = 20;
 const PAIR_MS = 5 * 60_000;
 const INVITE_MS = 24 * 3_600_000;
 const CLOCK_MS = 60_000; // how far the clock of a phone may be off before it is told the time
+const FAR_MS = 3 * 60_000; // to download and connect
 const PATIENCE_MS = 20_000; // browsers give up on an answer after a minute
 const MAX_BODY = 128 * 1024;
 const MAX_PHONES = 20;
@@ -60,8 +61,8 @@ const HEADERS = {
 function files() {
   const found = { '/': path.join(src, 'phone', 'index.html'), '/nacl.js': require.resolve('tweetnacl/nacl-fast.min.js') };
   for (const file of fs.readdirSync(path.join(src, 'phone'))) found[`/phone/${file}`] = path.join(src, 'phone', file);
-  for (const file of ['words.js', 'ui.js', 'style.css', 'logo.svg', 'icon.png']) found[`/${file}`] = path.join(src, 'renderer', file);
-  for (const folder of ['pages', 'themes', 'icons']) for (const file of fs.readdirSync(path.join(src, 'renderer', folder))) found[`/${folder}/${file}`] = path.join(src, 'renderer', folder, file);
+  for (const file of ['words.js', 'pranks.js', 'ui.js', 'glyphs.js', 'style.css', 'logo.svg', 'icon.png']) found[`/${file}`] = path.join(src, 'renderer', file);
+  for (const folder of ['pages', 'themes']) for (const file of fs.readdirSync(path.join(src, 'renderer', folder))) found[`/${folder}/${file}`] = path.join(src, 'renderer', folder, file);
   return found;
 }
 
@@ -70,8 +71,8 @@ function files() {
  * computer, everything about the bot's token, and giving the server to other people.
  */
 const ALLOWED = new Set([
-  'start', 'stop', 'restart', 'kill', 'command', 'player', 'head', 'stats', 'worldLoad',
-  'saveSettings', 'setFeature', 'setFeatures', 'setSurvivalType', 'readSettings', 'passwordCode', 'setPasswordLogin',
+  'start', 'stop', 'restart', 'kill', 'command', 'player', 'head', 'stats', 'worldLoad', 'dropTrouble',
+  'saveSettings', 'setFeature', 'setFeatures', 'setSurvivalType', 'readSettings', 'passwordCode', 'setPasswordLogin', 'setAntiCheat',
   'world', 'readWorld', 'setRule', 'readWorlds', 'createWorld', 'dropWaitingWorld', 'setInWorld', 'worldTask', 'renewWorld', 'plainWorld', 'villageLobby', 'startOver',
   'readDiscordSettings', 'setOnDiscord', 'readKit', 'changeKit',
   'backup', 'restoreBackup', 'deleteBackup', 'checkUpdates', 'updatePaper', 'updatePlugin',
@@ -352,17 +353,60 @@ class PhoneControl extends EventEmitter {
     });
   }
 
-  /** A link for somebody else: one phone, one server, one day. */
-  invite(server, role) {
-    if (this.remote?.state !== 'on') throw new UserError('Switch on From anywhere first, and wait until it is ready.');
+  /** The secret of an invitation for one phone, one server and one day. `name`: what the owner knows them by. */
+  newInvite(server, role, name = null) {
     if (!ROLES.includes(role)) throw new UserError('Choose what they may do.');
     if (!this.launcher.installed().some((one) => one.id === server)) throw new UserError('Choose a server.');
     if (this.settings.phones.length >= MAX_PHONES) throw new UserError('Remove a phone first. There can be up to 20.');
     const invites = this.settings.invites.filter((one) => one.until > Date.now());
     if (invites.length >= MAX_INVITES) throw new UserError('There are 10 open invitations. Take one back first.');
-    const secret = Buffer.from(nacl.randomBytes(nacl.secretbox.keyLength)).toString('base64');
-    this.save({ invites: [...invites, { id: crypto.randomBytes(6).toString('hex'), secret: this.protect(secret), until: Date.now() + INVITE_MS, role, server }] });
+    const secret = nacl.randomBytes(nacl.secretbox.keyLength);
+    this.save({ invites: [...invites, { id: crypto.randomBytes(6).toString('hex'), secret: this.protect(Buffer.from(secret).toString('base64')), until: Date.now() + INVITE_MS, role, server, ...(name && { name }) }] });
+    return secret;
+  }
+
+  /** A link for somebody else: one phone, one server, one day. */
+  invite(server, role) {
+    if (this.remote?.state !== 'on') throw new UserError('Switch on From anywhere first, and wait until it is ready.');
+    this.newInvite(server, role);
     return this.info();
+  }
+
+  /**
+   * Says yes to somebody who asked with their launcher: switches on what is needed for the way from outside, and gives
+   * them an invitation for this one server. `role` is checked like that of any invitation.
+   */
+  async grant(server, key, role) {
+    if (!ROLES.includes(role)) throw new UserError('Choose what they may do.');
+    const request = server.requests.find(key);
+    if (request.giving) return; // pressed twice
+    request.giving = true;
+    this.launcher.changed();
+    try {
+      await this.give(server, request, role);
+    } finally {
+      delete request.giving;
+      this.launcher.changed();
+    }
+  }
+
+  async give(server, { key, name }, role) {
+    if (!this.server) await this.set(true);
+    if (this.problem) throw new UserError(this.problem);
+    if (!this.remote) await this.setFar(true);
+    await this.whenFar();
+    const { hash } = new URL(this.farLink(this.newInvite(server.id, role, name)));
+    server.requests.answer(key, { hash });
+    this.changed();
+  }
+
+  /** The first time a small program is downloaded for it. */
+  async whenFar() {
+    for (const end = Date.now() + FAR_MS; this.remote?.state !== 'on'; await new Promise((resolve) => { setTimeout(resolve, 300); })) {
+      if (!this.remote) throw new UserError('It was switched off meanwhile.');
+      if (this.remote.state === 'problem') throw new UserError(this.remote.problem);
+      if (Date.now() > end) throw new UserError('The way from outside could not be opened. Check your internet connection and try again.');
+    }
   }
 
   dropInvite(id) {
@@ -415,7 +459,7 @@ class PhoneControl extends EventEmitter {
     if (used === this.pairing) this.pairing = null;
     else this.dropInvite(used.id);
     const id = crypto.randomBytes(6).toString('hex');
-    const name = String(asked.name || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 40) || 'Phone';
+    const name = String(used.name || asked.name || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 40) || 'Phone';
     const rights = used.server ? { role: used.role, server: used.server } : { role: 'all' };
     this.save({ phones: [...this.settings.phones, { id, name, key: this.protect(key.toString('base64')), added: Date.now(), seen: Date.now(), ...rights }] });
     this.launcher.emit('notice', { kind: 'ok', text: `Paired: ${name}.` });
@@ -496,7 +540,7 @@ class PhoneControl extends EventEmitter {
     const { opened } = this.launcher;
     const server = all.find((one) => one.id === id) || (all.length === 1 ? all[0] : id === undefined && all.includes(opened) ? opened : null);
     const everything = {
-      ...this.launcher.snapshot(server), canUpdate: false, google: null, computer: os.hostname(),
+      ...this.launcher.snapshot(server), canUpdate: false, google: null, visits: [], requests: [], thanks: false, computer: os.hostname(),
       deckSteps: deck.STEPS.map((one) => ({ ...one, options: one.options && Object.entries(one.options) })), deckColours: deck.COLOURS, deckIcons: deck.ICONS, deckMax: deck.MAX_STEPS,
     };
     const helper = phone.role === 'helper';

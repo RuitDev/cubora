@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.clan;
 
+import com.mcserver.discordbot.game.Realm;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -59,7 +60,8 @@ public final class ClanBook {
         public String name;
         public volatile String tag;
         public String description = "";
-        public long bank;
+        /** What the team has in each world ({@link Realm}). */
+        public final Map<String, Long> banks = new java.util.concurrent.ConcurrentHashMap<>();
         public long xp;
         public long kills;
         public final java.util.Set<Flag> flags = java.util.EnumSet.noneOf(Flag.class);
@@ -72,6 +74,11 @@ public final class ClanBook {
             this.name = name;
             this.tag = tag;
         }
+
+        public long bank(String realm) { return banks.getOrDefault(realm, 0L); }
+
+        /** The banks of every world together. */
+        public long bank() { return banks.values().stream().mapToLong(Long::longValue).sum(); }
 
         public Collection<Member> members() { return members.values(); }
 
@@ -147,7 +154,7 @@ public final class ClanBook {
             case LEVEL -> c.xp;
             case MEMBERS -> c.members.size();
             case KILLS -> c.kills;
-            case BANK -> c.bank;
+            case BANK -> c.bank();
         };
     }
 }

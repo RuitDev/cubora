@@ -8,7 +8,7 @@
 const TOUR = [
   ['home', 'Your server is here: start and stop it, type commands, and copy the address your friends type to join.'],
   ['worlds', 'What you play. Add a mode, or start a world over.'],
-  ['features', 'Switch on homes, money, minigames and more. What is off is simply not there.'],
+  ['features', 'Switch on homes, money, a shop and more. What is off is simply not there.'],
   ['plugins', 'Add other plugins to the server, or switch them off.'],
   ['sounds', 'Be the pig: record the sounds of the game with your friends.'],
   ['discord', 'Optional: your own bot joins the game chat with Discord and can build your Discord server.'],
@@ -19,7 +19,7 @@ const TOUR = [
   ['backups', 'Make a copy of your worlds, or go back to an older one.'],
   ['settings', 'Name, players, memory, passwords and updates.'],
   ['developer', 'For people who build their own additions.'],
-  ['launcher', 'Language, theme and your favourite colour.'],
+  ['launcher', 'Language, theme and the colour of the buttons and icons.'],
   ['phone', 'Scan a code with your phone, then look after the server from the sofa. That is all!'],
 ];
 

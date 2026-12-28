@@ -5,9 +5,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const archive = require('./archive');
+const community = require('./community');
 const categories = require('./categories');
 const discord = require('./discord');
 const drive = require('./drive');
+const gear = require('./gear');
 const hosts = require('./hosts');
 const importing = require('./importing');
 const ownWorld = require('./own-world');
@@ -22,7 +24,8 @@ const setups = require('./setups');
 const turns = require('./turns');
 const worlds = require('./worlds');
 const { Friends } = require('./friends');
-const { GameServer, memoryLimits } = require('./game-server');
+const { Visits } = require('./visits');
+const { CLOCK_MS, GameServer, memoryLimits } = require('./game-server');
 const { Google } = require('./google');
 const { UserError } = require('./net');
 const { portIsFree } = require('./server');
@@ -38,6 +41,9 @@ const sharedFrom = (place) => `shared ${JSON.stringify(place)}`;
  */
 /** Keys for saying something to the players while the game is in front; none until chosen. */
 const LIVE_KEYS = ['', 'F8', 'F9', 'CommandOrControl+Alt+L'];
+
+/** After this much time with friends the launcher asks, once, for a star. */
+const PLAYED_MS = 20 * 60_000;
 
 class Launcher extends EventEmitter {
   /**
@@ -61,7 +67,12 @@ class Launcher extends EventEmitter {
     this.friends.on('state', () => this.changed());
     this.friends.on('notice', (notice) => this.emit('notice', notice));
     this.setupBot = null; // a checked token, until the server it is for exists
+    this.visits = new Visits({
+      store: this.store, protect: options.protect, reveal: options.reveal, changed: () => this.changed(), tell: (kind, text) => this.emit('notice', { kind, text }),
+    });
     for (const record of this.store.records()) this.adopt(record);
+    this.clock = setInterval(() => this.tick(), CLOCK_MS);
+    this.clock.unref();
     const ready = this.installed();
     if (ready.length === 1) this.opened = ready[0];
     this.clearIncoming();
@@ -71,13 +82,18 @@ class Launcher extends EventEmitter {
     const server = new GameServer(record, { ...this.options, google: this.google, portUser: (port) => this.portUser(port, server), bedrockSettings: () => this.bedrockSettings(server) });
     this.servers.set(server.id, server);
     server.on('state', () => this.changed());
-    server.server.on('state', () => this.friends.sync());
+    server.server.on('state', () => {
+      this.friends.sync();
+      if (server.server.state === 'stopped') this.emit('sound-turn', server, 'challenge', 'off');
+    });
+    server.on('asleep', () => this.friends.sync());
     server.on('ready', () => this.emit('ready', { name: server.store.data.name, took: server.store.data.startMs }));
     server.on('bedrock', () => {
       for (const one of this.installed()) if (one !== server && one.server.state === 'stopped') one.borrowBedrock();
     });
     server.on('line', (line) => server === this.opened && this.emit('line', line));
     server.on('record', (id) => server === this.opened && this.emit('record', id));
+    server.on('sound-turn', (kind, text) => this.emit('sound-turn', server, kind, text));
     server.on('progress', (progress) => server === (this.installing || this.opened) && this.emit('progress', progress));
     server.on('notice', ({ kind, text }) => {
       this.emit('notice', { server: server.id, kind, text: server === this.opened || server === this.installing ? text : `${server.store.data.name}: ${text}` });
@@ -101,14 +117,14 @@ class Launcher extends EventEmitter {
 
   /** The name of another server that is on and uses this port. */
   portUser(port, asking) {
-    return this.installed().find((one) => one !== asking && one.server.state !== 'stopped' && one.port() === port)?.store.data.name || null;
+    return this.installed().find((one) => one !== asking && one.up && one.port() === port)?.store.data.name || null;
   }
 
   /** Why the open server could not start on its port, with a free one to move to. Null when it is free. */
   async portClash() {
     const { current } = this;
     const port = current.port();
-    const on = this.installed().find((one) => one !== current && one.server.state !== 'stopped' && one.port() === port);
+    const on = this.installed().find((one) => one !== current && one.up && one.port() === port);
     if (!on && await portIsFree(port)) return null;
     // Not a port of any server here, also of one that is off now, so that they do not meet again.
     const taken = new Set(this.installed().map((one) => one.port()));
@@ -128,6 +144,27 @@ class Launcher extends EventEmitter {
     this.emit('state', this.snapshot());
   }
 
+  tick() {
+    for (const server of this.installed()) server.tick();
+    this.countPlay();
+  }
+
+  /** Counts the time that friends really played together, for asking once whether they like it. */
+  countPlay(ms = CLOCK_MS) {
+    const { thanks } = this.store.data;
+    if (thanks?.asked || !this.installed().some((server) => server.server.players.size > 1)) return;
+    const played = (thanks?.played || 0) + ms;
+    this.store.data.thanks = { played, asked: played >= PLAYED_MS, open: played >= PLAYED_MS };
+    this.store.save();
+    if (played >= PLAYED_MS) this.changed();
+  }
+
+  dropThanks() {
+    this.store.data.thanks = { ...this.store.data.thanks, asked: true, open: false };
+    this.store.save();
+    this.changed();
+  }
+
   /** What a page draws: the launcher's own window its open server, a phone the one it looks at. */
   snapshot(server = this.opened) {
     return {
@@ -143,11 +180,14 @@ class Launcher extends EventEmitter {
       categories: categories.list,
       modeCategories: worlds.CATEGORIES,
       worldKinds: worlds.KINDS.filter((one) => !one.retired),
-      games: worlds.GAMES.map(({ id, name, text }) => ({ id, name, text })),
       worldExtras: worlds.EXTRAS,
+      gear: { stages: gear.STAGES, waits: gear.WAITS, tiers: gear.TIERS, enchants: gear.ENCHANTS },
       twists: worlds.TWISTS,
       servers: this.installed().map((server) => server.summary()),
       removed: this.store.hidden().map((one) => ({ id: one.id, name: one.name, minecraft: one.paper?.version, root: one.root, there: fs.existsSync(one.root || '') })),
+      visits: this.visits.snapshot(),
+      worldTypes: community.TYPES.map(({ id, name }) => ({ id, name })),
+      thanks: Boolean(this.store.data.thanks?.open),
       installing: Boolean(this.installing),
       receiving: Boolean(this.receiving),
       google: { offered: this.google.offered, account: this.google.account, name: this.google.name, waiting: Boolean(this.google.waiting) },
@@ -172,7 +212,7 @@ class Launcher extends EventEmitter {
   preferences() {
     const saved = this.store.data.app || {};
     const language = this.languages.some((one) => one.id === saved.language) ? saved.language : null; // null: not chosen yet
-    return { theme: themes.theme(saved.theme).id, accent: ACCENT.test(saved.accent) ? saved.accent : '', language, tray: saved.tray === true, liveKey: LIVE_KEYS.includes(saved.liveKey) ? saved.liveKey : '' };
+    return { theme: themes.theme(saved.theme).id, accent: ACCENT.test(saved.accent) ? saved.accent : '', language, tray: saved.tray === true, friendsRecord: saved.friendsRecord !== false, liveKey: LIVE_KEYS.includes(saved.liveKey) ? saved.liveKey : '' };
   }
 
   setPreferences(changes) {
@@ -193,6 +233,7 @@ class Launcher extends EventEmitter {
       if (!this.languages.some((one) => one.id === changes.language)) throw new UserError('Unknown language.');
       next.language = changes.language;
     }
+    if (changes?.friendsRecord !== undefined) next.friendsRecord = changes.friendsRecord === true;
     if (changes?.tray !== undefined) next.tray = changes.tray === true;
     this.store.data.app = next;
     this.store.save();
@@ -219,7 +260,7 @@ class Launcher extends EventEmitter {
   idle(id) {
     const server = this.installed().find((one) => one.id === id);
     if (!server) throw new UserError('Unknown server.');
-    if (server.server.state !== 'stopped' || server.busy) throw new UserError('Stop the server first.');
+    if (server.up || server.busy) throw new UserError('Stop the server first.');
     if (server.store.data.shared?.nonce) throw new UserError('Give the server back first, so that your friends can go on. See the Share page.');
     return server;
   }
@@ -266,7 +307,7 @@ class Launcher extends EventEmitter {
   async release(id) {
     const server = this.installed().find((one) => one.id === id);
     if (!server) throw new UserError('Unknown server.');
-    if (server.server.state !== 'stopped') await server.stop();
+    if (server.up) await server.stop();
     await server.turns.quiet();
     if (server.store.data.shared) await server.turns.leave();
   }
@@ -365,6 +406,42 @@ class Launcher extends EventEmitter {
       this.emit('progress', null);
       this.changed();
     }
+  }
+
+  /** Worlds that players sent in for everyone. `off` says why one does not fit the open server. */
+  async communityWorlds() {
+    const running = this.opened?.store.data.paper?.version;
+    return (await community.list()).map((one) => ({
+      ...one, spawn: undefined, sha256: undefined,
+      off: running && paper.compareVersions(running, one.minecraft) < 0 ? `Needs Minecraft ${one.minecraft}` : null,
+    }));
+  }
+
+  /** Downloads one of them and unpacks it like a world of the user's own. */
+  async getCommunityWorld(id) {
+    const one = (await community.list()).find((each) => each.id === id);
+    if (!one) throw new UserError('This world is not there any more.');
+    if (this.installing || this.receiving) throw new UserError('Wait until the current task is finished.');
+    const folder = path.join(this.options.dataDir, 'cache', 'worlds');
+    this.receiving = new AbortController();
+    this.changed();
+    let file;
+    try {
+      file = await community.fetch(one, folder, { signal: this.receiving.signal, onProgress: (done, total) => this.emit('progress', { step: 'community', done, total }) });
+    } finally {
+      this.receiving = null;
+      this.emit('progress', null);
+      this.changed();
+    }
+    const world = await this.unpackWorld(file);
+    await fs.promises.rm(folder, { recursive: true, force: true });
+    return { ...world, name: one.name };
+  }
+
+  /** A world from anywhere on this computer as a file to send in. */
+  async packWorldFrom(chosen, told, target) {
+    const { folder, version } = await ownWorld.inspect(chosen);
+    return community.pack({ ...ownWorld.map(folder), told: { ...told, minecraft: version }, target });
   }
 
   /** An installation that was interrupted may still need what was unpacked. */
@@ -526,7 +603,7 @@ class Launcher extends EventEmitter {
   // ---- closing the app -----------------------------------------------------------------------------
 
   running() {
-    return this.installed().filter((server) => server.server.state !== 'stopped');
+    return this.installed().filter((server) => server.up);
   }
 
   busy() {
@@ -539,6 +616,8 @@ class Launcher extends EventEmitter {
       server.quitting = true;
       server.cancel();
     }
+    clearInterval(this.clock);
+    this.visits.close();
     this.receiving?.abort();
     this.google.cancel();
     await Promise.all(this.running().map((server) => server.stop()));

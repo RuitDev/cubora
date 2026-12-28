@@ -52,6 +52,17 @@ public final class SkinRender {
         return BASE + "/avatar/" + who(uuid, name) + "/" + Math.max(16, Math.min(128, size));
     }
 
+    /** Where Mojang keeps the skin this player wears, or null when the server has not seen it. */
+    static String texture(UUID uuid) {
+        String worn = WORN.get(uuid);
+        return worn == null ? null : "https://textures.minecraft.net/texture/" + worn;
+    }
+
+    /** The whole skin, from the head service. */
+    static String skin(UUID uuid, String name) {
+        return BASE + "/skin/" + who(uuid, name);
+    }
+
     /** The skin's own id when the server has seen it, else the account, else the name. @param name may be null */
     private static String who(UUID uuid, String name) {
         String worn = WORN.get(uuid);

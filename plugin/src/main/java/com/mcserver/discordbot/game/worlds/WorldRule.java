@@ -24,8 +24,8 @@ enum WorldRule {
     TWIST("Challenge", "What is different here once somebody starts it. Tick as many as you like, or let Random draw a new one from time to time.", Twists.choices()),
     /** Kept in the setting {@code islands.together}, so it also holds without this module. */
     ISLANDS("Islands", "Whether friends start on one island together or everyone gets their own. Who has an island already keeps it.", "together", "own"),
-    /** Kept in the setting {@code oneblock.together}. */
-    ONEBLOCK("One Block islands", "One block and one island for everyone together, or a block and an island for each player.", "together", "own"),
+    /** Kept in the settings {@code oneblock.choose} and {@code oneblock.together}. */
+    ONEBLOCK("One Block islands", "Every player chooses at the first visit, or it is one island for everyone, or one for each player.", "choose", "together", "own"),
     /** The module {@code protection} acts on this one, and is switched on and off with it. */
     SPAWN_PROTECTION("Spawn protection", "How many blocks around the spawn only operators can build. Off: everyone can build everywhere.", "off", "8", "16", "32", "64", "128");
 

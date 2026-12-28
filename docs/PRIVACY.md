@@ -15,11 +15,12 @@ Only when a feature needs it. Like any website, they see your internet address.
 | papermc.io, adoptium.net (azul.com when it is down) | Downloading the Minecraft server and Java |
 | github.com | Updates, and the programs of playit and Cloudflare |
 | modrinth.com | Searching and downloading plugins |
-| Mojang | Player names, skins and signing in to your server. The launcher also asks for the skin of a name you type |
+| Mojang | Player names, skins and signing in to your server. The launcher also asks for the skin of a name you type, and fetches the game's own sounds when you record one |
 | discord.com | Your own bot, if you connect one. It passes chat and events between your server and your Discord. The launcher also gets the bot's pictures from cdn.discordapp.com |
 | mc-heads.net | Pictures of player heads on Discord. Discord loads them from a link with the skin, id or name of the player; your computer does not |
-| Cloudflare (trycloudflare.com) and ntfy.sh | Phone control, only while From anywhere is on. Both see addresses and that something is sent; the content is encrypted |
-| ruitdev.github.io | The page your phone opens for that. GitHub hosts it and sees the phone's address, not the code or your keys |
+| Cloudflare (trycloudflare.com) and ntfy.sh | Phone control, only while From anywhere is on. Cloudflare also while the challenge **Be the sounds** is played, for friends who record in their browser. Both see addresses and that something is sent; the content is encrypted |
+| ruitdev.github.io | The list of worlds made by players, and the page your phone opens for phone control. GitHub hosts it and sees the phone's address, not the code or your keys |
+| Other people's servers | Only when you type an address under Look at a server. Asking for access sends the name you enter and a key made for it. If the owner agrees, phone control's page opens for that server |
 | playit.gg | The address for friends, only if you ask for one. The game traffic goes through it |
 | Google | Only if you sign in to share a server through Google Drive. The app keeps your email address, name and sign-in on your computer, and sees only the files it made or you chose for it. The shared file holds the server, the name of whoever runs it and the address to join at; you decide who gets in |
 

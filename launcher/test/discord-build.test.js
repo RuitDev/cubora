@@ -23,11 +23,26 @@ function fakeDiscord(answer) {
 
 test('writes the answers of the build the way the plugin reads them', () => {
   assert.equal(settings.askSetup(GUILD), `settings discord setup ${GUILD}`);
-  assert.equal(settings.askSetup(GUILD, { audience: 'friends', size: 'small', look: 'classic', names: 'new', uses: ['voice', 'tickets'] }),
-    `settings discord setup ${GUILD} audience=friends;size=small;look=classic;names=new;uses=voice,tickets`);
+  assert.equal(settings.askSetup(GUILD, { audience: 'friends', look: 'classic', names: 'new', uses: ['voice', 'tickets'] }),
+    `settings discord setup ${GUILD} audience=friends;look=classic;names=new;uses=voice,tickets`);
   assert.equal(settings.askSetup(GUILD, { uses: [] }), `settings discord setup ${GUILD} uses=`);
   assert.equal(settings.build(GUILD, { look: 'dot' }, ['700000000000000002', '700000000000000003']),
     `settings discord build ${GUILD} look=dot delete=700000000000000002,700000000000000003`);
+});
+
+test('every message the page offers can be posted, and the parts are those the plugin knows', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const page = (name) => fs.readFileSync(path.join(__dirname, '../src/renderer/pages', name), 'utf8');
+  const names = /PART_NAMES = \{(.*)\}/.exec(page('discord-build.js'))[1];
+  const offered = [...names.matchAll(/(?:^|,) '?([a-z-]+)'?:/g)].map((one) => one[1]);
+  assert.ok(offered.length > 5);
+  for (const part of offered) settings.post(GUILD, part, GUILD);
+
+  const plugin = fs.readFileSync(path.join(__dirname, '../../plugin/src/main/java/com/mcserver/discordbot/setup/Blueprint.java'), 'utf8');
+  const uses = [...plugin.matchAll(/new Use\("([a-z]+)", "([^"]+)", "([^"]+)", "([^"]+)"/g)].map((one) => one.slice(1, 5));
+  const shown = [...page('discord-extras.js').matchAll(/\['([a-z]+)', '([^']+)', '([^']+)', '([^']+)'\]/g)].map((one) => one.slice(1, 5));
+  assert.deepEqual(shown, uses);
 });
 
 test('nothing else gets into the console command', () => {

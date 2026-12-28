@@ -8,7 +8,7 @@ import java.util.Set;
 /** One open {@code /setup} screen. Everything about it is guarded by the session itself. */
 final class SetupSession {
 
-    enum Step { WHO, SIZE, USES, LOOK, REVIEW, OLD, CUSTOMIZE }
+    enum Step { WHO, USES, LOOK, REVIEW, OLD, CUSTOMIZE }
 
     private static final Duration LIFETIME = Duration.ofMinutes(15);
 
@@ -39,7 +39,7 @@ final class SetupSession {
     SetupSession(String id, String guildId, SetupChoices saved) {
         this.id = id;
         this.guildId = guildId;
-        this.choices = saved != null ? saved : SetupChoices.usual(Blueprint.Audience.FRIENDS, Blueprint.Size.SMALL);
+        this.choices = saved != null ? saved : SetupChoices.usual(Blueprint.Audience.FRIENDS);
         this.restyleFound = saved == null;
         this.reviewed = saved != null;
         this.step = saved != null ? Step.REVIEW : Step.WHO;

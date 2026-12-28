@@ -15,12 +15,20 @@ import java.util.regex.Pattern;
 final class PanelLook {
 
     /** What can stand in {@code {}} in a line of one's own. */
-    static final Set<String> WORDS = Set.of("player", "rank", "money", "world", "online", "ping", "kills", "deaths", "playtime");
+    static final Set<String> WORDS = Set.of("player", "rank", "level", "money", "world", "online", "ping", "kills", "deaths", "playtime");
     private static final int MOST = 5;
     private static final int LONGEST = 40;
     private static final Pattern WORD = Pattern.compile("\\{([a-z]+)}");
 
     private PanelLook() { }
+
+    /** The name of the server on one short line: what the owner wrote, or the text of the server list. */
+    static String title(String own, String motd) {
+        if (!own.isBlank()) return own.strip();
+        String name = motd == null ? "" : motd.lines().findFirst().orElse("").replaceAll("[\u00a7&].", "").strip();
+        if (name.isEmpty() || name.equals("A Minecraft Server")) return "Cubora";
+        return name.length() > LONGEST ? name.substring(0, LONGEST).strip() : name;
+    }
 
     /** A name such as {@code gold} or a number such as {@code #ffaa00}; gold for anything else. */
     static TextColor colour(String text) {

@@ -2,7 +2,7 @@
 
 /* Draws the widget. */
 
-const STATES = { stopped: 'Off', starting: 'Starting', running: 'On', stopping: 'Stopping' };
+const STATES = { stopped: 'Off', asleep: 'Asleep', starting: 'Starting', running: 'On', stopping: 'Stopping' };
 const bridge = window.cuboraWidget;
 const at = (id) => document.getElementById(id);
 

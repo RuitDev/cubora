@@ -25,4 +25,5 @@ test('tells Discord the status after the handshake', { skip: process.platform ==
   fs.rmSync(folder, { recursive: true, force: true });
   assert.deepStrictEqual(got[0], { op: 0, body: { v: 1, client_id: '123' } });
   assert.strictEqual(got[1].body.cmd, 'SET_ACTIVITY');
+  assert.match(got[1].body.args.activity.assets.large_image, /^https:.*icon\.png$/);
 });

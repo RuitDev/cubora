@@ -51,6 +51,7 @@ A Challenges world is an ordinary survival world where something is different. I
 | `keep-moving` | Whoever stands still for more than two seconds gets hurt, after ten seconds to look around |
 | `midas-touch` | Earth, stone and sand you walk on turn into gold blocks for good, but not where land claims or spawn protection forbid it |
 | `shuffle` | Every 20 seconds everything in your pockets changes its place. Armor stays on |
+| `be-the-sounds` | At every sound that nobody has recorded yet the game stops for everyone, one player is drawn, and they have to make it. From then on it sounds like that. Needs the launcher, see [SOUNDS.md](SOUNDS.md) |
 | `our-sounds` | The sounds recorded in the launcher are heard in this world only, and each friend with recordings of their own uses them when hurt, dying, eating or levelling up. Switches the module `sounds` on. Needs no start, and is never drawn at random |
 
 Minecraft itself allows 16 times bigger or smaller at most.
@@ -65,10 +66,10 @@ Things from a fun world never leave it, and shops can't be switched on there, be
 /worlds create oneblock
 ```
 
-One block in the sky. Break it and the next one is there; after 100 blocks come caves and ores, then snow, desert, jungle, the Nether, the End, and from 1000 everything mixed. Now and then the block is a chest, and creatures appear on it. It is the module `oneblock`. The count is kept in the world, so `/worlds renew oneblock` starts over.
+One block in the sky. Break it and the next one is there. Ten phases follow each other: Plains, Underground (from 150 blocks), Frozen land (400), Ocean (700), Jungle (1050), Red desert (1400), Nether (1800), Flower valley (2250), Deep dark (2700) and The End (3200). Every phase starts with a gift, and after 4000 blocks everything comes mixed. Now and then the block is a chest, and creatures appear on it. It is the module `oneblock`. The count is kept in the world, so `/worlds renew oneblock` starts over.
 
 - Who falls into the void is put back on the block with everything they carry (`oneblock.void-rescue`).
-- **One island or many:** `/worlds set oneblock oneblock own` gives every player a block of their own, 256 blocks from the next one, and `together` brings everyone back to one. Staff are asked when they first come in, and it is on the Worlds page of the launcher.
+- **Together or alone:** every player chooses at the first visit, and `/oneblock shared` or `/oneblock own` changes it later. Own blocks are 256 blocks apart. `/worlds set oneblock oneblock together` or `own` decides for everyone, `choose` lets players decide again.
 - `oneblock.chests`, `oneblock.creatures` and `oneblock.phase-percent` (50 = twice as fast) change what comes.
 
 ## Manhunt

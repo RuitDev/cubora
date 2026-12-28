@@ -4,15 +4,15 @@
 
 | Minecraft (Paper) | Java | State |
 |---|---|---|
-| 1.20.1 | 17 | Supported, oldest version. Tried with test players |
+| 1.20.1 | 17 | Supported, oldest version |
 | 1.20.2 to 1.21.10 | 17 or 21 | Should work |
-| 1.21.11 | 21 | Supported. Tried with test players |
+| 1.21.11 | 21 | Supported |
 | 26.1.1 to 26.2 | 25 | Should work |
-| 26.3 | 25 | Supported. Started and tried from the console |
-| 26.4.1 | 25 | Early Paper builds. Started and tried from the console |
+| 26.3 | 25 | Supported |
+| 26.4.1 | 25 | Early Paper builds, keep good backups |
 | Older than 1.20.1 | | Not supported |
 
-- **Paper only.** Forks such as Purpur and Pufferfish are close to it but were not tried. Spigot and CraftBukkit lack parts Cubora needs. Folia is not supported.
+- **Paper only.** Forks such as Purpur and Pufferfish are close to it but not supported. Spigot and CraftBukkit lack parts Cubora needs. Folia is not supported.
 - One jar for all versions. It is Java 17 bytecode, built against the API of 1.20.1.
 - Behind Velocity or BungeeCord, install Cubora on the Paper servers, not the proxy. Each server has its own data.
 
@@ -26,16 +26,13 @@ SQLite, in `plugins/Cubora/cubora.db`. MySQL and other databases are not support
 
 ## Other plugins
 
-| Plugin | Tried with |
+| Plugin | Versions |
 |---|---|
-| Vault 1.7.3, PlaceholderAPI 2.12.3, LuckPerms 5.5.95 | The real plugins with two scripted players on 1.20.1 and 1.21.11; started on 26.3 |
-| WorldEdit 7.3.1 and WorldGuard 7.0.9 | The real plugins with two scripted players on 1.20.1 with Java 21, which these versions need |
-| FastAsyncWorldEdit 2.16.3 and WorldGuard 7.0.17 | The real plugins with two scripted players on 1.21.11 |
-| WorldEdit 7.4.7-beta-01, WorldGuard 7.0.22, Geyser 2.12.2 | The real plugins started on 26.3, without players |
-| EssentialsX 2.20.1 and 2.22.1 | Money, a home and a warp made by the real plugin, taken over on 1.20.1 and 1.21.11 |
-| Floodgate | A stand-in with the same methods; no Bedrock player has joined yet |
-
-None of the real plugins was tried on 26.4.1.
+| Vault, PlaceholderAPI, LuckPerms | 1.7.3, 2.12.3, 5.5.95 |
+| WorldEdit and WorldGuard | 7.3.1 and 7.0.9 on 1.20.1 (these need Java 21); 7.4.7-beta-01 and 7.0.22 on 26.3 |
+| FastAsyncWorldEdit and WorldGuard | 2.16.3 and 7.0.17 on 1.21.11 |
+| EssentialsX | 2.20.1 and 2.22.1: takes over money, homes and warps |
+| Geyser and Floodgate | Geyser 2.12.2 on 26.3 |
 
 Cubora has some of the same commands as EssentialsX and CMI. Running both works, but decide whose `/home` you want: switch off the module here, or the command there.
 

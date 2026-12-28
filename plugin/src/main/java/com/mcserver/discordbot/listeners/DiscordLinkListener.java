@@ -88,5 +88,6 @@ public class DiscordLinkListener extends ListenerAdapter {
         // The embed carries the skin render (when linked.skin-render is on); nickname and Linked role follow.
         event.getChannel().sendMessageEmbeds(effects.linkedEmbed(uuid, displayName)).queue();
         effects.applyLink(event.getAuthor().getId(), displayName);
+        effects.sendPicture(event.getAuthor().getId(), uuid, displayName);
     }
 }

@@ -39,6 +39,7 @@ public class MessageListener extends ListenerAdapter {
     private final LongSupplier xpCooldownSeconds;
     private final AutoModListener autoMod;
     private final Predicate<String> autoModOn;
+    private volatile Predicate<MessageReceivedEvent> suggestions = event -> false;
     /** False for a command whose module is switched off in that server (see GuildModules). */
     private volatile BiPredicate<String, String> commandAllowed = (guildId, command) -> true;
 
@@ -64,6 +65,11 @@ public class MessageListener extends ListenerAdapter {
         this.commandAllowed = gate == null ? (guildId, command) -> true : gate;
     }
 
+    /** @param suggestions turns a message in the suggestion channel into a vote; true when it did */
+    public void setSuggestions(Predicate<MessageReceivedEvent> suggestions) {
+        this.suggestions = suggestions;
+    }
+
     @Override
     public void onMessageReceived(MessageReceivedEvent event) {
         if (event.getAuthor().isBot() || !event.isFromGuild()) return;
@@ -79,6 +85,8 @@ public class MessageListener extends ListenerAdapter {
             handleCommand(event, content);
             return;
         }
+
+        if (suggestions.test(event)) return;
 
         // Not a command. Relaying comes first, so nothing else delays the line in Minecraft.
         if (chatBridge.relays(BridgeEvent.FROM_DISCORD) && chatBridge.isBridgeChannel(event.getChannel().getId())) {

@@ -26,14 +26,16 @@ public class PlayerJoinListener implements Listener {
     private final LinkStore linkStore;
     private final LinkPromptStore promptStore;
     private final Supplier<JDA> jda;
+    private final NicknameSync names;
     private final boolean promptOnJoin;
 
     public PlayerJoinListener(JavaPlugin plugin, LinkStore linkStore, LinkPromptStore promptStore,
-                              Supplier<JDA> jda, boolean promptOnJoin) {
+                              Supplier<JDA> jda, NicknameSync names, boolean promptOnJoin) {
         this.plugin = plugin;
         this.linkStore = linkStore;
         this.promptStore = promptStore;
         this.jda = jda;
+        this.names = names;
         this.promptOnJoin = promptOnJoin;
     }
 
@@ -41,7 +43,7 @@ public class PlayerJoinListener implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         UUID uuid = event.getPlayer().getUniqueId();
         linkStore.recordPlayerAsync(uuid, event.getPlayer().getName(),
-                (discordId, newName) -> NicknameSync.syncAll(jda.get(), discordId, newName));
+                (discordId, newName) -> names.syncAll(discordId, newName));
 
         if (!promptOnJoin || !linkStore.policy().open()) return;
         // The lookup runs on the database thread; only the message itself goes back to the main thread.

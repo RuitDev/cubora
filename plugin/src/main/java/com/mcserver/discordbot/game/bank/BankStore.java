@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.bank;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.economy.EconomyStore;
 import com.mcserver.discordbot.game.util.Money;
@@ -34,20 +35,20 @@ public class BankStore {
     }
 
     private long[] row(UUID uuid) {
-        return db.queryOne("SELECT balance, interest_day FROM mc_bank WHERE uuid = ?", r -> new long[]{r.getLong(1), r.getLong(2)}, uuid.toString());
+        return db.queryOne("SELECT balance, interest_day FROM mc_bank WHERE uuid = ? AND realm = ?", r -> new long[]{r.getLong(1), r.getLong(2)}, uuid.toString(), Realm.of(uuid));
     }
 
     /** Opens the account if needed and pays due interest; returns {balance, interest paid}. In the caller's transaction. */
     private long[] accrueWithin(UUID uuid, long today, Rates rates) {
         long[] row = row(uuid);
         if (row == null) {
-            db.update("INSERT INTO mc_bank(uuid, balance, interest_day) VALUES (?, 0, ?)", uuid.toString(), today);
+            db.update("INSERT INTO mc_bank(uuid, realm, balance, interest_day) VALUES (?, ?, 0, ?)", uuid.toString(), Realm.of(uuid), today);
             return new long[]{0, 0};
         }
         long interest = BankRules.interest(row[0], row[1], today, rates.basisPoints(), rates.capCents(), rates.maxCents());
         long balance = row[0] + interest;
         if (row[1] != today || interest > 0) {
-            db.update("UPDATE mc_bank SET balance = ?, interest_day = ? WHERE uuid = ?", balance, today, uuid.toString());
+            db.update("UPDATE mc_bank SET balance = ?, interest_day = ? WHERE uuid = ? AND realm = ?", balance, today, uuid.toString(), Realm.of(uuid));
         }
         economy.recordWithin("BANK_INTEREST", "", uuid.toString(), interest, "system", "Bank interest");
         return new long[]{balance, interest};
@@ -77,7 +78,7 @@ public class BankStore {
                 out[0] = new Result(Status.INSUFFICIENT_FUNDS, taken.fromAfter(), acc[0], acc[1]);
                 return;
             }
-            db.update("UPDATE mc_bank SET balance = ? WHERE uuid = ?", acc[0] + cents, uuid.toString());
+            db.update("UPDATE mc_bank SET balance = ? WHERE uuid = ? AND realm = ?", acc[0] + cents, uuid.toString(), Realm.of(uuid));
             out[0] = new Result(Status.OK, taken.fromAfter(), acc[0] + cents, acc[1]);
         });
         return out[0];
@@ -97,7 +98,7 @@ public class BankStore {
                 out[0] = new Result(Status.FULL, -1, acc[0], acc[1]);
                 return;
             }
-            db.update("UPDATE mc_bank SET balance = ? WHERE uuid = ?", acc[0] - cents, uuid.toString());
+            db.update("UPDATE mc_bank SET balance = ? WHERE uuid = ? AND realm = ?", acc[0] - cents, uuid.toString(), Realm.of(uuid));
             out[0] = new Result(Status.OK, paid.toAfter(), acc[0] - cents, acc[1]);
         });
         return out[0];
@@ -105,7 +106,7 @@ public class BankStore {
 
     public List<TopEntry> top(int limit) {
         return db.query("SELECT b.uuid, COALESCE(p.name, b.uuid), b.balance FROM mc_bank b LEFT JOIN players p ON p.uuid = b.uuid"
-                        + " WHERE b.balance > 0 ORDER BY b.balance DESC, b.uuid LIMIT ?",
-                r -> new TopEntry(UUID.fromString(r.getString(1)), r.getString(2), r.getLong(3)), Math.max(1, limit));
+                        + " WHERE b.balance > 0 AND b.realm = ? ORDER BY b.balance DESC, b.uuid LIMIT ?",
+                r -> new TopEntry(UUID.fromString(r.getString(1)), r.getString(2), r.getLong(3)), Realm.here(), Math.max(1, limit));
     }
 }

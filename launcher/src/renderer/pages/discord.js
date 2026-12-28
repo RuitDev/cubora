@@ -97,8 +97,11 @@ function botPanel() {
 /** The one button: everything old goes, everything new is made, and the Minecraft server is started for it if it is off. */
 async function buildNow(event, guild) {
   const button = { currentTarget: event.currentTarget };
-  if (!(await confirmDiscordBuild(guild.name))) return;
-  const when = await act(button, () => call('buildDiscordNow', guild.id, true));
+  const known = plan().setup;
+  const last = app.state.discordParts;
+  const answer = await confirmDiscordBuild(guild.name, known?.id === guild.id ? known.choices.uses : last?.guild === guild.id ? last.uses : null);
+  if (!answer) return;
+  const when = await act(button, () => call('buildDiscordNow', guild.id, true, answer.uses));
   if (!when) return;
   if (when === 'now') {
     Object.assign(plan(), { guild: guild.id, building: true });

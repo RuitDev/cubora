@@ -11,15 +11,21 @@ const oldName = require('./core/old-name');
 const { theme } = require('./core/themes');
 const remove = require('./core/remove');
 const { translator } = require('../renderer/words');
+const bedrock = require('./core/bedrock');
+const community = require('./core/community');
+const computer = require('./core/computer');
 const setups = require('./core/setups');
 const ownWorld = require('./core/own-world');
 const paper = require('./core/paper');
 const sounds = require('./core/sounds');
+const { GameSounds } = require('./core/game-sounds');
+const { SoundTurns } = require('./core/sound-turns');
 const selfUpdate = require('./core/self-update');
 const places = require('./core/places');
 const presence = require('./core/presence');
 const { Launcher } = require('./core/launcher');
 const { PhoneControl } = require('./core/phone');
+const { VisitWindows } = require('./visit-window');
 const { Widget } = require('./widget-window');
 const { UserError } = network;
 
@@ -35,6 +41,9 @@ const LINKS = {
   translating: 'https://github.com/RuitDev/cubora/blob/main/docs/TRANSLATING.md',
   community: 'https://discord.gg/YEbB3juR5r',
   translationFile: 'https://github.com/RuitDev/cubora/blob/main/translations/en/all.yml',
+  sendWorld: 'https://github.com/RuitDev/cubora/upload/main/community/worlds',
+  sendTranslation: 'https://github.com/RuitDev/cubora/upload/main/translations',
+  worldsGuide: 'https://github.com/RuitDev/cubora/blob/main/community/README.md',
   youtube: 'https://www.youtube.com/@getcubora',
   tiktok: 'https://www.tiktok.com/@getcubora',
   instagram: 'https://www.instagram.com/getcubora/',
@@ -64,6 +73,9 @@ let blocker = null;
 let desktopWidget = null;
 let tray = null;
 let phone = null;
+let turns = null;
+let originals = null;
+let visitWindows = null;
 let lines = [];
 
 function send(event, value) {
@@ -149,7 +161,7 @@ const forServer = {
   placeBuild: (server, id, file) => server.placeBuild(String(id), String(file)),
   villageLobby: (server) => server.villageLobby(),
   startOver: (server, seed) => server.startOver(seed),
-  buildDiscordNow: (server, id, fresh) => server.buildDiscordNow(String(id), fresh !== false),
+  buildDiscordNow: (server, id, fresh, uses) => server.buildDiscordNow(String(id), fresh !== false, Array.isArray(uses) ? uses.map(String) : undefined),
   connectBot: (server, token) => server.connectBot(token),
   checkBot: (server) => server.checkBot(),
   forgetBot: (server) => server.forgetBot(),
@@ -164,12 +176,18 @@ const forServer = {
   checkUpdates: (server) => server.checkUpdates(),
   updatePaper: (server, version) => server.updatePaper(String(version)),
   updatePlugin: (server) => server.updatePlugin(),
+  setAntiCheat: (server, on) => server.setAntiCheat(on === true),
   setBedrock: (server, on) => server.setBedrock(on === true),
   connectBedrock: (server, text) => server.connectBedrock(String(text)),
   getAddress: (server) => launcher.friends.turnOn(server),
   newAddress: (server, bedrock) => launcher.friends.newAddress(server, bedrock === true),
   pasteBedrock: async (server) => server.connectBedrock(await clipboard.readText()),
   dropAddress: (server) => launcher.friends.turnOff(server),
+  dropTrouble: (server) => server.dropTrouble(),
+  setTakesRequests: (server, on) => server.setTakesRequests(on === true),
+  /** `role` is what they may do from now on; null is a no. */
+  answerRequest: (server, key, role) => (role === null ? server.requests.answer(String(key), null) : phone.grant(server, String(key), String(role))),
+  packWorld: (server, id, told) => packed(server.packWorld(String(id), told || {}, sendFolder())),
   stats: (server) => server.stats(),
   worldLoad: (server) => server.worldLoad(),
   developerInfo: (server) => server.developerInfo(),
@@ -182,14 +200,24 @@ const forServer = {
   setResourcePack: (server, url, required) => server.setResourcePack(String(url), required),
   requireResourcePack: (server, required) => server.requireResourcePack(required),
   removeResourcePack: (server) => server.removeResourcePack(),
-  trySound: (_, samples) => sounds.prepare(samples),
   keepSound: (server, id, samples, voice) => server.keepSound(String(id), samples, String(voice || '')),
   removeTake: (server, file) => server.removeTake(String(file)),
   readTake: (server, file) => server.readTake(String(file)),
   giveSounds: (server) => server.giveSounds(),
+  removeAllTakes: (server) => server.removeAllTakes(),
   playForAll: (server, id) => server.playForAll(String(id)),
   sayLive: (server, samples) => server.sayLive(samples),
 };
+
+/** Where a world waits to be sent in: easy to find from a browser. */
+const sendFolder = () => path.join(app.getPath('downloads'), 'Cubora');
+let lastPacked = null;
+async function packed(work) {
+  const { file, name, size, small } = await work;
+  lastPacked = file;
+  shell.showItemInFolder(file);
+  return { name, size, small };
+}
 
 const actions = {
   ...Object.fromEntries(Object.entries(forServer).map(([name, run]) => [name, (...args) => run(launcher.current, ...args)])),
@@ -212,6 +240,23 @@ const actions = {
   portClash: () => launcher.portClash(),
   stopServer: (id) => launcher.stopServer(String(id)),
   words: () => launcher.words(),
+
+  lookAtServer: (address) => launcher.visits.look(String(address)),
+  requestAccess: (address, name) => launcher.visits.request(String(address), String(name)),
+  openVisit: (id) => visitWindows.open(String(id)),
+  forgetVisit: (id) => visitWindows.forget(String(id)),
+
+  checkComputer: () => computer.check(),
+  checkOtherComputer: (known) => computer.checkOther(known || {}),
+  dropThanks: () => launcher.dropThanks(),
+
+  communityWorlds: () => launcher.communityWorlds(),
+  getCommunityWorld: (id) => launcher.getCommunityWorld(String(id)),
+  packWorldFrom: (folder, told) => packed(launcher.packWorldFrom(String(folder), told || {}, sendFolder())),
+  showPacked: () => { if (lastPacked) shell.showItemInFolder(lastPacked); },
+
+  /** Whether the text of playit.gg for phones is in the clipboard by now. Only yes or no: whatever else is in there stays there. */
+  bedrockCopied: async () => bedrock.isPasted(await clipboard.readText()),
   setPreferences: (changes) => {
     const saved = launcher.setPreferences(changes);
     applyTheme(saved.theme);
@@ -252,6 +297,7 @@ const actions = {
       await selfUpdate.install(autoUpdater, (done, total) => send('progress', { step: 'launcher', done, total }));
       stopFirst(); // one may have been started during the download
       quitting = true;
+      turns.close();
       await phone.stop();
       await launcher.close();
       autoUpdater.quitAndInstall(true, true);
@@ -262,6 +308,20 @@ const actions = {
   cancel: () => launcher.cancelInstall(),
   widget: () => desktopWidget.info(),
   setWidget: (changes) => desktopWidget.change(changes || {}),
+
+  originalSound: (id) => originals.read(String(id)),
+  soundTurn: () => turns.shown(),
+  soundFriends: () => turns.info(),
+  setSoundFriends: (on) => {
+    launcher.setPreferences({ friendsRecord: on === true });
+    turns.follow();
+    return turns.info();
+  },
+  async answerTurn(number, samples) {
+    await turns.answerHere(number, samples);
+    if (raised) window.minimize(); // back to the game
+    raised = false;
+  },
 
   phone: () => phone.info(),
   setPhone: (on) => phone.set(on === true),
@@ -294,6 +354,19 @@ const actions = {
     const file = await askWhere('Save the setup', `${fileName(setup.name)}.cubora`, 'Cubora setup');
     if (file) fs.writeFileSync(file, JSON.stringify(setup, null, 2));
     return file;
+  },
+  async savePlayerData(name) {
+    const data = await launcher.current.playerData(String(name));
+    const file = await askWhere('Save the kits', `${fileName(data.player)}-kits.json`, 'Saved kits');
+    if (file) fs.writeFileSync(file, JSON.stringify(data, null, 2));
+    return file;
+  },
+  async bringPlayerData(name) {
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: t('Saved kits'), properties: ['openFile'], filters: [{ name: t('Saved kits'), extensions: ['json'] }] });
+    if (canceled) return false;
+    if (fs.statSync(filePaths[0]).size > 1024 * 1024) throw new UserError('This file holds no saved kits.');
+    await launcher.current.playerData(String(name), fs.readFileSync(filePaths[0], 'utf8'));
+    return true;
   },
   async saveMoveFile() {
     const server = launcher.current;
@@ -377,7 +450,7 @@ const actions = {
     const problem = await shell.openPath(folders[which]);
     if (problem) throw new UserError(problem);
   },
-  copy: (text) => clipboard.writeText(String(text).slice(0, 2000)),
+  copy: (text) => clipboard.writeText(String(text).slice(0, 4000)),
   copyReport: () => clipboard.writeText(launcher.current.report()),
   inviteSetupBot: (smaller) => shell.openExternal(launcher.setupInvite(smaller === true)),
   openLink(name) {
@@ -497,15 +570,22 @@ function connect() {
   launcher.on('progress', (progress) => send('progress', progress));
   launcher.on('notice', (notice) => send('notice', notice));
   launcher.on('record', (id) => {
-    if (!window) return;
-    // In front of the game for a moment, so that whoever asked sees it.
-    if (window.isMinimized()) window.restore();
-    window.setAlwaysOnTop(true);
-    window.show();
-    window.focus();
-    window.setAlwaysOnTop(false);
+    comeForward();
     send('record', id);
   });
+}
+
+/** Whether the window came in front of the game by itself. */
+let raised = false;
+
+/** In front of the game for a moment, so that whoever plays sees it. */
+function comeForward() {
+  if (!window) return;
+  if (window.isMinimized()) window.restore();
+  window.setAlwaysOnTop(true);
+  window.show();
+  window.focus();
+  window.setAlwaysOnTop(false);
 }
 
 function createWindow(hidden) {
@@ -536,6 +616,7 @@ function createWindow(hidden) {
   window.on('closed', () => {
     window = null;
     desktopWidget.close(); // the widget goes with the launcher
+    visitWindows?.close();
   });
   window.loadFile(PAGE);
 }
@@ -581,6 +662,8 @@ async function askToQuit() {
 
 async function quit() {
   quitting = true;
+  turns.close();
+  visitWindows?.close();
   await phone.stop();
   await launcher.close();
   app.quit();
@@ -626,7 +709,18 @@ if (!app.requestSingleInstanceLock()) {
     desktopWidget = new Widget({ launcher, showLauncher: showWindow, changed: (info) => send('widget', info) });
     desktopWidget.apply();
     phone = new PhoneControl({ launcher, actions: forServer, links: LINKS, folder: path.join(app.getPath('userData'), 'cloudflared'), protect, reveal });
+    originals = new GameSounds({ folder: path.join(app.getPath('userData'), 'game-sounds') });
+    turns = new SoundTurns({ launcher, folder: path.join(app.getPath('userData'), 'cloudflared'), original: (id) => originals.read(id) });
+    turns.on('changed', (info) => send('sound-friends', info));
+    turns.on('turn', (turn) => {
+      if (turn) {
+        raised = !window?.isFocused();
+        comeForward();
+      }
+      send('sound-turn', turn);
+    });
     phone.on('changed', (info) => send('phone', info));
+    visitWindows = new VisitWindows({ visits: launcher.visits, version: app.getVersion(), links: Object.values(LINKS) });
     phone.start().then(() => send('phone', phone.info()));
   });
 }

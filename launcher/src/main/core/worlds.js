@@ -16,7 +16,7 @@ const CATEGORIES = [
   { id: 'survival', name: 'Survival' },
   { id: 'skyblock', name: 'Skyblock' },
   { id: 'creative', name: 'Creative' },
-  { id: 'games', name: 'Minigames' },
+  { id: 'games', name: 'Games' },
 ];
 
 /**
@@ -34,24 +34,12 @@ const KINDS = [
   { id: 'oneblock', category: 'skyblock', name: 'One Block', text: 'One block that always comes back.', many: true },
   { id: 'creative', category: 'creative', name: 'Creative', text: 'Build together on flat land.', many: true },
   { id: 'plots', category: 'creative', name: 'Creative Plots', text: 'Everyone builds on their own plot.', many: false },
-  { id: 'parkour', category: 'games', name: 'Parkour', text: 'Jump from start to finish.', many: false },
+  { id: 'duels', category: 'games', name: 'Duels', text: 'Bridge, Fireball, TNT Run, Spleef and team fights in one lobby.', many: false },
+  { id: 'chaos', category: 'games', name: 'Crystal Chaos', text: 'Jump into the hole and fight everyone.', many: false },
+  { id: 'parkour', category: 'games', name: 'Parkour', text: 'Ready courses with best times.', many: false },
+  { id: 'endless', category: 'games', name: 'Endless Parkour', text: 'The way never ends. Alone or in a race.', many: false },
   { id: 'factions', category: 'survival', name: 'Land wars', text: 'Teams claim land and fight over it.', many: false, retired: true },
 ];
-
-/** Minigames in arenas of the lobby, by what the setup calls them. "arenas" are the plugin's own names (GameKind). */
-const GAMES = [
-  { id: 'duels', name: 'Duels', text: 'One against one, with kits.', arenas: ['duel', 'sumo'] },
-  { id: 'party', name: 'Party games', text: 'Spleef, TNT Run, Hide-and-Seek.', arenas: ['spleef', 'tntrun', 'hideseek', 'ffa'] },
-  { id: 'teams', name: 'Team games', text: 'Capture the flag, team fights.', arenas: ['ctf', 'teamfight', 'tdm'] },
-];
-
-/** The arenas for the chosen games: a list for "hub games", '' for all of them, or null for none. */
-function arenas(wanted) {
-  if (wanted === true) return '';
-  const chosen = GAMES.filter((one) => Array.isArray(wanted) && wanted.includes(one.id));
-  if (!chosen.length) return null;
-  return chosen.length === GAMES.length ? '' : chosen.flatMap((one) => one.arenas).join(',');
-}
 
 /** The challenges a world can have, several at once. The same list is in the plugin (Twists.java). */
 const TWISTS = [
@@ -86,6 +74,7 @@ const TWISTS = [
   { id: 'keep-moving', name: 'Never stop moving', text: 'Stand still and you get hurt.' },
   { id: 'midas-touch', name: 'Midas touch', text: 'The ground you walk on turns into gold.' },
   { id: 'shuffle', name: 'Shuffled pockets', text: 'Everything you carry changes its place every 20 seconds.' },
+  { id: 'be-the-sounds', name: 'Be the sounds', text: 'At every new sound the game stops, and one of you has to make it.' },
   { id: 'our-sounds', name: 'Custom sounds', text: 'The sounds you recorded, and each friend’s own ouch.', apart: true },
 ];
 
@@ -97,6 +86,9 @@ const EXTRAS = [
   ...['homes', 'warps', 'tpa', 'rtp', 'claims', 'economy', 'trade', 'jobs', 'kits', 'rewards', 'quests', 'achievements', 'veinminer'].map((id) => ({ id, not: [] })),
   ...['shop', 'orders', 'auction', 'crates'].map((id) => ({ id, not: FREE_ITEMS })),
 ];
+
+/** Switched on for a world where it is off by itself, when the setup asked for it. */
+const GEAR = ['unlocks', 'gearlimits'];
 
 /** The first world of a server has the id "survival", and the lobby its own. */
 const RESERVED = ['survival', 'lobby'];
@@ -139,6 +131,7 @@ function check({ kind, name, twists, features }) {
   const text = cleanName(name);
   const picked = twistList(twists);
   let extras = EXTRAS.filter((one) => !one.not.includes(kind) && Array.isArray(features) && features.includes(one.id)).map((one) => one.id);
+  if (kind === 'crystal' && Array.isArray(features)) extras.push(...GEAR.filter((id) => features.includes(id)));
   if (extras.includes('hearts')) extras = extras.filter((id) => id !== 'hardcore');
   return { kind, name: text, id: toId(text) || kind, ...(picked && { twists: picked }), ...(extras.length && { features: extras }) };
 }
@@ -189,4 +182,4 @@ function buildName(file) {
 /** A Minecraft command for this world instead of the main one. */
 const inside = (one, command) => `execute in ${one.key} run ${command}`;
 
-module.exports = { CATEGORIES, EXTRAS, GAMES, KINDS, RESERVED, TWISTS, answer, arenas, buildName, change, check, checkAll, cleanName, cleanSeed, find, inside, isAnswer, isListLine, parse };
+module.exports = { CATEGORIES, EXTRAS, KINDS, RESERVED, TWISTS, answer, buildName, change, check, checkAll, cleanName, cleanSeed, find, inside, isAnswer, isListLine, parse };

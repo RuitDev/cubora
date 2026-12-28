@@ -51,26 +51,40 @@ function showCode(name, code) {
   });
 }
 
-/** The pranks of /troll, as the plugin names them. */
-const TROLLS = [['lightning', 'Lightning'], ['cave', 'Cave noises'], ['sound', 'Scary sound'], ['song', 'Little song'], ['lag', 'Fake lag'],
-  ['boom', 'Fake explosion'], ['ban', 'Fake ban'], ['spin', 'Spin around'], ['chickens', 'Chicken rain'], ['vanish', 'Hide their things']];
-
 /** Harmless pranks on whoever is playing, sent as console commands. */
 function trollPanel() {
   const { server, features } = app.state;
   const module = features?.find((one) => one.id === 'troll');
   if (!module) return null;
   if (module.status !== 'on') {
-    return h('div.panel', h('div.line', h('h2', 'Troll your friends', tip('Harmless pranks: lightning, cave noises, chicken rain and more.')),
+    return h('div.panel', h('div.line', h('h2', 'Troll your friends', tip('30 harmless pranks: a creeper full of confetti, anvils, a rainbow sheep and more.')),
       h('button', { id: 'troll-on', onclick: () => changeFeature('troll.enabled', true) }, 'Switch on')));
   }
   const names = server.players.map((player) => player.name);
-  const target = names.includes(app.values.trollWho) ? app.values.trollWho : names[0];
-  return h('div.panel', h('h2', 'Troll your friends'),
+  const { trollWho } = app.values;
+  const target = names.includes(trollWho) || (trollWho === 'everyone' && names.length > 1) ? trollWho : names[0];
+  const who = (name) => h(`button.small${name === target ? '.primary' : ''}`, { 'aria-pressed': String(name === target), onclick: () => { app.values.trollWho = name; render(); } }, name === 'everyone' ? 'Everyone' : raw(name));
+  const prank = (word, label) => h('button.small', { id: `troll-${word}`, onclick: (event) => act(event, () => call('command', `troll ${target} ${word}`)) }, label);
+  return h('div.panel', h('h2', 'Troll your friends', tip('Only you can, and whoever you allow: /troll allow and their name in the game. Nothing gets hurt, broken or lost.')),
     !target ? h('p.help', 'Nobody is playing right now.') : [
-      h('div.row', names.map((name) => h(`button.small${name === target ? '.primary' : ''}`, { onclick: () => { app.values.trollWho = name; render(); } }, name))),
-      h('div.row', TROLLS.map(([word, label]) => h('button.small', { id: `troll-${word}`, onclick: (event) => act(event, () => call('command', `troll ${target} ${word}`)) }, label)),
-        h('button.small', { onclick: (event) => act(event, () => call('command', 'troll stop')) }, 'Stop all'))]);
+      h('div.row', names.map(who), names.length > 1 && who('everyone')),
+      PRANKS.map(([mood, pranks]) => h('div.pranks', h('strong', mood), h('div.row', pranks.map(([word, label]) => prank(word, label))))),
+      h('div.row', h('button.small.primary', { id: 'troll-random', onclick: (event) => act(event, () => call('command', `troll ${target} random`)) }, 'Surprise me'),
+        h('button.small', { id: 'troll-stop', onclick: (event) => act(event, () => call('command', 'troll stop')) }, 'Stop all'))]);
+}
+
+/** Kits and hotbars that players made in the game, to take along to another server. */
+function savedKitsPanel(names) {
+  if (!names.length) return null;
+  const name = names.includes(app.values.kitsOf) ? app.values.kitsOf : names[0];
+  const off = app.state.server.state !== 'running';
+  return h('div.panel', { id: 'saved-kits' }, h('div.line',
+    h('h2', 'Kits a player made', tip('Their own kits, hotbars and settings from the game (/kiteditor). Save them here and bring them in on another server.')),
+    h('div.row',
+      select({ id: 'kits-of', value: name, options: names.map((one) => [one, one]), onchange: (e) => { app.values.kitsOf = e.target.value; render(); } }),
+      h('button.small', { id: 'kits-save', disabled: off, onclick: (event) => act(event, async () => { const file = await call('savePlayerData', name); if (file) notice('ok', `Saved to ${file}`); }) }, 'Save as a file'),
+      h('button.small', { id: 'kits-bring', disabled: off, onclick: (event) => act(event, async () => { if (await call('bringPlayerData', name)) notice('ok', 'They are in. The player sees them in /kiteditor.'); }) }, 'Bring in a file'))),
+    off && h('p.help', 'Start the server first.'));
 }
 
 function playersPage() {
@@ -127,11 +141,14 @@ function playersPage() {
   };
   const ordered = [...everyone].sort((a, b) => online.has(b.toLowerCase()) - online.has(a.toLowerCase()));
   return h('section', head('Players', !app.phone && server.state === 'running' && server.players.length > 0 && h('button', { id: 'open-shout', onclick: () => { go('sounds'); $('live')?.scrollIntoView({ block: 'center' }); } }, 'Say something to them')),
+    !app.phone && app.state.requests.length > 0 && requestsPanel(),
     h('div.panel', h('div.line', h('div', h('h2', 'Only people I allow can join', tip('Operators can always join.')), !closed && h('p.help.bad', 'Anyone who knows the address can join now.')),
       toggle({ id: 'whitelist-on', checked: closed, label: 'Only allowed people can join',
         onchange: (event) => act(null, () => call('saveSettings', { 'white-list': event.target.checked })) })),
     h('form.row', { onsubmit: add }, typedHead(), h('input', { id: 'friend', placeholder: "A friend's Minecraft name", maxLength: 17, value: app.values.friend || '', oninput: (e) => friendTyped(e.target.value) }), h('button', 'Add'))),
     passwords && h('p.hint', 'Operators need a password code for their first login. So does anyone who forgot their password.', server.state !== 'running' && ' Start the server to make one.'),
     h('div.panel', ordered.length ? h('ul.people', ordered.map(row)) : h('p.help', 'Nobody yet.')),
-    trollPanel());
+    trollPanel(),
+    !app.phone && savedKitsPanel(ordered),
+    !app.phone && !app.state.requests.length && requestsPanel());
 }

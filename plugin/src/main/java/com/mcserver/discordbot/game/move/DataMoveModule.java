@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.move;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.audit.AuditLog;
@@ -198,7 +199,7 @@ public final class DataMoveModule implements CommandExecutor, TabCompleter {
     private void preview(CommandSender to, Incoming in, String what, boolean replace) {
         work(() -> {
             int have = 0;
-            for (Incoming.Person p : in.people) if (p.cents() != null && economy.store().find(p.id()) != null) have++;
+            for (Incoming.Person p : in.people) if (p.cents() != null && economy.store().find(p.id(), Realm.home()) != null) have++;
             return have;
         }, have -> {
             busy = false;

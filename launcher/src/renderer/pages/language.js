@@ -19,7 +19,7 @@ function translateNote() {
 
 function languagePage() {
   return h('section.welcome',
-    h('img.logo', { src: 'logo.svg', alt: '' }),
+    h('img.start-banner', { src: 'banner.jpg', alt: '' }),
     h('h1', 'Choose your language'),
     languageChoices(),
     h('div.row', h('button.primary.big', {

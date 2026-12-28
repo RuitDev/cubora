@@ -1,0 +1,14 @@
+/* The recorder, in the launcher and on the page for friends. The colours come from the page around it. */
+.recorder { display: flex; flex-direction: column; gap: 12px; }
+.recorder .track { display: flex; align-items: stretch; gap: 12px; }
+.recorder .lane { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 10px; border-radius: 8px; background: var(--log); border: 1px solid var(--edge); }
+.recorder .label { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.recorder .time { font-variant-numeric: tabular-nums; }
+.recorder .wave { display: block; width: 100%; height: 56px; color: var(--muted); border: 0 solid var(--edge); }
+.recorder .wave.own { color: var(--grass); height: 72px; }
+.recorder .round { flex: 0 0 48px; width: 48px; min-height: 48px; height: 48px; align-self: center; padding: 0; border-radius: 50%; font-size: 16px; line-height: 1; }
+.recorder .mic { display: flex; flex-direction: row; align-items: center; gap: 12px; }
+.recorder .mic span { color: var(--muted); font-size: 14px; }
+.recorder .mic select { flex: 1; min-width: 0; max-width: 420px; }
+.recorder .problem { color: var(--amber); margin: 0; }
+.recorder .row { display: flex; flex-wrap: wrap; gap: 10px; }

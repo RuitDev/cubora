@@ -20,11 +20,15 @@ class UnlocksTest {
         assertEquals(1, Unlocks.day(-5, 100));
         assertEquals(1, Unlocks.day(99, 100));
         assertEquals(2, Unlocks.day(100, 100));
-        assertTrue(Unlocks.open(1, 1));
-        assertFalse(Unlocks.open(3, 2));
-        assertTrue(Unlocks.open(3, 3));
-        assertFalse(Unlocks.open(0, 1000));
-        assertEquals(150, Unlocks.left(3, 50, 100));
-        assertEquals(0, Unlocks.left(2, 500, 100));
+        assertEquals(0, Unlocks.wait(1, 0, 100, 5));
+        assertEquals(200, Unlocks.wait(3, 0, 100, 5));
+        assertEquals(-1, Unlocks.wait(0, 0, 100, 5));
+    }
+
+    @Test
+    void minutesCountInsteadOfTheDay() {
+        assertEquals(50, Unlocks.wait(1, 10, 100, 5));
+        assertEquals(50, Unlocks.wait(9, 10, 100, 5));
+        assertEquals(-1, Unlocks.wait(0, 10, 100, 5), "locked for good stays locked");
     }
 }

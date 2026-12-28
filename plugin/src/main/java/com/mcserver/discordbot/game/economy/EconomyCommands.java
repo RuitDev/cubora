@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.game.economy;
 
+import com.mcserver.discordbot.game.Realm;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.GameConfig;
 import com.mcserver.discordbot.game.util.Money;
@@ -89,7 +90,7 @@ public final class EconomyCommands implements CommandExecutor, TabCompleter {
             }
             economy.balanceAsync(self.getUniqueId(), b -> {
                 if (b == null) Msg.err(sender, "Could not read your balance - try again.");
-                else Msg.info(sender, "Balance: §a" + fmt(b));
+                else Msg.info(sender, "Balance" + Realm.label(Realm.at(self.getUniqueId())) + ": §a" + fmt(b));
             });
             return;
         }
@@ -97,10 +98,30 @@ public final class EconomyCommands implements CommandExecutor, TabCompleter {
             Msg.err(sender, "You can only check your own balance.");
             return;
         }
-        resolve(sender, args[0], (uuid, name) -> economy.balanceAsync(uuid, b -> {
-            if (b == null) Msg.err(sender, "Could not read that balance - try again.");
-            else Msg.info(sender, name + "'s balance: §a" + fmt(b));
-        }));
+        String world = world(sender, args, 1);
+        if (world == null) return;
+        resolve(sender, args[0], (uuid, name) -> {
+            String realm = whose(sender, uuid, world);
+            Realm.run(realm, () -> economy.balanceAsync(uuid, b -> {
+                if (b == null) Msg.err(sender, "Could not read that balance - try again.");
+                else Msg.info(sender, name + "'s balance" + Realm.label(realm) + ": §a" + fmt(b));
+            }));
+        });
+    }
+
+    /** The world named as argument {@code at}: "" when there is none, null after telling the sender it is unknown. */
+    private static String world(CommandSender sender, String[] args, int at) {
+        if (args.length <= at) return "";
+        String typed = String.join(" ", List.of(args).subList(at, args.length));
+        String realm = Realm.find(typed);
+        if (realm == null) Msg.err(sender, "No world is called " + typed + ".");
+        return realm;
+    }
+
+    /** The world somebody's money is looked at in: the named one, else where they are, else where the sender is. */
+    private static String whose(CommandSender sender, UUID uuid, String named) {
+        if (!named.isEmpty()) return named;
+        return Bukkit.getPlayer(uuid) != null ? Realm.at(uuid) : Realm.of(sender);
     }
 
     private void pay(CommandSender sender, String[] args) {
@@ -142,6 +163,7 @@ public final class EconomyCommands implements CommandExecutor, TabCompleter {
                 Msg.err(sender, "You only have " + fmt(cached) + ".");
                 return;
             }
+            String realm = Realm.at(payer.getUniqueId());
             economy.payAsync(payer.getUniqueId(), targetId, cents, result -> {
                 if (result == null) {
                     Msg.err(sender, "Payment failed (database error). Nothing was taken.");
@@ -152,7 +174,7 @@ public final class EconomyCommands implements CommandExecutor, TabCompleter {
                         Msg.ok(sender, "Paid " + fmt(cents) + " to " + targetName + ". You now have " + fmt(result.fromAfter()) + ".");
                         Player target = Bukkit.getPlayer(targetId);
                         if (target != null && com.mcserver.discordbot.game.prefs.Prefs.on(targetId, com.mcserver.discordbot.game.prefs.Prefs.PAY_ALERTS)) {
-                            Msg.ok(target, payer.getName() + " paid you " + fmt(cents) + ".");
+                            Msg.ok(target, payer.getName() + " paid you " + fmt(cents) + (Realm.at(targetId).equals(realm) ? "" : Realm.label(realm)) + ".");
                             com.mcserver.discordbot.game.prefs.Prefs.ding(target);
                         }
                     }
@@ -176,7 +198,8 @@ public final class EconomyCommands implements CommandExecutor, TabCompleter {
         }
         int perPage = 10;
         int pageFinal = page;
-        economy.topAsync(page, perPage, top -> {
+        String realm = Realm.of(sender);
+        Realm.run(realm, () -> economy.topAsync(pageFinal, perPage, top -> {
             if (top == null) {
                 Msg.err(sender, "Could not load the leaderboard.");
                 return;
@@ -185,14 +208,14 @@ public final class EconomyCommands implements CommandExecutor, TabCompleter {
                 Msg.info(sender, "Nobody is on page " + pageFinal + ".");
                 return;
             }
-            Msg.raw(sender, "§8§m      §r §bRichest players §7(page " + pageFinal + ") §8§m      ");
+            Msg.raw(sender, "§8§m      §r §bRichest players" + Realm.label(realm) + " §7(page " + pageFinal + ") §8§m      ");
             int rank = top.offset();
             for (EconomyStore.TopEntry entry : top.entries()) {
                 rank++;
                 Msg.raw(sender, "§7" + rank + ". §f" + entry.name() + " §8- §a" + fmt(entry.balance()));
             }
             Msg.raw(sender, "§7In circulation: §a" + fmt(top.circulating()) + " §7across " + top.accounts() + " accounts.");
-        });
+        }));
     }
 
     private void eco(CommandSender sender, String[] args) {
@@ -201,18 +224,18 @@ public final class EconomyCommands implements CommandExecutor, TabCompleter {
             return;
         }
         if (args.length < 2) {
-            Msg.err(sender, "Usage: /eco <give|take|set|reset> <player> [amount]");
+            Msg.err(sender, "Usage: /eco <give|take|set|reset> <player> [amount] [world]");
             return;
         }
         String action = args[0].toLowerCase(Locale.ROOT);
         if (!List.of("give", "take", "set", "reset").contains(action)) {
-            Msg.err(sender, "Usage: /eco <give|take|set|reset> <player> [amount]");
+            Msg.err(sender, "Usage: /eco <give|take|set|reset> <player> [amount] [world]");
             return;
         }
         long cents = 0;
         if (!action.equals("reset")) {
             if (args.length < 3) {
-                Msg.err(sender, "Usage: /eco " + action + " <player> <amount>");
+                Msg.err(sender, "Usage: /eco " + action + " <player> <amount> [world]");
                 return;
             }
             OptionalLong parsed = Money.parse(args[2]);
@@ -225,14 +248,19 @@ public final class EconomyCommands implements CommandExecutor, TabCompleter {
         }
         long amount = cents;
         String actor = sender instanceof Player p ? p.getUniqueId().toString() : "console";
-        resolve(sender, args[1], (uuid, name) -> economy.adminAsync(uuid, action, amount, actor, result -> {
+        String world = world(sender, args, action.equals("reset") ? 2 : 3);
+        if (world == null) return;
+        resolve(sender, args[1], (uuid, name) -> {
+            String realm = whose(sender, uuid, world);
+            Realm.run(realm, () -> economy.adminAsync(uuid, action, amount, actor, result -> {
             if (result == null || !result.ok()) {
                 Msg.err(sender, result != null && result.status() == EconomyStore.Status.RECEIVER_FULL
                         ? name + " can't hold that much money." : "That didn't work (nothing changed).");
                 return;
             }
-            Msg.ok(sender, "Done - " + name + " now has " + fmt(result.toAfter()) + ".");
-        }));
+            Msg.ok(sender, "Done - " + name + " now has " + fmt(result.toAfter()) + Realm.label(realm) + ".");
+            }));
+        });
     }
 
     private void transactions(CommandSender sender, String[] args) {
@@ -254,7 +282,7 @@ public final class EconomyCommands implements CommandExecutor, TabCompleter {
             return;
         }
         int page = parsePage(args.length > 1 ? args[1] : null);
-        resolve(sender, args[0], (uuid, name) -> showHistory(sender, uuid, name, page));
+        resolve(sender, args[0], (uuid, name) -> Realm.run(whose(sender, uuid, ""), () -> showHistory(sender, uuid, name, page)));
     }
 
     private static int parsePage(String raw) {
@@ -298,6 +326,9 @@ public final class EconomyCommands implements CommandExecutor, TabCompleter {
         } else if ((name.equals("pay") && args.length == 1) || (name.equals("balance") && args.length == 1)
                 || (name.equals("eco") && args.length == 2) || (name.equals("ecolog") && args.length == 1)) {
             for (Player p : Bukkit.getOnlinePlayers()) out.add(p.getName());
+        }
+        if (name.equals("eco") && args.length == 4 || name.equals("balance") && args.length == 2) {
+            for (String realm : Realm.all().keySet()) out.add(realm.replaceFirst("#.*", ""));
         }
         String prefix = args.length == 0 ? "" : args[args.length - 1].toLowerCase(Locale.ROOT);
         out.removeIf(s -> !s.toLowerCase(Locale.ROOT).startsWith(prefix));
