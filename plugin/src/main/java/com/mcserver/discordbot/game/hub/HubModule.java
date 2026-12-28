@@ -152,15 +152,14 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         this.spawn = spawn;
         this.blocks = new BlockJobs(plugin);
         this.parkour = new EndlessParkour(plugin, db, store, settings, () -> plate == null ? null : plate.toLocation());
-        this.perks = new HubPerks(settings, this::safe, p -> parkour.running(p.getUniqueId()), p -> worlds.itemsReady(p), this::menu, p -> plate != null && settings.getBoolean("hub.parkour"), this::startParkour);
+        this.perks = new HubPerks(settings, this::safe, p -> parkour.running(p.getUniqueId()), p -> worlds.itemsReady(p),
+                p -> { if (!justClicked(p)) menu(p); }, p -> plate != null && settings.getBoolean("hub.parkour"), p -> { if (!justClicked(p)) startParkour(p); });
     }
-
-    private static final Mode ONE_BLOCK = new Mode("skyblock", null, "command skyblock", "turtle", "DIRT", "One Block", "One block that always comes back");
 
     private static List<Mode> modes() {
         return List.of(
                 new Mode("survival", null, "survival", "villager", "GRASS_BLOCK", "Survival", "Normal Minecraft"),
-                new Mode("skyblock", "islands|oneblock", "command skyblock", "turtle", "OAK_SAPLING", "Skyblock", "Your island in the sky"),
+                new Mode("skyblock", "islands", "command skyblock", "turtle", "OAK_SAPLING", "Skyblock", "Your island in the sky"),
                 new Mode("plots", "plots", "command plot home", "sheep", "SCAFFOLDING", "Creative Plots", "Build on a plot of your own"),
                 new Mode("mines", "mines", "command mine", "donkey", "IRON_PICKAXE", "Mines", "Dig, sell and rank up"),
                 new Mode(MINIGAMES, null, "games", "allay", "TARGET", "Minigames", "Short games against each other"));
@@ -453,6 +452,12 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         if (n != null && !LoginModule.waiting(p) && !inMatch.test(p) && once(p)) act(p, n);
     }
 
+    /** Some animals let the click through to what is in the hand, which must not open the list of modes as well. */
+    private boolean justClicked(Player p) {
+        Long last = clicked.get(p.getUniqueId());
+        return last != null && System.currentTimeMillis() - last < CLICK_MILLIS;
+    }
+
     private boolean once(Player p) {
         long now = System.currentTimeMillis();
         Long last = clicked.get(p.getUniqueId());
@@ -638,10 +643,10 @@ public final class HubModule implements CommandExecutor, TabCompleter {
     }
 
     private static boolean skyKind(String kind) {
-        return kind.equals("skyblock") || kind.equals("oneblock");
+        return kind.equals("skyblock");
     }
 
-    /** The open worlds behind the one Skyblock figure. */
+    /** The open worlds behind the Skyblock figure. */
     private List<WorldsModule.Door> family() {
         return worlds.doors().stream().filter(d -> skyKind(d.kind()) && worlds.works(d.id())).toList();
     }
@@ -655,7 +660,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
     private List<WorldsModule.Door> group(HubNpc n) {
         if (n.id().equals("skyblock")) {
             List<WorldsModule.Door> family = family();
-            return family.size() == 1 && running.test("islands") && running.test("oneblock") ? List.of() : family;
+            return family.size() < 2 ? List.of() : family;
         }
         WorldsModule.Door door = door(n);
         if (door == null) return List.of();
@@ -761,11 +766,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         boolean closed = worlds.closed("survival");
         int at = 1;
         for (WorldsModule.Door d : first().values()) {
-            if (skyKind(d.kind())) {
-                // Its one figure is called what is really there.
-                if (d.kind().equals("oneblock") && !first().containsKey("skyblock") && !on("islands")) wanted.replaceAll(m -> m.id().equals("skyblock") ? ONE_BLOCK : m);
-                continue;
-            }
+            if (skyKind(d.kind())) continue;
             if (d.kind().equals("survival") && !closed) continue;
             wanted.removeIf(m -> m.id().equals(d.kind()));
             wanted.add(Math.min(at++, wanted.size()), new Mode(DOOR + d.id(), null, "world " + d.world(), d.look(), d.icon(), d.name(), d.about()));

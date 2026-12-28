@@ -3,7 +3,7 @@
 /* Setting up a server on this computer: a new one, a copy of one the user already has, or something from a friend. */
 
 // What the setup switches on unless somebody says otherwise: what nearly every group of friends uses.
-const POPULAR = ['homes', 'spawn', 'tpa', 'claims', 'kits', 'veinminer'];
+const POPULAR = ['homes', 'spawn', 'tpa', 'claims', 'veinminer', 'economy', 'kits', 'achievements', 'levels', 'combatlog', 'protection'];
 
 const newDraft = () => ({
   step: 0, several: false, one: 'survival', picked: new Set(['survival']), openGroup: 'survival', own: [], plotLimit: 0, seed: '',

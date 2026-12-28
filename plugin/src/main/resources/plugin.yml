@@ -554,8 +554,13 @@ commands:
     aliases: [plots]
     permission: cubora.plots
   skyblock:
-    description: "Play OneBlock or Skyblock"
-    usage: "/skyblock [oneblock | island | choose]"
+    description: "Go to your Skyblock island"
+    usage: "/skyblock"
+    permission: cubora.skyblock
+  oneblock:
+    description: "Go to your One Block, or change which block you play on"
+    usage: "/oneblock [shared | own]"
+    aliases: [ob]
     permission: cubora.skyblock
   island:
     description: "Your skyblock island"
@@ -1464,7 +1469,7 @@ permissions:
     description: "Build on every plot"
     default: op
   cubora.skyblock:
-    description: "Use /skyblock"
+    description: "Use /skyblock and /oneblock"
     default: true
   cubora.islands:
     description: "Have an island"

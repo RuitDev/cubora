@@ -73,8 +73,9 @@ public final class ExtraModules {
         bool(r, "manhunt.keep-maps", false, "Keeps the map of a round on the disk when the next one gets a new map. Otherwise it is deleted.");
         r.requires("manhunt", "worlds");
 
-        module(r, "oneblock", "One Block", "A single block in the sky that comes back when you break it: one for all, or one for each player.");
-        bool(r, "oneblock.together", true, "One island together: everyone plays on the same block. Off: every player gets a block and an island of their own.");
+        module(r, "oneblock", "One Block", "A single block in the sky that comes back when you break it, in ten phases up to the End: /oneblock.");
+        bool(r, "oneblock.choose", true, "Every player chooses at the first visit: the block everyone shares, or one of their own.");
+        bool(r, "oneblock.together", true, "When nobody is asked: everyone plays on the same block. Off: every player gets a block and an island of their own.");
         bool(r, "oneblock.void-rescue", true, "Who falls into the void is put back on the block with everything they carry, instead of dying.");
         bool(r, "oneblock.chests", true, "Now and then the block is a chest with useful things.");
         bool(r, "oneblock.creatures", true, "Now and then an animal or a monster appears on the block.");

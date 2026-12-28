@@ -215,6 +215,7 @@ public final class GameplayModule {
         commandGate.worldRules((world, moduleId) -> config.moduleOffInWorld(world, moduleId));
         plugin.getServer().getPluginManager().registerEvents(commandGate, plugin);
         Realm.via(db::async);
+        com.mcserver.discordbot.game.worlds.GoodStart.firstWorld(plugin);
         AuditLog audit = new AuditLog(db);
         if (recordNames) plugin.getServer().getPluginManager().registerEvents(new NameRecorder(), plugin);
 
@@ -595,10 +596,11 @@ public final class GameplayModule {
         com.mcserver.discordbot.game.oneblock.OneBlockModule oneBlock = new com.mcserver.discordbot.game.oneblock.OneBlockModule(plugin, settings, worlds);
         worlds.oneBlockSpawn(oneBlock::spawn);
         modules.bind("oneblock", listenerModule("oneblock", oneBlock, oneBlock::start, oneBlock::stop));
-        // One command for both games in the sky; it says itself which of them are switched on.
+        bind("oneblock", "oneblock", oneBlock);
+        // Not bound to one module: it also works where there is only One Block.
         PluginCommand skyblock = plugin.getCommand("skyblock");
         if (skyblock != null) {
-            com.mcserver.discordbot.game.island.SkyblockCommand both = new com.mcserver.discordbot.game.island.SkyblockCommand(plugin, worlds, islands, this::running);
+            com.mcserver.discordbot.game.island.SkyblockCommand both = new com.mcserver.discordbot.game.island.SkyblockCommand(worlds, islands, this::running);
             skyblock.setExecutor(both);
             skyblock.setTabCompleter(both);
         }

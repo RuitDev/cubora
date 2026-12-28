@@ -93,12 +93,11 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     private static final int EVENING = 11500;
     /** Kept with a world: {@code new} until somebody comes in for the first time, {@code met} until somebody dies there. */
     private static final String FIRST_DAY = "first-day";
-    /** Kept with a One Block world once somebody was asked whether everyone shares the block. */
+    /** Kept with a One Block world where somebody chose for everybody, before players chose for themselves. */
     private static final String ASKED = "asked";
     /** Kept with the world that staff chose as the main survival. */
     private static final String PRIMARY = "primary";
     private static final int SPAWN_SEARCH = 64;
-    private static final int OPEN_SEARCH = 240;
     private static final int[][] WAYS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
     /** What staff can change about how a world is shown. */
     private static final List<String> LOOKS = List.of("look", "icon", "about");
@@ -205,6 +204,11 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             applyRules(e);
         }
         running = true;
+        for (WorldBook.Entry e : book.all()) {
+            if (!"yes".equals(book.rule(e.id(), ASKED))) continue;
+            settings.set("oneblock.choose", "false", "worlds");
+            remember(e, ASKED, "done");
+        }
         realms();
         spawnFigures.start();
         // Whatever kept a change of items from happening (death, a match, the database), it is made up for soon.
@@ -354,18 +358,6 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         if (w == null || !is(w, GameRule.DO_DAYLIGHT_CYCLE)) return;
         if (!died || w.getTime() > EVENING) w.setTime(MORNING);
         if (!died) w.setStorm(false);
-    }
-
-    /** Staff who come into a new One Block world choose how it is played. It can be changed later. */
-    private void askOneBlock(Player p) {
-        WorldBook.Entry e = book.of(p.getWorld().getName());
-        if (e == null || e.kind() != WorldKind.ONEBLOCK || !p.hasPermission(ADMIN) || !"no".equals(book.rule(e.id(), ASKED))) return;
-        java.util.function.BooleanSupplier open = () -> "no".equals(book.rule(e.id(), ASKED)) && book.of(p.getWorld().getName()) == e;
-        Bukkit.getScheduler().runTaskLater(plugin, () -> com.mcserver.discordbot.game.gui.Screens.question(p, open, () -> com.mcserver.discordbot.game.gui.Dialogs.screen(e.name())
-                .text("How do you want to play?")
-                .button("One island for everyone", Material.GRASS_BLOCK, by -> rule(e, WorldRule.ONEBLOCK, "together"))
-                .button("An island for each player", Material.OAK_SAPLING, by -> rule(e, WorldRule.ONEBLOCK, "own"))
-                .closeLabel("Later").open(p)), 40);
     }
 
     // ---- what others ask
@@ -594,7 +586,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             if (!r.fits(e.kind())) continue;
             Map<String, String> labels = new LinkedHashMap<>();
             if (r == WorldRule.ISLANDS) labels.putAll(Map.of("together", "One island together", "own", "Everyone their own"));
-            if (r == WorldRule.ONEBLOCK) labels.putAll(Map.of("together", "One island together", "own", "An island for each player"));
+            if (r == WorldRule.ONEBLOCK) labels.putAll(Map.of("choose", "Every player chooses", "together", "One island together", "own", "An island for each player"));
             if (r == WorldRule.SPAWN_PROTECTION) for (String one : options(e, r)) labels.put(one, one.equals("off") ? "Off" : one + " blocks");
             if (r == WorldRule.TWIST) for (String one : options(r)) labels.put(one, Twists.label(one));
             String value = value(e, r);
@@ -825,52 +817,8 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             // Minecraft 1.21.9 and newer never keep it loaded.
         }
         World made = how.createWorld();
-        if (made != null && fresh && !flat && environment == World.Environment.NORMAL) toGround(made);
+        if (made != null && fresh && !flat && environment == World.Environment.NORMAL) GoodStart.find(made, seed == null);
         return made;
-    }
-
-    /** Minecraft may start a world on top of trees or in a gorge; ours start on open, even ground, if there is some near by. */
-    private static void toGround(World w) {
-        Location at = w.getSpawnLocation();
-        Location best = null;
-        int least = Integer.MAX_VALUE;
-        for (int far = 0; far <= OPEN_SEARCH && least > 0; far += far < 60 ? 12 : 30) {
-            for (int[] way : WAYS) {
-                Location there = ground(w, at.getBlockX() + way[0] * far, at.getBlockZ() + way[1] * far);
-                int rough = there == null ? Integer.MAX_VALUE : rough(w, there);
-                if (rough >= least) continue;
-                least = rough;
-                best = there;
-            }
-        }
-        if (best != null) w.setSpawnLocation(best);
-    }
-
-    /** How uneven it is around a place: 0 on a meadow, more for each step, tree and bit of water near by. */
-    private static int rough(World w, Location at) {
-        int out = 0;
-        for (int[] way : WAYS) {
-            for (int far = 3; far <= 6; far += 3) {
-                Block top = w.getHighestBlockAt(at.getBlockX() + way[0] * far, at.getBlockZ() + way[1] * far);
-                int step = Math.abs(top.getY() + 1 - at.getBlockY());
-                out += (step <= 1 ? 0 : Math.min(step, 10)) + (sea(top) ? 10 : 0);
-            }
-        }
-        return out;
-    }
-
-    /** Water, also when it is frozen. */
-    private static boolean sea(Block b) {
-        return b.isLiquid() || org.bukkit.Tag.ICE.isTagged(b.getType());
-    }
-
-    /** Where one stands on the earth here, below any tree, or null at sea. */
-    private static Location ground(World w, int x, int z) {
-        Block b = w.getHighestBlockAt(x, z);
-        while (b.getY() > w.getMinHeight() && (org.bukkit.Tag.LEAVES.isTagged(b.getType()) || org.bukkit.Tag.LOGS.isTagged(b.getType()) || b.getType().name().contains("MUSHROOM") || b.isPassable() && !b.isLiquid())) b = b.getRelative(0, -1, 0);
-        if (sea(b)) return null;
-        Location there = b.getLocation().add(0.5, 1, 0.5);
-        return SafeLocation.isSafe(there) ? there : null;
     }
 
     private Location spawn(WorldBook.Entry e) {
@@ -945,7 +893,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
     private String value(WorldBook.Entry e, WorldRule rule) {
         String stored = book.rule(e.id(), rule.id());
         if (rule == WorldRule.TWIST) return stored != null ? stored : Twists.OFF;
-        if (rule == WorldRule.ONEBLOCK) return settings.getBoolean("oneblock.together") ? "together" : "own";
+        if (rule == WorldRule.ONEBLOCK) return settings.getBoolean("oneblock.choose") ? "choose" : settings.getBoolean("oneblock.together") ? "together" : "own";
         if (rule == WorldRule.ISLANDS) return settings.getBoolean("islands.together") ? "together" : "own";
         if (rule == WorldRule.SPAWN_PROTECTION) {
             if (works(e, "protection")) return stored != null && !stored.equals("off") ? stored : usualProtection.getAsInt() == 0 ? "off" : String.valueOf(usualProtection.getAsInt());
@@ -1137,7 +1085,6 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         Player p = e.getPlayer();
         if (!inMatch.test(p)) {
             firstDay(p, false);
-            askOneBlock(p);
         }
         WorldBook.Entry now = book.of(p.getWorld().getName());
         if (now == null || now == book.of(e.getFrom().getName()) || !several() || inMatch.test(p) || !settings.getBoolean("worlds.show-mode")) return;
@@ -1219,8 +1166,9 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             return;
         }
         if (r == WorldRule.ONEBLOCK) {
+            settings.set("oneblock.choose", String.valueOf(value.equals("choose")), "worlds");
+            if (value.equals("choose")) return;
             settings.set("oneblock.together", String.valueOf(value.equals("together")), "worlds");
-            remember(e, ASKED, "yes");
             // Who is there already gets to the block that is theirs now.
             World w = Bukkit.getWorld(e.world());
             if (w != null) for (Player p : w.getPlayers()) if (!inMatch.test(p)) p.teleport(oneBlockSpawn.apply(w, p));
@@ -1506,7 +1454,6 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         Map<String, String> own = dressed.remove(id);
         if (own != null) own.forEach((what, value) -> { if (!value.isEmpty()) look(id, what, value, by.getName()); });
         remember(e, FIRST_DAY, "new");
-        if (kind == WorldKind.ONEBLOCK) remember(e, ASKED, "no");
         audit.record(by.getName(), "worlds.create", id, kind.id());
         if (settings.getBoolean("worlds.lobby")) {
             Answer lobby = lobby(by);
@@ -1599,10 +1546,12 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             String problem = e.kind() == WorldKind.PLOTS ? plots.remake(by.getName()) : load(now, same ? (Long) old.getSeed() : seed) ? null : "";
             if (problem != null) return Answer.failed("The world could not be created (see the server log).");
             for (int i = 0; i < e.worlds().size(); i++) copyRules(Bukkit.getWorld(e.worlds().get(i)), Bukkit.getWorld(now.worlds().get(i)));
+            World map = Bukkit.getWorld(now.world());
+            Location start = old.getSpawnLocation();
+            if (same && map != null) map.setSpawnLocation(start.getBlockX(), start.getBlockY(), start.getBlockZ());
             save(now);
             round(now, round);
             remember(now, FIRST_DAY, "new");
-            if (e.kind() == WorldKind.ONEBLOCK) remember(now, ASKED, "no");
             applyRules(now);
             Location spawn = spawn(now);
             for (String name : e.worlds()) {

@@ -1,5 +1,18 @@
 package com.mcserver.discordbot.game.oneblock;
 
+import java.util.function.BooleanSupplier;
+import java.util.Locale;
+import com.mcserver.discordbot.game.util.Lookup;
+import com.mcserver.discordbot.game.gui.Screens;
+import com.mcserver.discordbot.game.gui.Dialogs;
+import net.kyori.adventure.title.Title;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Sound;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.Command;
 import com.mcserver.discordbot.game.mode.Grid;
 import com.mcserver.discordbot.game.mode.ModeWorlds;
 import com.mcserver.discordbot.game.teleport.SafeLocation;
@@ -43,16 +56,20 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * The {@code oneblock} module: in a One Block world there is one block in the sky, and a new one comes whenever it is
- * broken. Everyone shares block 0 in the middle; with {@code oneblock.together} off each player gets one of their own,
- * far away from the others. Whose block is which and how often each was broken is kept in the world itself, so a new
+ * broken. Block 0 in the middle is for everyone, and a player can have one of their own, far away from the others:
+ * each chooses at the first visit, or {@code oneblock.choose} is off and {@code oneblock.together} says it for all. Whose block is which and how often each was broken is kept in the world itself, so a new
  * map starts at zero. Main thread only.
  */
-public final class OneBlockModule implements Listener {
+public final class OneBlockModule implements Listener, CommandExecutor, TabCompleter {
 
     private static final int MOST_MOBS = 8;
+    private static final List<String> CHOICES = List.of("shared", "own");
     /** Blocks between two players' own blocks. */
     private static final int GAP = 256;
     private static final String CELL = "oneblock_cell_";
+    /** Kept with the world for who chose: 1 for the block everyone shares, 0 for their own. */
+    private static final String SHARES = "oneblock_shares_";
+    private static final int QUESTION_TICKS = 40;
 
     private final Plugin plugin;
     private final SettingsService settings;
@@ -107,7 +124,7 @@ public final class OneBlockModule implements Listener {
 
     /** The number of the block this player plays on; they get one if they need it. */
     private int indexFor(World w, Player p) {
-        if (p == null || settings.getBoolean("oneblock.together")) return 0;
+        if (p == null || shares(w, p)) return 0;
         NamespacedKey mine = new NamespacedKey(plugin, CELL + p.getUniqueId());
         Integer known = w.getPersistentDataContainer().get(mine, PersistentDataType.INTEGER);
         if (known != null) return known;
@@ -115,6 +132,56 @@ public final class OneBlockModule implements Listener {
         w.getPersistentDataContainer().set(cells, PersistentDataType.INTEGER, next);
         w.getPersistentDataContainer().set(mine, PersistentDataType.INTEGER, next);
         return next;
+    }
+
+    /** Whether this player plays on the block for everyone. So does who has not chosen yet. */
+    private boolean shares(World w, Player p) {
+        if (!settings.getBoolean("oneblock.choose")) return settings.getBoolean("oneblock.together");
+        return w.getPersistentDataContainer().getOrDefault(new NamespacedKey(plugin, SHARES + p.getUniqueId()), PersistentDataType.INTEGER, 1) == 1;
+    }
+
+    private boolean chose(World w, Player p) {
+        return !settings.getBoolean("oneblock.choose") || w.getPersistentDataContainer().has(new NamespacedKey(plugin, SHARES + p.getUniqueId()), PersistentDataType.INTEGER);
+    }
+
+    private void choose(World w, Player p, boolean shared) {
+        w.getPersistentDataContainer().set(new NamespacedKey(plugin, SHARES + p.getUniqueId()), PersistentDataType.INTEGER, shared ? 1 : 0);
+        if (!p.getWorld().equals(w)) return;
+        p.setFallDistance(0);
+        p.teleport(spawn(w, p));
+        hint(p);
+    }
+
+    private void ask(Player p) {
+        World w = p.getWorld();
+        BooleanSupplier open = () -> p.isOnline() && p.getWorld().equals(w) && !chose(w, p);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> Screens.question(p, open, () -> Dialogs.screen("One Block")
+                .text("How do you want to play?")
+                .button("Together with everyone", Material.GRASS_BLOCK, by -> choose(w, by, true))
+                .button("On a block of my own", Material.OAK_SAPLING, by -> choose(w, by, false))
+                .open(p)), QUESTION_TICKS);
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player p)) {
+            Msg.err(sender, "Only players can do this.");
+            return true;
+        }
+        String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        WorldsModule.Ground there = worlds.oneBlock().stream().filter(g -> g.worlds().get(0).equals(p.getWorld().getName())).findFirst().orElse(null);
+        if (worlds.oneBlock().isEmpty()) Msg.err(p, "There is no One Block world here yet.");
+        else if (there == null) worlds.go(p, worlds.oneBlock().get(0).id());
+        else if (sub.isEmpty()) p.teleport(spawn(p.getWorld(), p));
+        else if (!CHOICES.contains(sub)) Msg.info(p, "Usage: /oneblock [shared | own]");
+        else if (!settings.getBoolean("oneblock.choose")) Msg.err(p, "On this server everyone plays the same way.");
+        else choose(p.getWorld(), p, sub.equals("shared"));
+        return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
+        return args.length == 1 ? Lookup.matching(CHOICES, args) : List.of();
     }
 
     /** The number of a block that comes back, or -1 for any other. */
@@ -143,13 +210,18 @@ public final class OneBlockModule implements Listener {
         return near != null ? near : w.getHighestBlockAt(at).getLocation().add(0.5, 1, 0.5);
     }
 
-    /** Says what to do here to whoever comes before the first block is broken. */
+    /** Asks who comes the first time, and says what to do here. */
     @EventHandler
     public void onArrive(org.bukkit.event.player.PlayerChangedWorldEvent e) {
         Player p = e.getPlayer();
         World w = p.getWorld();
-        if (worlds.oneBlock().stream().noneMatch(g -> g.worlds().get(0).equals(w.getName())) || broken(w, indexFor(w, p)) > 0) return;
-        Msg.hint(p, "One Block", "Break the block under you. It always comes back.");
+        if (worlds.oneBlock().stream().noneMatch(g -> g.worlds().get(0).equals(w.getName()))) return;
+        if (!chose(w, p)) ask(p);
+        else hint(p);
+    }
+
+    private void hint(Player p) {
+        if (broken(p.getWorld(), indexFor(p.getWorld(), p)) == 0) Msg.hint(p, "One Block", "Break the block under you. It always comes back.");
     }
 
     // ---- the void
@@ -257,7 +329,9 @@ public final class OneBlockModule implements Listener {
         Phases.Phase phase = Phases.at(scaled);
         Phases.Phase next = Phases.next(scaled);
         if (phase != Phases.at(Phases.scaled(now - 1, length))) {
-            for (Player other : index == 0 ? w.getPlayers() : List.of(p)) Msg.info(other, "A new phase begins: §f" + phase.name() + "§7!");
+            begin(above, phase, index == 0 ? w.getPlayers() : List.of(p));
+        } else if (scaled >= Phases.END && Phases.scaled(now - 1, length) < Phases.END) {
+            finish(above, p, w);
         }
         p.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(Msg.tr(p, "§aBlock " + now + " §7· " + phase.name()
                 + (next == null ? "" : " · " + next.name() + " in " + (Phases.breaks(next, length) - now)))));
@@ -266,6 +340,27 @@ public final class OneBlockModule implements Listener {
             place(b, index);
             lift(b);
         });
+    }
+
+    /** A new phase comes with a few things to begin it with. */
+    private static void begin(Location above, Phases.Phase phase, List<Player> who) {
+        for (Material gift : phase.gifts()) drop(above, new ItemStack(gift));
+        for (Player p : who) {
+            Msg.info(p, "A new phase begins: §f" + Msg.tr(p, phase.name()) + "§7!");
+            p.showTitle(Title.title(Component.text(Msg.tr(p, phase.name()), NamedTextColor.GREEN), Component.empty()));
+            p.playSound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1.2f);
+        }
+    }
+
+    /** The whole way is done. The block goes on, with everything there is. */
+    private static void finish(Location above, Player p, World w) {
+        drop(above, new ItemStack(Material.DRAGON_EGG));
+        drop(above, new ItemStack(Material.ELYTRA));
+        for (Player other : w.getPlayers()) {
+            Msg.ok(other, p.getName() + " finished One Block!");
+            other.playSound(other, Sound.ENTITY_ENDER_DRAGON_DEATH, 0.4f, 1);
+        }
+        p.showTitle(Title.title(Component.text(Msg.tr(p, "You did it!"), NamedTextColor.LIGHT_PURPLE), Component.text(Msg.tr(p, "The block goes on for as long as you like."), NamedTextColor.GRAY)));
     }
 
     /** Straight up and down, so that it lands on the block again. */
