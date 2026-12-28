@@ -1208,6 +1208,21 @@ final class Migrations {
                             + " uuid TEXT NOT NULL,"
                             + " pref TEXT NOT NULL,"
                             + " PRIMARY KEY (uuid, pref))"
+            ),
+            // what players save for themselves (kits, hotbars), and best times and most kills of the games Cubora builds
+            List.of(
+                    "CREATE TABLE mc_player_saves ("
+                            + " uuid TEXT NOT NULL,"
+                            + " key TEXT NOT NULL,"
+                            + " value TEXT NOT NULL,"
+                            + " PRIMARY KEY (uuid, key))",
+                    "CREATE TABLE mc_play_records ("
+                            + " game TEXT NOT NULL,"
+                            + " uuid TEXT NOT NULL,"
+                            + " name TEXT NOT NULL,"
+                            + " value INTEGER NOT NULL,"
+                            + " set_at INTEGER NOT NULL,"
+                            + " PRIMARY KEY (game, uuid))"
             )
     );
 

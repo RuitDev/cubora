@@ -75,6 +75,8 @@ public final class Match {
     java.util.function.Consumer<Player> outfit;
     /** A duel from /duels: its kit, and the ground when players may build and dig there. */
     DuelKit duel;
+    /** Puts the built-in kit in the order the player likes. */
+    java.util.function.Consumer<Player> sort = p -> { };
     DuelGround ground;
 
     /** Everyone who was let in, with their name; stays complete until the end. */
@@ -254,9 +256,16 @@ public final class Match {
                 Bukkit.getLogger().warning("[Cubora] The kit of arena " + arena.name + " could not be read, so the built-in one is used: " + e);
             }
         }
+        plain(p);
         Side side = sides.get(p.getUniqueId());
+        if (side != null) p.getInventory().setItem(EquipmentSlot.CHEST, dyed(Material.LEATHER_CHESTPLATE, side));
+        sort.accept(p);
+    }
+
+    /** Fills an empty inventory with the kit of an arena that has none of its own. */
+    static void plain(Player p) {
         p.getInventory().setItem(EquipmentSlot.HEAD, new ItemStack(Material.IRON_HELMET));
-        p.getInventory().setItem(EquipmentSlot.CHEST, side == null ? new ItemStack(Material.IRON_CHESTPLATE) : dyed(Material.LEATHER_CHESTPLATE, side));
+        p.getInventory().setItem(EquipmentSlot.CHEST, new ItemStack(Material.IRON_CHESTPLATE));
         p.getInventory().setItem(EquipmentSlot.LEGS, new ItemStack(Material.IRON_LEGGINGS));
         p.getInventory().setItem(EquipmentSlot.FEET, new ItemStack(Material.IRON_BOOTS));
         p.getInventory().addItem(new ItemStack(Material.IRON_SWORD), new ItemStack(Material.BOW), new ItemStack(Material.GOLDEN_APPLE, 2), new ItemStack(Material.ARROW, 16));

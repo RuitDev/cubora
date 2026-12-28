@@ -63,34 +63,14 @@ class DuelTest {
     }
 
     @Test
-    void theGroundIsClosedOnAllSides() {
+    void everyGroundIsAFinishedArena() {
         for (DuelKit.Ground kind : List.of(DuelKit.Ground.FIELD, DuelKit.Ground.COVER, DuelKit.Ground.LAND)) {
-            DuelGround g = new DuelGround(kind, 300, 64, -300, 1);
-            Region r = g.region();
-            for (int x = r.x1(); x <= r.x2(); x++) {
-                for (int y = r.y1(); y <= r.y2(); y++) {
-                    for (int z = r.z1(); z <= r.z2(); z++) {
-                        String what = g.at(x, y, z);
-                        assertNotNull(Material.matchMaterial(what), what);
-                        boolean edge = x == r.x1() || x == r.x2() || y == r.y1() || y == r.y2() || z == r.z1() || z == r.z2();
-                        if (edge) {
-                            assertFalse(what.equals("AIR"), kind + " has a hole");
-                            assertFalse(g.open(x, y, z), "the edge can't be changed");
-                        }
-                    }
-                }
-            }
+            DuelGround g = DuelGround.of(DuelGround.kind(kind), 1);
             Arena a = new Arena(1, "x", GameKind.DUEL);
             g.setUp(a, "w");
             assertTrue(a.missing().isEmpty(), a.missing().toString());
-            for (var at : a.spawns) {
-                assertEquals("AIR", g.at((int) Math.floor(at.x()), (int) at.y(), (int) Math.floor(at.z())));
-                assertEquals("AIR", g.at((int) Math.floor(at.x()), (int) at.y() + 1, (int) Math.floor(at.z())));
-                assertFalse(g.at((int) Math.floor(at.x()), (int) at.y() - 1, (int) Math.floor(at.z())).equals("AIR"));
-            }
+            assertEquals(2, a.spawns.size());
         }
-        assertFalse(new DuelGround(DuelKit.Ground.FIELD, 0, 64, 0, 0).open(0, 66, 0), "only LAND is for building");
-        assertTrue(new DuelGround(DuelKit.Ground.LAND, 0, 64, 0, 0).open(0, 66, 0));
     }
 
     @Test

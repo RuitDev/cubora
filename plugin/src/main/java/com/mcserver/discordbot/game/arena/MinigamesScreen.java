@@ -76,7 +76,7 @@ public final class MinigamesScreen implements CommandExecutor {
         boolean fights = running.test("arenas") && may(p, ArenasModule.PLAY);
         Duels duels = arenas.duels();
         if (fights && duels.any()) {
-            out.add(new Game("Duels", "One against one: Sword, Crystal, UHC, Bridge and more. Choose a kit and an opponent.", Material.DIAMOND_SWORD,
+            out.add(new Game("1v1", "One against one: Sword, Crystal, UHC, Bridge and more. Choose a kit and an opponent.", Material.DIAMOND_SWORD,
                     arenas.playing(GameKind.DUEL) + duels.playing(), duels.waiting() + arenas.waiting(GameKind.DUEL), v -> duels.open(v, null, this::open)));
         }
         if (parkour.getAsBoolean() && may(p, "cubora.hub")) {
@@ -113,7 +113,7 @@ public final class MinigamesScreen implements CommandExecutor {
             Msg.info(p, "There is nothing to play right now.");
             return;
         }
-        Dialogs.Screen screen = Dialogs.screen("Minigames").columns(games.size() > 3 ? 2 : 1);
+        Dialogs.Screen screen = Dialogs.screen("Duels").columns(games.size() > 3 ? 2 : 1);
         String waits = running.test("arenas") ? arenas.waitsFor(p) : null;
         if (waits != null) {
             screen.text("You wait for: " + waits);
@@ -136,9 +136,18 @@ public final class MinigamesScreen implements CommandExecutor {
         screen.button("Leave", Material.BARRIER, v -> v.performCommand("sheep leave")).back(this::open).open(p);
     }
 
+    /** @param way takes a player to the lobby of the duels; false when there is none or they are there already */
+    public void lobby(Predicate<Player> way) {
+        lobby = way;
+    }
+
+    private Predicate<Player> lobby = p -> false;
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (sender instanceof Player p) open(p);
+        if (sender instanceof Player p) {
+            if (!lobby.test(p)) open(p);
+        }
         else Msg.err(sender, "Only players can do this.");
         return true;
     }

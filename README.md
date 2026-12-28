@@ -72,7 +72,7 @@ The computer has to be on, with the launcher open.
 - **Bedrock players** on phones and Windows can join too.
 - **Players without a Microsoft account** can join if you switch online mode off. Then anyone can use any name, so Cubora offers password login ([what to know](docs/LAUNCHER.md#online-mode-and-password-login)).
 - **Challenges and Manhunt,** like in the viral shorts: tiny players, random drops, rising lava, one health bar for everyone.
-- **Several game modes on one server:** Survival, Lifesteal, Skyblock, One Block, creative plots and minigames, each in its own world, with a lobby.
+- **Several game modes on one server:** Survival, Lifesteal, Skyblock, One Block, creative plots, duels, Crystal Chaos and parkour, each in its own world, with a lobby.
 - **A Discord bot that lives inside the server.** One shared chat, and it builds your Discord server for you.
 - **Take turns.** Friends can run the same world on their own computers, one after another.
 - **More than 100 features, each with a switch.** Turning one off keeps its data.
@@ -137,13 +137,13 @@ Mix several in one world, or let chance draw a new one every 20 minutes ([guide]
 - **Pranks:** fake lag, a fake ban, chicken rain, explosions that aren't, scary sounds, songs only they hear, a spinning view, things that vanish and come back
 - **Your own sounds:** record your oink, ouch or munching, and the game plays it ([guide](docs/SOUNDS.md))
 - **Hide among the sheep:** look like one of the flock while a seeker looks for you
-- **Minigames:** duels, free-for-all, sumo, spleef, TNT run, parkour, hide-and-seek, team fights, team deathmatch, capture the flag
+- **Duels:** one lobby for 1v1 with kits, Bridge, Fireball, free-for-all, sumo, spleef, TNT run, parkour, hide-and-seek, team fights, team deathmatch, capture the flag
 - **Events:** tournaments, treasure hunts and world bosses
 
 ### Game modes and worlds
 
 - **Several worlds on one server,** each with its own rules, features and items ([guide](docs/WORLDS.md))
-- **Game modes:** Survival, Lifesteal, Hardcore, Crystal SMP, Manhunt, Challenges, Skyblock, One Block, Creative, Creative Plots, Parkour, Prison mines, Team Land Claims, Roleplay, or one of your own
+- **Game modes:** Survival, Lifesteal, Hardcore, Crystal SMP, Manhunt, Challenges, Skyblock, One Block, Creative, Creative Plots, Duels, Crystal Chaos, Parkour, Endless Parkour, Prison mines, Team Land Claims, Roleplay, or one of your own
 - **A lobby:** a ready-built village with figures that take you to each game mode, and an endless parkour. Or bring your own build
 - **Ready-made server types** that switch on what fits together, or your own mix
 

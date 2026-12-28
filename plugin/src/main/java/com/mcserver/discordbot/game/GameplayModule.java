@@ -96,6 +96,7 @@ import com.mcserver.discordbot.game.util.PlayerDirectory;
 import com.mcserver.discordbot.game.worlds.FrontDoor;
 import com.mcserver.discordbot.game.worlds.WorldKeeper;
 import com.mcserver.discordbot.game.worlds.WorldStore;
+import com.mcserver.discordbot.game.worlds.WorldKind;
 import com.mcserver.discordbot.game.worlds.WorldsModule;
 import com.mcserver.discordbot.settings.CommandOwners;
 import com.mcserver.discordbot.settings.ModuleLifecycle;
@@ -148,6 +149,9 @@ public final class GameplayModule {
     private com.mcserver.discordbot.game.quests.QuestsModule quests;
     private IslandsModule islands;
     private MinesModule mines;
+    private com.mcserver.discordbot.game.scene.SceneBuilder scenes;
+    /** In a fight in Crystal Chaos. */
+    private java.util.function.Predicate<Player> chaosFight = p -> false;
     private WorldsModule worlds;
     private java.util.function.Predicate<Player> hunts = p -> false;
     private com.mcserver.discordbot.game.custom.CustomWiring custom;
@@ -672,11 +676,12 @@ public final class GameplayModule {
         hunts = manhunt::hunting;
         twists.manhunt(manhunt::running);
         hearts.exempt(matchKeeper::busy);
-        combatlog.exempt(matchKeeper::busy);
+        combatlog.exempt(p -> matchKeeper.busy(p) || chaosFight.test(p));
         arenas.parties(u -> running("parties") ? parties.of(u) : null);
         modules.bind("arenas", listenerModule("arenas", arenas.listeners(), arenas::start, arenas::stop));
         for (String name : List.of("arena", "duel", "duels")) bind(name, "arenas", arenas);
         java.util.function.Function<Player, String> stays = p -> {
+            if (chaosFight.test(p)) return "Finish your fight first.";
             if (keeper.busy(p)) return "Leave the creative world first.";
             if (hunts.test(p)) return "Not during a Manhunt. /manhunt leave takes you out.";
             if (elimination.isOut(p) && !worlds.several()) return "You are out of the game at the moment.";
@@ -700,18 +705,84 @@ public final class GameplayModule {
         door.start();
         modules.bind("hub", listenerModule("hub", hub.listeners(), hub::start, hub::stop));
         bind("hub", "hub", hub);
-        // Always on, idle while there is no parkour world.
-        com.mcserver.discordbot.game.hub.EndlessParkour courses = new com.mcserver.discordbot.game.hub.EndlessParkour(plugin, db, new com.mcserver.discordbot.game.hub.HubStore(db), settings, () -> null);
-        com.mcserver.discordbot.game.parkour.ParkourWorld parkourWorld = new com.mcserver.discordbot.game.parkour.ParkourWorld(courses, worlds::parkour,
-                p -> worlds.settled(p) && !matchKeeper.busy(p), worlds::goParkour, p -> {
+        java.util.function.Predicate<Player> atHome = p -> worlds.settled(p) && !matchKeeper.busy(p);
+        java.util.function.Consumer<Player> toLobby = p -> {
             if (running("hub") && hub.arrival() != null) p.performCommand("hub");
             else worlds.goElsewhere(p);
-        }, () -> (int) settings.getInt("hub.parkour-race-jumps"));
-        worlds.parkourSpawn(parkourWorld::spawn);
+        };
+        // Always on, idle while there is no parkour world.
+        com.mcserver.discordbot.game.hub.EndlessParkour courses = new com.mcserver.discordbot.game.hub.EndlessParkour(plugin, db, new com.mcserver.discordbot.game.hub.HubStore(db), settings, () -> null);
+        com.mcserver.discordbot.game.parkour.ParkourWorld parkourWorld = new com.mcserver.discordbot.game.parkour.ParkourWorld(courses, () -> worlds.only(WorldKind.ENDLESS),
+                atHome, p -> worlds.goOnly(p, WorldKind.ENDLESS), toLobby, () -> (int) settings.getInt("hub.parkour-race-jumps"));
+        worlds.builtSpawn(WorldKind.ENDLESS, parkourWorld::spawn);
+        // The places Cubora builds: the lobby of the duels, the parkour courses and Crystal Chaos. All idle while there is no such world.
+        scenes = new com.mcserver.discordbot.game.scene.SceneBuilder(plugin);
+        com.mcserver.discordbot.game.loadout.PlayerSaves saves = new com.mcserver.discordbot.game.loadout.PlayerSaves(plugin, db);
+        com.mcserver.discordbot.game.loadout.Loadouts loadouts = new com.mcserver.discordbot.game.loadout.Loadouts(saves);
+        arenas.loadouts(loadouts);
+        com.mcserver.discordbot.game.loadout.KitEditor kitEditor = new com.mcserver.discordbot.game.loadout.KitEditor(plugin, matchKeeper, saves, loadouts, () -> {
+            List<com.mcserver.discordbot.game.loadout.KitEditor.Kit> all = new java.util.ArrayList<>();
+            if (worlds.only(WorldKind.CHAOS) != null) {
+                all.add(new com.mcserver.discordbot.game.loadout.KitEditor.Kit(com.mcserver.discordbot.game.chaos.ChaosKit.ID, "Crystal Chaos", org.bukkit.Material.END_CRYSTAL, com.mcserver.discordbot.game.chaos.ChaosKit::give));
+            }
+            if (running("arenas")) all.addAll(arenas.kits());
+            return all;
+        }, p -> worldKeeper.pending(p) ? "Your items are on their way. Try again in a moment." : stays.apply(p));
+        com.mcserver.discordbot.game.parkour.CourseWorld courseWorld = new com.mcserver.discordbot.game.parkour.CourseWorld(plugin, db, scenes, saves, () -> worlds.only(WorldKind.PARKOUR), atHome,
+                () -> parkourWorld.open() || running("hub") && hub.arrival() != null && settings.getBoolean("hub.parkour"), p -> {
+            if (parkourWorld.open()) parkourWorld.enter(p);
+            else p.performCommand("parkour endless");
+        }, p -> {
+            if (parkourWorld.open()) parkourWorld.enterCourse(p);
+            else p.performCommand("parkour endless");
+        }, toLobby);
+        com.mcserver.discordbot.game.chaos.ChaosWorld chaos = new com.mcserver.discordbot.game.chaos.ChaosWorld(plugin, db, scenes, saves, loadouts, () -> worlds.only(WorldKind.CHAOS), atHome,
+                p -> kitEditor.open(p, com.mcserver.discordbot.game.chaos.ChaosKit.ID), toLobby);
+        chaosFight = chaos::fighting;
+        com.mcserver.discordbot.game.arena.DuelsLobby duelsLobby = new com.mcserver.discordbot.game.arena.DuelsLobby(plugin, db, scenes, arenas, () -> worlds.only(WorldKind.DUELS), () -> running("arenas"), atHome,
+                p -> p.performCommand("games"), kitEditor::open, toLobby, () -> {
+            List<com.mcserver.discordbot.game.arena.DuelsLobby.Door> more = new java.util.ArrayList<>();
+            if (worlds.only(WorldKind.CHAOS) != null) {
+                more.add(new com.mcserver.discordbot.game.arena.DuelsLobby.Door("vex", 2.2, "Crystal Chaos", () -> chaos.playing() == 0 ? "" : "§a" + Msg.tr(null, chaos.playing() + " playing"), p -> worlds.goOnly(p, WorldKind.CHAOS)));
+            }
+            if (worlds.only(WorldKind.PARKOUR) != null) {
+                more.add(new com.mcserver.discordbot.game.arena.DuelsLobby.Door("frog", 2, "Parkour", () -> "", p -> worlds.goOnly(p, WorldKind.PARKOUR)));
+            }
+            return more;
+        });
+        java.util.function.Predicate<Player> toDuels = p -> {
+            if (worlds.only(WorldKind.DUELS) == null || duelsLobby.in(p)) return false;
+            worlds.goOnly(p, WorldKind.DUELS);
+            return true;
+        };
+        arenas.lobbyWay(toDuels);
+        worlds.builtSpawn(WorldKind.DUELS, (w, p) -> duelsLobby.spawn(w));
+        worlds.builtSpawn(WorldKind.PARKOUR, (w, p) -> courseWorld.spawn(w));
+        worlds.builtSpawn(WorldKind.CHAOS, (w, p) -> chaos.spawn(w));
+        for (org.bukkit.event.Listener l : List.of(saves, kitEditor, courseWorld, chaos, duelsLobby)) plugin.getServer().getPluginManager().registerEvents(l, plugin);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+            duelsLobby.tick();
+            courseWorld.tick();
+            chaos.tick();
+        }, 20, 1);
+        bind("kiteditor", null, kitEditor);
+        bind("playerdata", null, new com.mcserver.discordbot.game.loadout.PlayerDataCommand(plugin, db, saves, prefs, directory, audit));
+        // Once, for servers from before these worlds: the endless parkour gets a world of its own, and arenas beside the lobby become the lobby of the duels.
+        plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
+            com.mcserver.discordbot.game.hub.HubStore values = new com.mcserver.discordbot.game.hub.HubStore(db);
+            if (!running("worlds") || values.get("built-worlds") != null) return;
+            values.put("built-worlds", "1");
+            if (worlds.has("parkour") && !worlds.has("endless")) worlds.createOnly("endless", plugin.getServer().getConsoleSender());
+            if (running("arenas") && arenas.hasHubArenas() && !worlds.has("duels")) worlds.createOnly("duels", plugin.getServer().getConsoleSender());
+        }, 100);
         plugin.getServer().getPluginManager().registerEvents(courses, plugin);
         plugin.getServer().getPluginManager().registerEvents(parkourWorld, plugin);
         plugin.getServer().getScheduler().runTaskTimer(plugin, parkourWorld::tick, 20, 1);
-        com.mcserver.discordbot.game.parkour.ParkourCommand parkourCommand = new com.mcserver.discordbot.game.parkour.ParkourCommand(plugin, settings, hub, parkourWorld, () -> running("hub"));
+        com.mcserver.discordbot.game.parkour.ParkourCommand parkourCommand = new com.mcserver.discordbot.game.parkour.ParkourCommand(p -> {
+            if (worlds.only(WorldKind.PARKOUR) == null || courseWorld.in(p)) return false;
+            worlds.goOnly(p, WorldKind.PARKOUR);
+            return true;
+        }, () -> worlds.only(WorldKind.PARKOUR) != null, plugin, settings, hub, parkourWorld, () -> running("hub"));
         bind("parkour", null, parkourCommand);
         com.mcserver.discordbot.game.sheep.SheepModule sheep = new com.mcserver.discordbot.game.sheep.SheepModule(plugin, settings, audit, p -> {
             if (matchKeeper.busy(p) || hunts.test(p)) return "Not during a match.";
@@ -726,6 +797,7 @@ public final class GameplayModule {
                 (world, module) -> worlds.off(world.getName(), module), parkourCommand::open, com.mcserver.discordbot.game.hub.EndlessParkour::running,
                 p -> p.hasPermission(com.mcserver.discordbot.game.hub.HubModule.ADMIN) && running("hub") && hub.ready());
         arenas.menu(minigames::open);
+        minigames.lobby(toDuels);
         hub.minigames(minigames::any, minigames::playing);
         bind("games", null, minigames);
         com.mcserver.discordbot.game.troll.TrollModule troll = new com.mcserver.discordbot.game.troll.TrollModule(plugin, settings, audit, p -> {
@@ -874,6 +946,7 @@ public final class GameplayModule {
     public void disable() {
         // Modules (economy, homes, trade, kits, stats ...) are stopped by ModuleManager.shutdown(), which the plugin
         // calls first. What is left here is the always-on teleport core.
+        if (scenes != null) scenes.stop();
         MenuManager.closeAll(); // players must not keep a menu whose handlers belong to a stopped module
         if (tpa != null) tpa.shutdown();
         if (rtp != null) rtp.shutdown();

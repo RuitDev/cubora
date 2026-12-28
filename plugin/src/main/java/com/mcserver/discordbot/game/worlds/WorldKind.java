@@ -25,7 +25,19 @@ public enum WorldKind {
             Set.of("homes", "warps", "tpa", "rtp", "economy", "trade", "kits", "claims", "protection", "rewards", "achievements"), Map.of("pvp", "on", "keep-inventory", "off")),
     FACTIONS("Team Land Claims", "Teams claim land and fight over it", "iron_golem", "SHIELD", "factions", false, true,
             Set.of("claims"), Map.of("pvp", "on")),
-    PARKOUR("Parkour", "Jump from block to block, alone or in a race against a friend", "frog", "FEATHER", null, false, false,
+    DUELS("Duels", "One against one, Bridge, TNT Run, Spleef and team fights, all in one lobby", "piglin", "IRON_SWORD", "arenas", false, false,
+            Set.of("homes", "warps", "tpa", "rtp", "economy", "trade", "kits", "claims", "protection", "blocklog", "rewards", "jobs", "quests", "achievements", "workstations", "combatlog", "sheep",
+                    "oldcombat", "orders", "veinminer"),
+            Map.of("pvp", "on", "monsters", "off", "always-day", "on", "clear-weather", "on", "keep-inventory", "on")),
+    CHAOS("Crystal Chaos", "Jump into the hole and fight everyone with crystals, mace and elytra", "evoker", "END_CRYSTAL", null, false, false,
+            Set.of("homes", "warps", "tpa", "rtp", "economy", "trade", "kits", "claims", "protection", "blocklog", "rewards", "jobs", "quests", "achievements", "workstations", "combatlog", "sheep",
+                    "oldcombat", "orders", "veinminer"),
+            Map.of("pvp", "on", "monsters", "off", "always-day", "on", "clear-weather", "on", "keep-inventory", "on")),
+    PARKOUR("Parkour", "Four courses up a tree, a temple, a spire and a tower, with best times", "frog", "FEATHER", null, false, false,
+            Set.of("homes", "warps", "tpa", "rtp", "economy", "trade", "kits", "claims", "protection", "blocklog", "rewards", "jobs", "quests", "achievements", "workstations", "combatlog", "sheep",
+                    "oldcombat", "orders", "veinminer"),
+            Map.of("pvp", "off", "monsters", "off", "mob-damage", "off", "fall-damage", "off", "explosions", "off", "always-day", "on", "clear-weather", "on", "keep-inventory", "on")),
+    ENDLESS("Endless Parkour", "The way never ends, alone or in a race against a friend", "rabbit", "RABBIT_FOOT", null, false, false,
             Set.of("homes", "warps", "tpa", "rtp", "economy", "trade", "kits", "claims", "protection", "blocklog", "rewards", "jobs", "quests", "achievements", "workstations", "combatlog", "sheep",
                     "oldcombat", "orders", "veinminer"),
             Map.of("pvp", "off", "monsters", "off", "mob-damage", "off", "fall-damage", "off", "explosions", "off", "always-day", "on", "clear-weather", "on", "keep-inventory", "on")),
@@ -80,14 +92,19 @@ public enum WorldKind {
         return this != PLOTS && this != SKYBLOCK;
     }
 
+    /** Built by Cubora, block for block: nobody changes anything there and there is no land to look for. */
+    boolean built() {
+        return this == DUELS || this == CHAOS || this == PARKOUR || this == ENDLESS;
+    }
+
     /** Kinds of which a server has one at most. */
     boolean single() {
-        return !many() || this == MANHUNT || this == FACTIONS || this == PARKOUR;
+        return !many() || this == MANHUNT || this == FACTIONS || built();
     }
 
     /** Items here cost nothing or are wiped, so they never leave, also when worlds share their items. */
     boolean ownItems() {
-        return creative || this == FUN || this == MANHUNT || this == PARKOUR;
+        return creative || this == FUN || this == MANHUNT || built();
     }
 
     boolean locked(String module) {

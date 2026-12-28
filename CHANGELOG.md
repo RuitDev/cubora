@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Duels, parkour and Crystal Chaos
+- **Duels** replaces the minigames: one lobby with a figure for every game (1v1 with kits, Bridge, Fireball, Sumo, Spleef, TNT Run, free-for-all, team fights, Capture the Flag). `/duels` takes you there. Every map is new, in several looks.
+- **Crystal Chaos**, a new mode: jump into the hole and fight everyone with crystals, mace, elytra and totems. After a death you drop in again.
+- **Parkour** is a world with four ready courses, checkpoints and best times. **Endless Parkour** is a mode of its own next to it.
+- `/kiteditor`: sort the items and the hotbar of every kit, and make three kits of your own.
+- `playerdata export` and `playerdata import` in the console take a player's kits, hotbars and settings to another server.
+- The figures in the lobby come in different sizes (Minecraft 1.20.5 and newer).
+- Existing servers: a parkour world from before gets Endless Parkour next to it, and arenas beside the lobby get the lobby of the duels, at the first start.
+
 ## [1.0.0-beta.11] - 2026-12-27
 
 A new setup, new menus, Crystal SMP and Parkour, and a Discord server that builds itself. Still a **beta**: keep backups.

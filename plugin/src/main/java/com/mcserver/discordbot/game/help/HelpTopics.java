@@ -64,7 +64,7 @@ public final class HelpTopics {
                     of("privacy", "mydata"),
                     of("login", "password", "login"))),
             new Topic("play", "Games and events", "FIREWORK_ROCKET", join(
-                    of(null, "games", "parkour"),
+                    of(null, "games", "parkour", "kiteditor"),
                     of("arenas", "arena", "duel", "duels"),
                     of("manhunt", "manhunt"),
                     of("twists", "twist"),
@@ -100,6 +100,7 @@ public final class HelpTopics {
                     of(null, "cubora", "settings", "setup", "profiles", "integrations"),
                     of("language", "messages"),
                     of("datamove", "datamove"),
+                    of(null, "playerdata"),
                     of("automation", "automation"),
                     of("customcommands", "customcommand"),
                     of("bundles", "bundle"),

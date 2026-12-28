@@ -163,7 +163,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
                 new Mode("skyblock", "islands|oneblock", "command skyblock", "turtle", "OAK_SAPLING", "Skyblock", "Your island in the sky"),
                 new Mode("plots", "plots", "command plot home", "sheep", "SCAFFOLDING", "Creative Plots", "Build on a plot of your own"),
                 new Mode("mines", "mines", "command mine", "donkey", "IRON_PICKAXE", "Mines", "Dig, sell and rank up"),
-                new Mode(MINIGAMES, null, "games", "allay", "TARGET", "Minigames", "Short games against each other"));
+                new Mode(MINIGAMES, null, "games", "piglin", "IRON_SWORD", "Duels", "One against one, team fights and short games"));
     }
 
     /** The lines of the chest of game modes, with the kinds of world and the modes that belong there. */
@@ -171,7 +171,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
         SURVIVAL("Survival", "§a", Material.LIME_STAINED_GLASS_PANE, Set.of("survival", "lifesteal", "hardcore", "manhunt", "fun", "crystal", "factions", "mines")),
         SKYBLOCK("Skyblock", "§b", Material.LIGHT_BLUE_STAINED_GLASS_PANE, Set.of("skyblock", "oneblock")),
         CREATIVE("Creative", "§e", Material.YELLOW_STAINED_GLASS_PANE, Set.of("creative", "plots")),
-        MINIGAMES("Minigames", "§d", Material.MAGENTA_STAINED_GLASS_PANE, Set.of(HubModule.MINIGAMES, PARKOUR)),
+        GAMES("Games", "§d", Material.MAGENTA_STAINED_GLASS_PANE, Set.of(HubModule.MINIGAMES, "duels", "chaos", PARKOUR, "endless")),
         MORE("More", "§f", Material.WHITE_STAINED_GLASS_PANE, Set.of());
 
         final String label;
@@ -621,16 +621,21 @@ public final class HubModule implements CommandExecutor, TabCompleter {
             if (d == null || !worlds.works(d.id())) return false;
         }
         return switch (n.action().kind()) {
-            case GAMES -> anyGame.getAsBoolean();
+            case GAMES -> anyGame.getAsBoolean() && !open("duels");
             case GAME -> running.test("arenas") && !arenas.openFor(GameKind.find(n.action().value())).isEmpty();
             case PARKOUR -> lobbyParkour();
             default -> true;
         };
     }
 
+    /** Whether there is a world of this kind to go to. */
+    private boolean open(String kind) {
+        return worlds.doors().stream().anyMatch(d -> d.kind().equals(kind) && worlds.works(d.id()));
+    }
+
     /** The one in the hub. A world of its own takes its place. */
     private boolean lobbyParkour() {
-        return plate != null && settings.getBoolean("hub.parkour") && worlds.doors().stream().noneMatch(d -> d.kind().equals(PARKOUR) && worlds.works(d.id()));
+        return plate != null && settings.getBoolean("hub.parkour") && !open("endless");
     }
 
     private boolean shows(HubNpc n) {
@@ -664,7 +669,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
     }
 
     private String board() {
-        StringBuilder out = new StringBuilder("§b§l" + Msg.tr(null, "Parkour") + "\n§7" + Msg.tr(null, "Step on the golden plate"));
+        StringBuilder out = new StringBuilder("§b§l" + Msg.tr(null, "Endless Parkour") + "\n§7" + Msg.tr(null, "Step on the golden plate"));
         int n = 0;
         for (HubStore.Best b : parkour.top()) {
             if (++n > 5) break;
@@ -695,9 +700,9 @@ public final class HubModule implements CommandExecutor, TabCompleter {
             // A world that was removed takes its figure along.
             if (d == null || skyKind(d.kind()) || first.containsKey(d.kind()) && !n.id().equals(figureId(first.get(d.kind())))) forget(n.id());
         }
-        for (String was : List.of("Plots", "Endless parkour")) { // as they were called before
-            HubNpc n = npcs.get(was.equals("Plots") ? "plots" : PARKOUR);
-            if (n != null && n.name().endsWith("§l" + was)) keep(n.name(n.name().replace(was, was.equals("Plots") ? "Creative Plots" : "Parkour")));
+        for (String[] was : new String[][] {{"plots", "Plots", "Creative Plots"}, {PARKOUR, "Parkour", "Endless Parkour"}, {MINIGAMES, "Minigames", "Duels"}}) { // as they were called before
+            HubNpc n = npcs.get(was[0]);
+            if (n != null && n.name().endsWith("§l" + was[1])) keep(n.name(n.name().replace(was[1], was[2])));
         }
         boolean moved = false;
         for (HubNpc n : List.copyOf(npcs.values())) {
@@ -739,7 +744,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
             keep(figure(m, pads.get(pad).colour(), pad(pad), pad));
         }
         if (!npcs.containsKey(PARKOUR) && settings.getBoolean("hub.parkour")) {
-            keep(new HubNpc(PARKOUR, "frog", HubAction.parse(PARKOUR), "§b§l" + Msg.tr(null, "Parkour"), "The way never ends. How far can you get?",
+            keep(new HubNpc(PARKOUR, "frog", HubAction.parse(PARKOUR), "§b§l" + Msg.tr(null, "Endless Parkour"), "The way never ends. How far can you get?",
                     parkourFigure(), -1, false));
         }
     }
@@ -771,7 +776,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
             wanted.add(Math.min(at++, wanted.size()), new Mode(DOOR + d.id(), null, "world " + d.world(), d.look(), d.icon(), d.name(), d.about()));
         }
         if (closed) wanted.removeIf(m -> m.id().equals("survival"));
-        wanted.removeIf(m -> m.id().equals(MINIGAMES) ? !anyGame.getAsBoolean() : m.module() != null && !on(m.module()) && !(m.id().equals("skyblock") && !family().isEmpty()));
+        wanted.removeIf(m -> m.id().equals(MINIGAMES) ? !anyGame.getAsBoolean() || open("duels") : m.module() != null && !on(m.module()) && !(m.id().equals("skyblock") && !family().isEmpty()));
         return wanted;
     }
 
@@ -1028,7 +1033,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
                 WorldsModule.Door d = m.id().startsWith(DOOR) ? door(n) : null;
                 out.add(new Tile(Line.of(d == null ? m.id() : d.kind()), icon(m.icon()), bare(n.name()), n.about(), playing(n), to -> click(to, n)));
             }
-            if (lobbyParkour()) out.add(new Tile(Line.MINIGAMES, Material.FEATHER, "Parkour", "The way never ends. How far can you get?", 0, to -> {
+            if (lobbyParkour()) out.add(new Tile(Line.GAMES, Material.RABBIT_FOOT, "Endless Parkour", "The way never ends. How far can you get?", 0, to -> {
                 MenuManager.close(to);
                 to.performCommand("parkour");
             }));
@@ -1425,6 +1430,16 @@ public final class HubModule implements CommandExecutor, TabCompleter {
                 if (!settings.getBoolean(game.settingKey())) settings.set(game.settingKey(), "true", by.getName());
                 wanted.add(game);
             }
+        }
+        if (running.test("worlds")) {
+            // The lobby of the duels has a ready map for every game. On the first time the list says what is in it.
+            boolean first = !worlds.has("duels");
+            for (GameKind g : GameKind.values()) {
+                if (first && listed && Blueprint.has(g) && g != GameKind.DUEL && !wanted.contains(g) && settings.getBoolean(g.settingKey())) settings.set(g.settingKey(), "false", by.getName());
+            }
+            if (first) worlds.createOnly("duels", by);
+            else Msg.ok(by, "Every game has its figure in the lobby of the duels: /duels");
+            return;
         }
         if (listed && wanted.isEmpty()) return;
         if (!built) {

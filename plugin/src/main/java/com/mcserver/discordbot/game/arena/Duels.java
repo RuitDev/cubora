@@ -9,20 +9,17 @@ import com.mcserver.discordbot.game.util.Msg;
 import com.mcserver.discordbot.settings.SettingsService;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
-import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * {@code /duels}: duels with a chosen kit and way of fighting, and bridging. It belongs to the arenas module. What it
@@ -31,9 +28,6 @@ import java.util.concurrent.ThreadLocalRandom;
 final class Duels {
 
     static final String WORLD = "cubora_duels";
-    /** Far enough apart that nobody sees or reaches another match. */
-    private static final int APART = 300;
-
     static final String BRIDGE = "bridge";
     /** Between two calls to everyone by the same player. */
     private static final long CALL_MILLIS = 60_000;
@@ -55,6 +49,14 @@ final class Duels {
         }
     }
 
+    /** Takes a player to the lobby of the duels; false when there is none or they are there. */
+    private java.util.function.Predicate<Player> lobby = p -> false;
+
+    /** @param way takes a player to the lobby of the duels; false when there is none or they are there already */
+    void lobby(java.util.function.Predicate<Player> way) {
+        lobby = way;
+    }
+
     /** The last duel of a player, to play it once more. */
     private record Last(UUID other, Choice choice, long at) { }
 
@@ -64,17 +66,27 @@ final class Duels {
     private final Map<Choice, UUID> queue = new HashMap<>();
     private final AskLimits<UUID> asks = new AskLimits<>(60_000, 60_000);
     private final Map<UUID, Map<UUID, Choice>> asked = new HashMap<>();
-    private final Set<Integer> taken = new LinkedHashSet<>();
+    /** Their map is being built, and they are in no match yet. */
+    private final Set<UUID> starting = new java.util.HashSet<>();
+    private final Grounds grounds;
+    /** For the arenas of single matches; the ones that stay have numbers of their own. */
+    private long nextId = -1_000_000;
     private final Map<UUID, Bridge> bridges = new HashMap<>();
     /** Way of fighting each player chose last. */
     private final Map<UUID, Boolean> styles = new HashMap<>();
     private final Map<UUID, Long> called = new HashMap<>();
     private final Map<UUID, Last> last = new HashMap<>();
 
-    Duels(Plugin plugin, ArenasModule arenas, SettingsService settings) {
+    Duels(Plugin plugin, ArenasModule arenas, SettingsService settings, Grounds grounds) {
+        this.grounds = grounds;
         this.plugin = plugin;
         this.arenas = arenas;
         this.settings = settings;
+    }
+
+    /** Their map is being built right now. */
+    boolean starting(UUID player) {
+        return starting.contains(player);
     }
 
     Bridge bridgeOf(UUID player) {
@@ -86,7 +98,7 @@ final class Duels {
         queue.clear();
         asks.clear();
         asked.clear();
-        taken.clear();
+        starting.clear();
         last.clear();
         called.clear();
     }
@@ -133,12 +145,29 @@ final class Duels {
         return practice();
     }
 
+    boolean bridges() {
+        return bridgeDuel();
+    }
+
+    boolean fireballs() {
+        return fireball();
+    }
+
     int playing() {
-        return (int) bridges.values().stream().filter(b -> !b.practice()).count();
+        return playing(true) + playing(false);
+    }
+
+    /** How many are in a duel over a gap, with fireballs or without. */
+    int playing(boolean fire) {
+        return (int) bridges.values().stream().filter(b -> !b.practice() && b.blasting() == fire).count();
     }
 
     int waiting() {
         return queue.size();
+    }
+
+    int waiting(java.util.function.Predicate<String> what) {
+        return (int) queue.keySet().stream().filter(c -> what.test(c.kit() != null ? "kit " + c.id() : c.fire() != null ? "fire" : BRIDGE)).count();
     }
 
     void stopWaiting(UUID player) {
@@ -173,7 +202,10 @@ final class Duels {
         }
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
-            case "", "menu" -> open(p, args.length > 1 ? args[1] : null, null);
+            case "" -> {
+                if (!lobby.test(p)) open(p, null, null);
+            }
+            case "menu" -> open(p, args.length > 1 ? args[1] : null, null);
             case "leave" -> leave(p);
             case "practice" -> practise(p);
             case "again" -> again(p);
@@ -196,6 +228,11 @@ final class Duels {
         if (kit == null && fire == null && !id.equals(BRIDGE)) return;
         if (!(kit != null ? duel() : fire != null ? fireball() : bridgeDuel())) {
             Msg.err(p, "That is switched off.");
+            return;
+        }
+        if (kit == DuelKit.OWN && arenas.loadouts().own(p.getUniqueId()) == null) {
+            Msg.info(p, "Make your kit first, then choose this again.");
+            p.performCommand("kiteditor");
             return;
         }
         int next = 2;
@@ -358,7 +395,16 @@ final class Duels {
             ids.forEach(u -> CombatStyle.force(u, null));
             if (result.decided()) offerAgain(ids, choice);
         };
-        java.util.function.Consumer<Player> outfit = p -> kit.give(p, choice.old());
+        String own = kit != DuelKit.OWN ? null : arenas.loadouts().own(a.getUniqueId()) != null ? arenas.loadouts().own(a.getUniqueId()) : arenas.loadouts().own(b.getUniqueId());
+        if (own != null) Msg.info(b, "You fight with the kit " + a.getName() + " made.");
+        java.util.function.Consumer<Player> outfit = p -> {
+            if (own != null) {
+                com.mcserver.discordbot.game.loadout.Loadouts.give(p, own);
+                return;
+            }
+            kit.give(p, choice.old());
+            arenas.loadouts().arrange(p, kit.layout(choice.old()));
+        };
         // An arena of the staff's own comes first where the kit fits in; the ready-made one is only a plain box.
         Arena free = kit.ground != DuelKit.Ground.FIELD || kit == DuelKit.POTION ? null
                 : arenas.openFor(GameKind.DUEL).stream().filter(arenas::isFree).filter(x -> !arenas.reserved(x) && !x.name.startsWith("hub_")).findFirst().orElse(null);
@@ -373,45 +419,43 @@ final class Duels {
             Msg.err(b, "The world for duels could not be made (see the server log).");
             return;
         }
-        int slot = slot();
-        Arena arena = new Arena(-1 - slot, kit.label, kit == DuelKit.SUMO ? GameKind.SUMO : GameKind.DUEL);
-        arena.max = 2;
-        arena.seconds = kit.seconds;
-        DuelGround ground = null;
-        Plan plan;
-        if (kit == DuelKit.SUMO) {
-            Blueprint ring = new Blueprint(GameKind.SUMO, slot * APART, 64, -APART);
-            ring.setUp(arena, WORLD);
-            plan = ring::at;
-        } else {
-            ground = new DuelGround(kit.ground, slot * APART, 64, -APART, ThreadLocalRandom.current().nextInt(DuelGround.LOOK_COUNT));
+        com.mcserver.discordbot.game.scene.Maps map = DuelGround.kind(kit.ground);
+        building(map, List.of(a, b));
+        starting.addAll(ids);
+        grounds.take(world, map, ground -> {
+            starting.removeAll(ids);
+            if (gone(a, b)) {
+                grounds.release(world, ground);
+                over.accept(new Match.Result(null, false, null, Map.of(), Map.of(), 0, null));
+                return;
+            }
+            Arena arena = new Arena(nextId--, kit.label, kit.ground == DuelKit.Ground.RING ? GameKind.SUMO : GameKind.DUEL);
+            arena.max = 2;
+            arena.seconds = kit.seconds;
             ground.setUp(arena, WORLD);
-            plan = ground::at;
-        }
-        // The kinds of ground have different sizes, so what stood here before goes first.
-        put(world, new Region(slot * APART - 24, 64, -APART - 24, slot * APART + 24, 64 + 25, -APART + 24), arena.region(), plan);
-        arenas.fight(arena, List.of(a, b), kit, kit.builds() ? ground : null, outfit, result -> {
-            if (kit.builds()) put(world, arena.region(), arena.region(), plan);
-            release(slot);
-            over.accept(result);
+            if (kit.builds()) grounds.spoil(ground);
+            arenas.fight(arena, List.of(a, b), kit, kit.builds() ? ground : null, outfit, result -> {
+                grounds.release(world, ground);
+                over.accept(result);
+            });
         });
     }
 
-    private interface Plan {
-        String at(int x, int y, int z);
+    /** Says that it takes a moment when the map has to be built first. */
+    private void building(com.mcserver.discordbot.game.scene.Maps map, List<Player> players) {
+        if (grounds.waits(map)) for (Player p : players) Msg.info(p, "Your arena is being built. It takes a few seconds.");
     }
 
-    /** Makes a box look like the plan, with air outside of {@code inside}. Only what differs is changed. */
-    private static void put(World world, Region box, Region inside, Plan plan) {
-        for (int y = box.y1(); y <= box.y2(); y++) {
-            for (int x = box.x1(); x <= box.x2(); x++) {
-                for (int z = box.z1(); z <= box.z2(); z++) {
-                    Material want = inside.hasBlock(x, y, z) ? Material.valueOf(plan.at(x, y, z)) : Material.AIR;
-                    org.bukkit.block.Block b = world.getBlockAt(x, y, z);
-                    if (b.getType() != want) b.setType(want, false);
-                }
-            }
+    /** One of them can't play any more, after the map was built. */
+    private boolean gone(Player... players) {
+        boolean out = false;
+        for (Player p : players) {
+            String no = !p.isOnline() ? "They left the server." : arenas.refusal(p);
+            if (no == null) continue;
+            out = true;
+            for (Player o : players) if (o.isOnline()) Msg.err(o, p.getName() + " can't play right now, so the match is off.");
         }
+        return out;
     }
 
     /** @param choice null for practice */
@@ -424,31 +468,30 @@ final class Duels {
             }
             return;
         }
-        int slot = slot();
         FireKit fire = choice == null ? null : choice.fire();
-        Bridge b = new Bridge(plugin, arenas.keeper(), world, slot * APART, choice == null, (int) settings.getInt(fire == null ? "arenas.bridge-goals" : "arenas.fireball-points"), fire, players, done -> {
-            bridges.values().removeIf(v -> v == done);
-            done.players().forEach(u -> CombatStyle.force(u, null));
-            release(slot);
-            if (choice != null && done.decided()) offerAgain(done.players(), choice);
+        List<UUID> ids = players.stream().map(Player::getUniqueId).toList();
+        building(com.mcserver.discordbot.game.scene.Maps.BRIDGE, players);
+        starting.addAll(ids);
+        grounds.take(world, com.mcserver.discordbot.game.scene.Maps.BRIDGE, ground -> {
+            starting.removeAll(ids);
+            if (gone(players.toArray(Player[]::new))) {
+                ids.forEach(u -> CombatStyle.force(u, null));
+                grounds.release(world, ground);
+                return;
+            }
+            Bridge b = new Bridge(plugin, arenas, arenas.keeper(), world, ground, choice == null, (int) settings.getInt(fire == null ? "arenas.bridge-goals" : "arenas.fireball-points"), fire, players, done -> {
+                bridges.values().removeIf(v -> v == done);
+                done.players().forEach(u -> CombatStyle.force(u, null));
+                grounds.release(world, ground);
+                if (choice != null && done.decided()) offerAgain(done.players(), choice);
+            });
+            for (Player p : players) bridges.put(p.getUniqueId(), b);
+            b.begin(players);
         });
-        for (Player p : players) bridges.put(p.getUniqueId(), b);
-        b.begin(players);
-    }
-
-    private int slot() {
-        int n = 0;
-        while (taken.contains(n)) n++;
-        taken.add(n);
-        return n;
-    }
-
-    private void release(int slot) {
-        taken.remove(slot);
     }
 
     /** The world of the duels, made the first time it is needed. */
-    private static World world() {
+    static World world() {
         World w = Bukkit.getWorld(WORLD);
         if (w == null) w = ModeWorlds.empty(WORLD);
         if (w != null) {

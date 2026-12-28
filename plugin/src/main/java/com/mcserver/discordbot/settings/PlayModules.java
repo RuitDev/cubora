@@ -14,7 +14,7 @@ public final class PlayModules {
     private PlayModules() { }
 
     static void register(ModuleRegistry r) {
-        module(r, "arenas", "Arenas and minigames", "Duels, sumo, spleef, TNT run, parkour, hide and seek, team games: /arena, /duel.");
+        module(r, "arenas", "Duels and games", "Duels, sumo, spleef, TNT run, parkour, hide and seek, team games: /arena, /duel.");
         for (GameKind g : GameKind.values()) bool(r, g.settingKey(), true, g.label + " can be played.");
         integer(r, "arenas.start-seconds", 20, 3, 600, "Seconds a queue waits for more players once there are enough.");
         integer(r, "arenas.countdown-seconds", 5, 1, 30, "Seconds players stand still before a match starts.");

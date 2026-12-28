@@ -2,8 +2,6 @@ package com.mcserver.discordbot.game.arena;
 
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,7 +46,9 @@ enum DuelKit {
     CLASSIC("Classic", Material.FISHING_ROD, "Iron armour, sword, fishing rod, bow and one golden apple.", Style.ASK, Ground.FIELD, 300, true,
             armour("iron", 0, 0, 0, 0, ""),
             List.of("1 iron_sword", "2 fishing_rod", "3 bow", "4 golden_apple", "9 arrow*8")),
-    SUMO("Sumo", Material.SLIME_BALL, "Push the other one off. Hits do no damage.", Style.OLD, Ground.RING, 180, true, List.of(), List.of());
+    SUMO("Sumo", Material.SLIME_BALL, "Push the other one off. Hits do no damage.", Style.OLD, Ground.RING, 180, true, List.of(), List.of()),
+    /** What the one who asks for the duel made in the kit editor, for both. */
+    OWN("Own kit", Material.CHEST, "The kit you made yourself, for both of you. The chest in your hand makes one.", Style.MODERN, Ground.LAND, 600, true, List.of(), List.of());
 
     /** How a kit is fought with: like 1.8, like today, or the player chooses. */
     enum Style { OLD, MODERN, ASK }
@@ -109,7 +109,7 @@ enum DuelKit {
 
     /** Whether players start with this block. */
     boolean brings(Material block) {
-        return items.stream().anyMatch(i -> i.item().equalsIgnoreCase(block.name()));
+        return this == OWN || items.stream().anyMatch(i -> i.item().equalsIgnoreCase(block.name()));
     }
 
     boolean builds() {
@@ -120,30 +120,13 @@ enum DuelKit {
         return items.stream().filter(i -> i.old() == null || i.old() == old).toList();
     }
 
+    /** The name the way a player sorts it is saved under. */
+    String layout(boolean old) {
+        return id() + (old && !items(true).equals(items(false)) ? "_old" : "");
+    }
+
     /** Fills an empty inventory. */
     void give(Player p, boolean old) {
-        var inv = p.getInventory();
-        for (Item i : items(old)) {
-            ItemStack stack = DuelItems.make(i);
-            switch (i.slot()) {
-                case "head" -> inv.setItem(EquipmentSlot.HEAD, stack);
-                case "chest" -> inv.setItem(EquipmentSlot.CHEST, stack);
-                case "legs" -> inv.setItem(EquipmentSlot.LEGS, stack);
-                case "feet" -> inv.setItem(EquipmentSlot.FEET, stack);
-                case "off" -> inv.setItem(EquipmentSlot.OFF_HAND, stack);
-                case "+" -> {
-                    // Behind the hotbar first, so that it stays as it is meant.
-                    int free = 9;
-                    while (free < 36 && inv.getItem(free) != null) free++;
-                    if (free < 36) inv.setItem(free, stack);
-                    else inv.addItem(stack);
-                }
-                case "*" -> {
-                    for (int s = 0; s < 36; s++) if (inv.getItem(s) == null) inv.setItem(s, stack.clone());
-                }
-                default -> inv.setItem(Integer.parseInt(i.slot()) - 1, stack);
-            }
-        }
-        inv.setHeldItemSlot(0);
+        KitItems.put(p, items(old));
     }
 }

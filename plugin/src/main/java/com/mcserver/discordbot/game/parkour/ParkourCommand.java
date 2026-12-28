@@ -49,12 +49,16 @@ public final class ParkourCommand implements CommandExecutor, TabCompleter {
     private final HubModule hub;
     private final ParkourWorld world;
     private final BooleanSupplier hubRuns;
+    private final java.util.function.Predicate<Player> courses;
+    private final BooleanSupplier hasCourses;
     private final AskLimits<UUID> asks = new AskLimits<>(60_000, 60_000);
     private final List<List<Racer>> races = new ArrayList<>();
     private BukkitTask clock;
 
-    /** @param hubRuns whether the module of the hub is on */
-    public ParkourCommand(Plugin plugin, SettingsService settings, HubModule hub, ParkourWorld world, BooleanSupplier hubRuns) {
+    /** @param hubRuns whether the module of the hub is on @param courses takes a player to the ready-made courses; false when there are none or they are there */
+    public ParkourCommand(java.util.function.Predicate<Player> courses, BooleanSupplier hasCourses, Plugin plugin, SettingsService settings, HubModule hub, ParkourWorld world, BooleanSupplier hubRuns) {
+        this.courses = courses;
+        this.hasCourses = hasCourses;
         this.world = world;
         this.hubRuns = hubRuns;
         this.plugin = plugin;
@@ -71,7 +75,10 @@ public final class ParkourCommand implements CommandExecutor, TabCompleter {
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         String name = args.length > 1 ? args[1] : "";
         switch (sub) {
-            case "" -> go(p);
+            case "" -> {
+                if (!courses.test(p)) go(p);
+            }
+            case "endless" -> go(p);
             case "invite", "race" -> {
                 if (name.isEmpty() && world.in(p)) world.ask(p);
                 else invite(p, name);
@@ -82,7 +89,7 @@ public final class ParkourCommand implements CommandExecutor, TabCompleter {
                 if (other != null) asks.decline(p.getUniqueId(), other.getUniqueId());
                 Msg.ok(p, "Declined.");
             }
-            default -> Msg.info(p, "/parkour | race <player> | accept <player> | deny <player>");
+            default -> Msg.info(p, "/parkour | endless | race <player> | accept <player> | deny <player>");
         }
         return true;
     }
@@ -115,7 +122,7 @@ public final class ParkourCommand implements CommandExecutor, TabCompleter {
 
     /** Whether there is a parkour to go to. */
     public boolean open() {
-        return world.open() || hubRuns.getAsBoolean() && hub.arrival() != null && settings.getBoolean("hub.parkour");
+        return hasCourses.getAsBoolean() || world.open() || hubRuns.getAsBoolean() && hub.arrival() != null && settings.getBoolean("hub.parkour");
     }
 
     /** The way to the hub can take a few seconds. */

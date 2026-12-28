@@ -667,6 +667,13 @@ commands:
     description: "Everything that can be played right now, one click away"
     usage: "/games"
     aliases: [minigames]
+  kiteditor:
+    description: "Sort the items and the hotbar of every kit, and make kits of your own"
+    usage: "/kiteditor"
+    aliases: [kitedit]
+  playerdata:
+    description: "Console: what players saved for themselves (kits, hotbars, settings) as one line to take along"
+    usage: "playerdata export <player> | playerdata import <player> <json>"
   arena:
     description: "Play minigames in arenas: queue, watch, results; staff build and set them up here"
     usage: "/arena [list | join <arena|game> | leave | watch <arena> | stats [player] | top <game> | help]"
