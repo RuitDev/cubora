@@ -72,7 +72,11 @@ function getBedrockButton(small = false) {
 function friendsStatus() {
   const { friends } = app.state;
   const { phase, address, problem } = friends;
-  const get = (text) => h('button.primary', { id: 'get-address', onclick: (event) => act(event, () => call('getAddress')) }, text);
+  // One press for everything: the address, and the server it leads to.
+  const get = (text) => h('button.primary', { id: 'get-address', onclick: (event) => act(event, async () => {
+    await call('getAddress');
+    if (app.state.server.state === 'stopped' && !app.state.busy) await call('start');
+  }) }, text);
   const parts = {
     off: () => [
       h('p', address ? 'It is closed. Your address stays the same.' : 'Get a free address that friends can use from anywhere.'),

@@ -75,7 +75,7 @@ function addPage() {
     h('img.start-banner', { src: 'banner.jpg', alt: '' }),
     h('h1', first ? 'Run your own Minecraft server with friends' : 'Add a server'),
     h('div.choices.two',
-      way('choose-own', 'server', 'New server', 'On this computer, free.', () => startSetup()),
+      way('choose-own', 'server', 'Run on my PC', 'A new server on this computer, free.', () => startSetup()),
       way('choose-import', 'folder', 'I already have a server', 'Bring in its worlds and plugins.', () => go('bring')),
       way('choose-friend', 'friends', 'From a friend', 'Copy their setup, or run one together.', () => go('friend')),
       way('choose-host', 'skyblock', 'Hosting provider', 'Your server runs somewhere else.', () => go('hosting'))),

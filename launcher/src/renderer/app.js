@@ -140,6 +140,7 @@ function render(fresh = false) {
   const logTop = log && log.scrollTop + log.clientHeight < log.scrollHeight - 40 ? log.scrollTop : null;
   page.replaceChildren(...[tourBar(), PAGES[app.page].draw()].filter(Boolean));
   drawWork();
+  if (typeof drawGuide === 'function') drawGuide();
   page.scrollTop = fresh === true ? 0 : top;
   if ($('log')) $('log').scrollTop = logTop ?? $('log').scrollHeight;
   if (focused && focused !== 'page' && fresh !== true) {
