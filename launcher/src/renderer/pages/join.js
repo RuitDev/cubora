@@ -28,6 +28,31 @@ function playitSteps() {
     h('li', 'Come back here. Whatever playit.gg shows after that, you do not need it: the launcher makes the address.'));
 }
 
+/**
+ * Steps on somebody else's website, one at a time: what to do, and a drawing of what to press there. `at` is where it
+ * stands; what follows the last step comes by itself.
+ */
+function oneAtATime(id, steps) {
+  const at = Math.min(app.values[id] || 0, steps.length - 1);
+  const to = (next) => { app.values[id] = next; render(); };
+  const [text, press, extra] = steps[at];
+  return h('div.steps-box', { id, className: 'steps-box single' },
+    h('p.help', { role: 'status' }, `Step ${at + 1} of ${steps.length}`),
+    h('p.now', text),
+    press && h('div', h('span.theirs.menu.large', press)),
+    extra?.(() => to(at + 1)),
+    h('div.row', at > 0 && h('button.small', { type: 'button', id: `${id}-back`, onclick: () => to(at - 1) }, 'Back'),
+      at < steps.length - 1 && !extra?.goesOn && h('button.small', { type: 'button', id: `${id}-next`, onclick: () => to(at + 1) }, 'Done, next step')));
+}
+
+/** The same as playitSteps(), for doing it. */
+const claimSteps = () => oneAtATime('claim-steps', [
+  ['A page of playit.gg is open in your browser. Press this there, or Sign in if you have an account already:', 'Create account'],
+  ['Enter any email address of yours and make up a password with at least 8 characters. It is a new account, not your Google, Minecraft or Discord one. Remember it: you may need it later. Then press:', 'Continue'],
+  ['Now add this computer. playit.gg calls it an agent:', 'Add Agent'],
+  ['That is all. Come back here: the address appears by itself. You need nothing else that playit.gg shows.'],
+]);
+
 /** Phones and consoles in one click: switches them on and gets the address too, as far as that is still to do. */
 function getBedrockButton(small = false) {
   const { bedrock, friends } = app.state;
@@ -57,7 +82,7 @@ function friendsStatus() {
     ],
     browser: () => [
       h('p', h('strong', 'Go on in your browser. The address then appears here by itself.')),
-      playitSteps(),
+      claimSteps(),
       h('div.row', link('playitClaim', 'Open the page again'), h('button.small', { onclick: (event) => act(event, () => call('cancelPlayit')) }, 'Cancel')),
     ],
     connecting: () => [
@@ -164,19 +189,38 @@ function bedrockFromAnywhere(port) {
     app.values.bedrockPaste = '';
     app.values.bedrockAgain = false;
     app.values.byHand = false;
+    app.values['bedrock-steps'] = 0;
     notice('ok', server.state === 'stopped' ? 'Saved. Phones can join when the server is on.' : 'Saved. Restart the server to use it.');
     render();
   });
-  return h('div.steps-box', h('h3', 'For players outside your home: one step on playit.gg, only once'),
+  const open = (event) => act(event, async () => { await call('openLink', 'playitBedrock'); app.values['bedrock-steps'] = 1; render(); });
+  const opener = () => h('div.row', h('button.primary', { id: 'bedrock-page', onclick: open }, 'Open the page'));
+  opener.goesOn = true;
+  watchForBedrock(save);
+  return [h('h3', 'Friends outside your home: connect it once'),
     bedrock.stale && h('p.hint', 'The address for phones is new, so this is needed once more.'),
-    h('ol.steps',
-      h('li', 'Open the page of your address for phones. If it asks you to sign in, use the playit.gg account you used for “Get an address”, with the same email.', h('div.row', h('button', { id: 'bedrock-page', onclick: (event) => act(event, () => call('openLink', 'playitBedrock')) }, 'Open the page'))),
-      h('li', 'On that page press ', h('span.theirs.menu', 'Configuration help'), ', then the tab ', h('span.theirs.menu', 'Geyser'), ', then ', h('span.theirs.menu', 'Copy'), '. You do not need to read the text.'),
-      h('li', 'Come back here and press this button. The launcher does the rest.', h('div.row', h('button.primary', { id: 'bedrock-paste-button', onclick: (event) => save(event, 'pasteBedrock') }, 'Paste the copied text')))),
-    h('p.help', h('button.link', { id: 'by-hand', onclick: () => { app.values.byHand = !app.values.byHand; render(); } }, 'Paste it into a box instead')),
+    oneAtATime('bedrock-steps', [
+      ['Open the page of your address for phones. If it asks you to sign in, use the same playit.gg account as before.', null, opener],
+      ['On that page, press:', 'Configuration help'],
+      ['Then choose this tab:', 'Geyser'],
+      ['Then press this. You do not need to read the text. The launcher notices by itself that you copied it.', 'Copy'],
+    ]),
+    h('p.help', h('button.link', { id: 'by-hand', onclick: () => { app.values.byHand = !app.values.byHand; render(); } }, 'I copied it, but nothing happens')),
     app.values.byHand && [
-      h('textarea', { id: 'bedrock-paste', rows: 4, spellcheck: false, 'aria-label': 'Settings copied from playit.gg', value: app.values.bedrockPaste || '', oninput: (e) => { app.values.bedrockPaste = e.target.value; } }),
-      h('div.row', h('button', { onclick: (event) => save(event, 'connectBedrock', app.values.bedrockPaste || '') }, 'Use this text'))]);
+      h('textarea', { id: 'bedrock-paste', rows: 4, spellcheck: false, placeholder: 'Paste the text here', 'aria-label': 'Settings copied from playit.gg', value: app.values.bedrockPaste || '', oninput: (e) => { app.values.bedrockPaste = e.target.value; } }),
+      h('div.row', h('button', { id: 'bedrock-use', onclick: (event) => save(event, 'connectBedrock', app.values.bedrockPaste || '') }, 'Use this text'))]];
+}
+
+/** Looks whether the text of playit.gg is copied by now, only while these steps are on the screen. */
+function watchForBedrock(save) {
+  clearTimeout(app.bedrockWatch);
+  app.bedrockWatch = setTimeout(async () => {
+    if (app.page !== 'join' || !$('bedrock-steps')) return;
+    // What was copied before the page was opened may be an old text.
+    const copied = (app.values['bedrock-steps'] || 0) > 0 && await call('bedrockCopied').catch(() => false);
+    if (copied) await save(null, 'pasteBedrock');
+    else watchForBedrock(save);
+  }, 1000);
 }
 
 function joinPage() {

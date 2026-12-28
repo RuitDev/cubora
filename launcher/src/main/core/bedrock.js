@@ -121,6 +121,15 @@ function parsePasted(text) {
   return { token, endpoint, mediaPort: Number.isInteger(port) && port > 1023 && port < 65536 ? port : MEDIA_PORT };
 }
 
+/** Whether this is that text. */
+function isPasted(text) {
+  try {
+    return /playit\.gg/.test(text) && Boolean(parsePasted(text));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Writes Geyser's settings; before its first start too, Geyser fills in the rest. Without `online`, players join on
  * the same Wi-Fi only.
@@ -175,4 +184,4 @@ async function fetchAll(minecraft, folder, options) {
   return [geyserFile, floodgateFile, ...bridges];
 }
 
-module.exports = { CONFIG, MEDIA_PORT, NAMES, PORT, configure, fetchAll, get, online, parsePasted, set, state, withoutToken };
+module.exports = { CONFIG, MEDIA_PORT, NAMES, PORT, configure, fetchAll, get, isPasted, online, parsePasted, set, state, withoutToken };

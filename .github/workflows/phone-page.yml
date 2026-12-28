@@ -1,12 +1,12 @@
 name: Website
 
-# Puts website/ on GitHub Pages, and phone-app/web at https://ruitdev.github.io/cubora/phone/, where the codes and invitations of
+# Puts website/ on GitHub Pages with the worlds of community/worlds, and phone-app/web at https://ruitdev.github.io/cubora/phone/, where the codes and invitations of
 # phone control lead. Settings > Pages > Source has to be "GitHub Actions" once.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['website/**', 'docs/PRIVACY.md', 'docs/images/**', 'phone-app/web/**', 'phone-app/build.js', '.github/workflows/phone-page.yml']
+    paths: ['website/**', 'docs/PRIVACY.md', 'docs/images/**', 'phone-app/web/**', 'phone-app/build.js', 'community/worlds/**', 'tools/community-worlds.js', '.github/workflows/phone-page.yml']
 
 permissions:
   contents: read

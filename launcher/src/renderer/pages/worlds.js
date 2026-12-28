@@ -11,6 +11,7 @@ function worldsPage() {
   const adding = app.values.addWorld;
   const hasLobby = worlds?.lobby === 'ready' && server.state === 'running';
   const inLobby = hasLobby && app.values.world === 'lobby';
+  if (app.values.sendWorld) return h('section', head('Send in a world'), sendWorldPage());
   if (adding) return h('section', head('Add a world'), addWorldPanel(adding));
   return h('section', head('Worlds', h('button', { id: 'add-world', disabled: ['starting', 'stopping'].includes(server.state), onclick: () => { app.values.addWorld = {}; render(); } }, 'Add a world')),
     waitingWorldsPanel(),
@@ -25,6 +26,7 @@ function worldsPage() {
       ? h('div.panel', h('p', server.state === 'stopped' ? 'Start the server to change its worlds.' : 'One moment…'), h('div.row', server.state === 'stopped' && powerButtons()), server.state === 'stopped' && !worlds && startOverRow())
       : inLobby ? lobbyPanel(worlds) : world ? worldPanels(world) : plainWorldPanels(),
     server.state === 'running' && !app.phone && loadPanel(),
+    !app.phone && h('p', h('button.link', { id: 'send-in', onclick: () => { app.values.sendWorld = {}; render(true); } }, 'Send in a world for everyone')),
     removedWorldsPanel());
 }
 
@@ -302,7 +304,7 @@ function addWorldPanel(adding) {
   if (adding.open === undefined) adding.open = modeCategories[0].id;
   // A world of one's own becomes a survival world with the user's map in it.
   const own = adding.kind === 'own';
-  const kind = own ? { id: 'survival', name: adding.world?.name || 'My world' } : list.find((one) => one.id === adding.kind);
+  const kind = own ? { id: 'survival', category: 'survival', name: adding.world?.name || 'My world' } : list.find((one) => one.id === adding.kind);
   const change = (values) => { Object.assign(adding, values); render(); };
   const make = async (event) => {
     event.preventDefault();
@@ -321,6 +323,7 @@ function addWorldPanel(adding) {
       list, chosen: (id) => id === adding.kind, open: adding.open, onopen: (open) => change({ open }), onpick: (id) => change({ kind: id, name: undefined }),
       extra: adding.open === 'survival' && !app.phone && h('button.card.add', { type: 'button', id: 'mode-own', 'aria-pressed': String(own), onclick: () => change({ kind: 'own', name: undefined }) }, h('strong', '+ A world I have')),
     }),
+    !app.phone && communityPanel(own && adding.world, (world) => { change({ kind: 'own', name: undefined, world }); $('make-world')?.scrollIntoView({ block: 'end' }); }),
     kind && h('div.panel.form',
       own && h('div.field', h('span.label', 'Your world'), worldPicker(adding.world, (world) => change({ world }))),
       field('Name', h('input', { id: 'new-world-name', maxLength: 32, value: adding.name ?? kind.name, oninput: (e) => { adding.name = e.target.value; } })),

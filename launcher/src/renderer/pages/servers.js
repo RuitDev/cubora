@@ -3,15 +3,16 @@
 /* Before a server is open: the list to choose from, and the ways to get another one. */
 
 function serversPage() {
-  return h('section.servers', head('Your servers', h('button.primary', { id: 'add', onclick: () => go('add') }, 'Add a server')),
+  return h('section.servers', head('Your servers', h('button', { id: 'by-address', onclick: () => go('visit') }, 'Look at a server'), h('button.primary', { id: 'add', onclick: () => go('add') }, 'Add a server')),
     h('p.help', app.state.servers.length ? 'Choose the server you want to look after. Servers that are on keep running while you look at another one.' : 'There is no server in the list.'),
     // Those that are on come first.
-    [...app.state.servers].sort((a, b) => (a.state === 'stopped') - (b.state === 'stopped')).map((one) => h('div.server-card', { className: `server-card ${stateClass(one)}` },
+    [...app.state.servers].sort((a, b) => (a.state === 'stopped' && !a.asleep) - (b.state === 'stopped' && !b.asleep)).map((one) => h('div.server-card', { className: `server-card ${stateClass(one)}` },
       h('span', h('strong', raw(one.name)),
         h('span.state', { className: `state ${stateClass(one)}` }, h('i.dot'), stateName(one), one.state === 'running' && ` · ${one.players === 1 ? '1 player' : `${one.players} players`}`),
         h('span.help', `Minecraft ${one.minecraft}`), h('span.small', raw(one.root))),
       h('div.row', h('button.primary', { id: `server-${one.id}`, onclick: (event) => openServer(one.id, event) }, 'Open'),
         h('button', { id: `remove-${one.id}`, disabled: Boolean(one.busy), onclick: (event) => removeServer(one, event) }, 'Remove')))),
+    visitsPanel(),
     removedPanel(),
     h('p', h('button.link', { id: 'launcher-settings', onclick: () => go('launcher') }, 'Themes and launcher settings')));
 }
@@ -78,6 +79,8 @@ function addPage() {
       way('choose-import', 'folder', 'I already have a server', 'Bring in its worlds and plugins.', () => go('bring')),
       way('choose-friend', 'friend', 'From a friend', 'Copy their setup, or run one together.', () => go('friend')),
       way('choose-host', 'hosting', 'Hosting provider', 'Your server runs somewhere else.', () => go('hosting'))),
+    h('div.row', h('button.link', { id: 'choose-computer', onclick: () => go('computer') }, 'Can my computer do it?'),
+      first && h('button.link', { id: 'choose-address', onclick: () => go('visit') }, 'Look at a server by its address')),
     !first && h('div.row', h('button', { id: 'back', onclick: () => go(startPage()) }, 'Back')),
     h('p.small.foot', link('project', 'Cubora is open source'), h('span', ' · '), h('span', 'Not an official Minecraft product')));
 }

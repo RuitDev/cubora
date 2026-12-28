@@ -15,6 +15,7 @@ module.exports = {
   cloudflared: 'https://github.com/cloudflare/cloudflared/releases/download',
   ntfy: 'https://ntfy.sh',
   phoneApp: 'https://ruitdev.github.io/cubora/phone/',
+  communityWorlds: 'https://ruitdev.github.io/cubora/worlds/',
   googleSignIn: 'https://accounts.google.com/o/oauth2/v2/auth',
   googleToken: 'https://oauth2.googleapis.com/token',
   googleRevoke: 'https://oauth2.googleapis.com/revoke',

@@ -152,6 +152,7 @@ public final class GameplayModule {
     private java.util.function.Predicate<Player> hunts = p -> false;
     private com.mcserver.discordbot.game.custom.CustomWiring custom;
     private com.mcserver.discordbot.game.ops.OpsWiring ops;
+    private com.mcserver.discordbot.game.ops.AccessDoor access;
     /** What other plugins add. Without them it answers with nothing. */
     private final com.mcserver.discordbot.game.hook.Outside outside = new com.mcserver.discordbot.game.hook.Outside();
     private com.mcserver.discordbot.game.lang.LanguageModule language;
@@ -693,6 +694,7 @@ public final class GameplayModule {
         worlds.hub(hub);
         worlds.players(stays, matchKeeper::busy);
         // Always on: nobody comes in while the worlds or the lobby are being made.
+        access = new com.mcserver.discordbot.game.ops.AccessDoor(plugin);
         FrontDoor door = new FrontDoor(plugin, () -> worlds.making() || hub.building());
         plugin.getServer().getPluginManager().registerEvents(door, plugin);
         worlds.closing(door::busy);
@@ -988,6 +990,10 @@ public final class GameplayModule {
             }
             if (!sender.hasPermission("cubora.admin")) {
                 Msg.err(sender, "You don't have permission.");
+                return true;
+            }
+            if (args.length > 1 && args[0].equals("access")) {
+                access.command(sender, List.of(args).subList(1, args.length));
                 return true;
             }
             if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {

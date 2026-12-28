@@ -8,8 +8,10 @@
 const KEPT = 'cubora-computers';
 const APP = 'io.github.botikaolife.cubora';
 const inApp = /CuboraApp\//.test(navigator.userAgent);
+/* Opened by the Cubora Launcher of somebody whom the owner has just said yes to. */
+const inLauncher = /CuboraLauncher\//.test(navigator.userAgent);
 const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const installed = inApp || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const installed = inApp || inLauncher || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const INVITATION = /#pair=([\w-]{43})\.([\w-]{43})/;
 const APK = 'https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Phone.apk';
 const LATEST = 'https://api.github.com/repos/RuitDev/cubora/releases/latest';
@@ -79,6 +81,12 @@ function show(...content) {
 const logo = () => h('img.logo', { src: 'logo.svg', alt: '' });
 
 function home(problem) {
+  if (inLauncher) {
+    show(h('header', {}, logo(), h('h1', {}, computers.length ? computers[0].name : 'No access')),
+      h('p.problem', {}, problem || (computers.length ? '' : 'This launcher has no access to the server any more.')),
+      computers.length ? h('button.primary', { onclick: () => run(computers[0]) }, 'Try again') : h('p', {}, 'Close this window, take the server off your list and ask for access again.'));
+    return;
+  }
   const paste = h('input', { id: 'invitation', placeholder: 'Paste an invitation link', autocomplete: 'off', autocapitalize: 'off', spellcheck: false });
   const wrong = h('p.problem', { hidden: !problem, textContent: problem || '' });
   show(
@@ -174,7 +182,7 @@ function forget(one) {
   home();
 }
 
-const model = () => (/iPhone/.test(navigator.userAgent) ? 'iPhone' : apple ? 'iPad'
+const model = () => (inLauncher ? 'Launcher' : /iPhone/.test(navigator.userAgent) ? 'iPhone' : apple ? 'iPad'
   : /Android [\d.]+; (?!K\))([^;)]{2,30})/.exec(navigator.userAgent)?.[1].replace(/ Build.*/, '') || (/Android/.test(navigator.userAgent) ? 'Android phone' : 'Browser'));
 
 /** A link works once, so nothing happens before the button is pressed. */
@@ -199,12 +207,13 @@ function invitation(secret, beacon) {
     }
   } }, 'Connect');
   show(h('header', {}, logo(), h('h1', {}, 'Control a Cubora server')),
-    h('p', {}, 'You were invited to control a Minecraft server from this phone. Only accept this from someone you know.'),
-    h('label', {}, h('span', {}, 'Your name, so that they know who this is'), name), connect,
+    !inLauncher && h('p', {}, 'You were invited to control a Minecraft server from this phone. Only accept this from someone you know.'),
+    !inLauncher && h('label', {}, h('span', {}, 'Your name, so that they know who this is'), name), connect,
     wrong,
     // Without the fallback, a phone without the app is sent to the Play Store, which does not have it.
     android && [getApp(), h('a.button', { id: 'in-app', href: `intent://pair/${secret}.${beacon}#Intent;scheme=cubora;package=${APP};S.browser_fallback_url=${encodeURIComponent(APK)};end` }, 'I have the app: open in it')],
-    h('button.quiet', { onclick: () => home() }, 'Cancel'));
+    !inLauncher && h('button.quiet', { onclick: () => home() }, 'Cancel'));
+  if (inLauncher) connect.click(); // they asked for it themselves, a moment ago
 }
 
 /* ---- running the page of a launcher ---- */
@@ -221,7 +230,7 @@ async function pageOf(one, link) {
 }
 
 async function run(one) {
-  show(h('header', {}, logo(), h('h1', {}, one.name)), h('p', { id: 'doing' }, 'Looking for the launcher…'), h('button', { onclick: () => home() }, computers.length > 1 ? 'My computers' : 'Back'));
+  show(h('header', {}, logo(), h('h1', {}, one.name)), h('p', { id: 'doing' }, 'Looking for the launcher…'), !inLauncher && h('button', { onclick: () => home() }, computers.length > 1 ? 'My computers' : 'Back'));
   const mine = shown;
   const link = new Computer(one);
   let page = null;
@@ -230,7 +239,7 @@ async function run(one) {
       page = await pageOf(one, link);
     } catch (error) {
       if (shown !== mine) return;
-      if (error.kind === 'gone') { home(`${one.name} does not know this phone any more. Ask for a new code.`); return; }
+      if (error.kind === 'gone') { home(`${one.name} does not know this ${inLauncher ? 'launcher any more' : 'phone any more. Ask for a new code'}.`); return; }
       $('doing').textContent = 'The launcher does not answer. The computer has to be on, with the launcher open. This page tries again by itself.';
       await new Promise((resolve) => { setTimeout(resolve, 5000); });
     }
@@ -281,7 +290,7 @@ function start() {
 }
 
 // Not on iPhones: there the icon must keep the address with the keys, and a manifest replaces it.
-if (!apple && !inApp) document.head.append(h('link', { rel: 'manifest', href: 'manifest.json' }));
-if (!inApp && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('offline.js').catch(() => {});
+if (!apple && !inApp && !inLauncher) document.head.append(h('link', { rel: 'manifest', href: 'manifest.json' }));
+if (!inApp && !inLauncher && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('offline.js').catch(() => {});
 addEventListener('hashchange', () => { if (INVITATION.test(location.hash)) start(); });
 start();

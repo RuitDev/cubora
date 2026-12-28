@@ -2,9 +2,29 @@
 
 const zlib = require('node:zlib');
 
+const plain = (raw) => (raw[0] === 0x1f && raw[1] === 0x8b ? zlib.gunzipSync(raw) : raw);
+
 /** Reads Minecraft's NBT format, as in level.dat, into plain objects. 64-bit numbers become BigInt. */
 function read(raw) {
-  const data = raw[0] === 0x1f && raw[1] === 0x8b ? zlib.gunzipSync(raw) : raw;
+  return walk(plain(raw), () => {});
+}
+
+/** The same file without these entries of its "Data", such as the player of a singleplayer world. */
+function without(raw, names) {
+  const data = plain(raw);
+  const kept = [];
+  let done = 0;
+  walk(data, (depth, name, from, to) => {
+    if (depth !== 2 || !names.includes(name)) return;
+    kept.push(data.subarray(done, from));
+    done = to;
+  });
+  return zlib.gzipSync(Buffer.concat([...kept, data.subarray(done)]));
+}
+
+/** `seen` hears of every named entry: how deep it is, its name, and where it begins and ends. */
+function walk(data, seen) {
+  let depth = 0;
   let at = 0;
   const take = (size, get) => {
     const value = data[get](at);
@@ -35,7 +55,13 @@ function read(raw) {
     },
     10: () => {
       const out = Object.create(null);
-      for (let type = byte(); type !== 0; type = byte()) out[text()] = value(type);
+      depth++;
+      for (let from = at, type = byte(); type !== 0; from = at, type = byte()) {
+        const name = text();
+        out[name] = value(type);
+        seen(depth, name, from, at);
+      }
+      depth--;
       return out;
     },
     11: () => many(int(), int),
@@ -50,4 +76,4 @@ function read(raw) {
   return value(10);
 }
 
-module.exports = { read };
+module.exports = { read, without };

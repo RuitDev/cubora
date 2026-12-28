@@ -15,6 +15,9 @@ function homePage() {
           on && server.ready && h('p.badge', 'On for ', h('span', { id: 'uptime' }, duration(Date.now() - server.startedAt))))),
       h('div.row', powerButtons()),
       startingPanel()),
+    thanksCard(),
+    troublePanel(),
+    server.asleep && h('p.hint', { id: 'asleep' }, 'Nobody is on, so the server sleeps. Friends can join at any time: it wakes up by itself.'),
     sharedHint(),
     waitingWorlds.length > 0 && server.state === 'stopped' && h('p.hint', `${waitingWorlds.length === 1 ? 'One world is' : `${waitingWorlds.length} worlds are`} made at the next start${app.state.waitingNoLobby ? '' : ', and a lobby where players choose between them'}. This can take some minutes.`),
     waiting > waitingWorlds.length && features && server.state === 'stopped' && h('p.hint', `${waiting - waitingWorlds.length} ${waiting - waitingWorlds.length === 1 ? 'change is' : 'changes are'} waiting for the next start.`),
@@ -24,6 +27,30 @@ function homePage() {
     phoneCard(),
     homeCode(),
     consolePanel());
+}
+
+/** Why it went off by itself, in plain words, with what helps. */
+function troublePanel() {
+  const { trouble } = app.state;
+  if (!trouble) return null;
+  return h('div.panel.warn', { id: 'trouble', role: 'alert' },
+    h('div.line', h('h2', trouble.title), h('button.quiet', { id: 'trouble-close', title: 'Close', onclick: (event) => act(event, () => call('dropTrouble')) }, '×')),
+    h('p', trouble.text),
+    trouble.again && h('p.help', `This was at ${when(trouble.at)}. It was started again.`),
+    h('div.row', trouble.page && h('button.primary', { id: 'trouble-fix', onclick: () => go(trouble.page) }, trouble.action),
+      h('button', { id: 'trouble-report', onclick: (event) => act(event, async () => { await call('copyReport'); notice('ok', 'Copied. Paste it on our Discord, or into an AI and ask what is wrong. Addresses and passwords are left out, player names are not.'); }) }, 'Copy the report'),
+      link('community', 'Ask on Discord')));
+}
+
+/** Once, after some time with friends. */
+function thanksCard() {
+  if (!app.state.thanks) return null;
+  const close = (event) => act(event, () => call('dropThanks'));
+  return h('div.panel', { id: 'thanks' },
+    h('div.line', h('h2', 'Is it fun?'), h('button.quiet', { id: 'thanks-close', title: 'Close', onclick: close }, '×')),
+    h('p', 'Cubora is free, and made by people who play too. A star helps others find it, and you can help to build it: with an idea, a world or a translation.'),
+    supportButtons(),
+    h('p.help', 'You see this only once. The links are always on the Launcher page.'));
 }
 
 /** Stands out at the top until the walk through the menu has been taken once. */
@@ -82,7 +109,9 @@ function homeTodo() {
   const { server, settings, updates, canUpdate } = app.state;
   const to = (page) => () => go(page);
   const { tps } = (server.state === 'running' && app.values.stats) || {};
+  const [asking] = app.state.requests;
   return [
+    asking && [`${asking.name} asks to help run this server.`, 'Answer', to('players')],
     typeof tps === 'number' && tps < 15 && Date.now() - server.startedAt > SETTLING && ['The server is lagging. A shorter view distance helps most.', 'Server settings', to('settings')],
     settings['online-mode'] === 'false' && !passwordLoginOn() && ['Anyone can join under any name. Switch on password login.', 'Fix', to('settings')],
     updates?.launcher && [`A newer launcher is out: ${updates.launcher.version}.`, canUpdate ? 'Update' : 'Download', to('settings')],

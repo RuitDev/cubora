@@ -55,7 +55,7 @@ function statusCard() {
   return h('div.status', { className: `status ${state}` },
     h('button.which', { id: 'switch-server', disabled: servers.length < 2, onclick: () => go('servers') },
       h('h1', raw(name), servers.length > 1 && icon('chevron-down')),
-      h('span.state', h('i.dot'), STATES[state], h('span.help', `Runs on ${computer} · ${paper.version}`))),
+      h('span.state', h('i.dot'), stateName(app.state.server), h('span.help', `Runs on ${computer} · ${paper.version}`))),
     statsRow(),
     h('div.row.power', powerTiles()),
     address && h('div.line', h('span.help', forFriends ? 'Address for friends' : 'Address at home'), copyable(address)));

@@ -105,6 +105,25 @@ function accountsPanel() {
     ]);
 }
 
+const SLEEP_WORDS = (minutes) => (minutes === 0 ? 'Never' : minutes === 60 ? 'After an hour' : `After ${minutes} minutes`);
+const NO_SLEEP = {
+  bedrock: 'Not while phones and consoles can join: they could not wake it up.',
+  shared: 'Not while friends run this server in turns.',
+};
+
+/** Sleeping while nobody plays, and the daily restart. Both are off until somebody wants them. */
+function restPanel() {
+  const { sleepAfter, sleepChoices, noSleep, restartAt } = app.state;
+  const save = (changes) => act(null, () => call('saveSettings', changes)).then(() => render());
+  return h('div.panel.lines', { id: 'rest' }, h('h2', 'Rest'),
+    h('div.line', h('div', h('span', 'Sleep when nobody plays', tip('The server stops and frees the memory. Friends still see it in their list. Whoever joins wakes it up and waits at “Logging in” until it is on. The Discord bot sleeps too. The launcher has to stay open.')),
+      noSleep && h('p.help', NO_SLEEP[noSleep])),
+    select({ id: 'sleep-after', value: sleepAfter, options: sleepChoices.map((one) => [one, SLEEP_WORDS(one), Boolean(noSleep) && one > 0]), onchange: (e) => save({ sleepAfter: Number(e.target.value) }) })),
+    h('div.line', h('span', 'Restart every day', tip('A fresh start keeps a server quick that is on for days. Players are told 5 minutes and 1 minute before, and can join again right after.')),
+      h('div.row', restartAt && h('input', { id: 'restart-at', type: 'time', value: restartAt, 'aria-label': 'Time of the restart', onchange: (e) => e.target.value && save({ restartAt: e.target.value }) }),
+        toggle({ id: 'restart-daily', checked: Boolean(restartAt), label: 'Restart every day', onchange: (e) => save({ restartAt: e.target.checked ? '05:00' : '' }) }))));
+}
+
 function settingsPage() {
   const { id, name, settings, limits, memoryMb, restartAfterCrash, server, root, worlds, busy } = app.state;
   const edits = (app.values.edits ||= {});
@@ -138,6 +157,7 @@ function settingsPage() {
     title === 'Speed' && memoryField(edits.memoryMb ?? memoryMb, (value) => { edits.memoryMb = value; $('save').disabled = false; }, edits['max-players'] ?? settings['max-players']))),
   accountsPanel(),
   resourcePackPanel(),
+  restPanel(),
   h('div.panel.line', h('div', h('strong', 'Start again after a crash'), tip('At most twice in 15 minutes.')),
     toggle({ id: 'crash', checked: restartAfterCrash, label: 'Start again after a crash', onchange: (e) => act(null, () => call('saveSettings', { restartAfterCrash: e.target.checked })) })),
   updatesPanels(),

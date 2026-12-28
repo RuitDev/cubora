@@ -127,11 +127,13 @@ function playersPage() {
   };
   const ordered = [...everyone].sort((a, b) => online.has(b.toLowerCase()) - online.has(a.toLowerCase()));
   return h('section', head('Players', !app.phone && server.state === 'running' && server.players.length > 0 && h('button', { id: 'open-shout', onclick: () => { go('sounds'); $('live')?.scrollIntoView({ block: 'center' }); } }, 'Say something to them')),
+    !app.phone && app.state.requests.length > 0 && requestsPanel(),
     h('div.panel', h('div.line', h('div', h('h2', 'Only people I allow can join', tip('Operators can always join.')), !closed && h('p.help.bad', 'Anyone who knows the address can join now.')),
       toggle({ id: 'whitelist-on', checked: closed, label: 'Only allowed people can join',
         onchange: (event) => act(null, () => call('saveSettings', { 'white-list': event.target.checked })) })),
     h('form.row', { onsubmit: add }, typedHead(), h('input', { id: 'friend', placeholder: "A friend's Minecraft name", maxLength: 17, value: app.values.friend || '', oninput: (e) => friendTyped(e.target.value) }), h('button', 'Add'))),
     passwords && h('p.hint', 'Operators need a password code for their first login. So does anyone who forgot their password.', server.state !== 'running' && ' Start the server to make one.'),
     h('div.panel', ordered.length ? h('ul.people', ordered.map(row)) : h('p.help', 'Nobody yet.')),
-    trollPanel());
+    trollPanel(),
+    !app.phone && !app.state.requests.length && requestsPanel());
 }

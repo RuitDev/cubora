@@ -122,7 +122,7 @@ function moreTab() {
 
 function serversTab() {
   return h('section', h('h1', 'Which server?'),
-    h('div.group', app.state.servers.map((one) => row({ id: `server-${one.id}`, className: one.state, picture: h('i.dot'), name: raw(one.name), note: h('span', STATES[one.state], raw(` · Minecraft ${one.minecraft}`)), onclick: async () => {
+    h('div.group', app.state.servers.map((one) => row({ id: `server-${one.id}`, className: stateClass(one), picture: h('i.dot'), name: raw(one.name), note: h('span', stateName(one), raw(` · Minecraft ${one.minecraft}`)), onclick: async () => {
       Object.assign(app, { server: one.id, tag: null, values: {}, heads: {}, lines: [], page: 'deck' });
       await lookAgain();
       render(true);

@@ -30,6 +30,11 @@ const sounds = require('./sounds');
 const stats = require('./stats');
 const world = require('./world');
 const worlds = require('./worlds');
+const community = require('./community');
+const crash = require('./crash');
+const schedule = require('./schedule');
+const { Doze } = require('./doze');
+const { Requests } = require('./requests');
 const { ensureJava } = require('./java');
 const oldName = require('./old-name');
 const { UserError, download, sha256 } = require('./net');
@@ -135,6 +140,11 @@ const FIRST_START_MS = 3 * 60_000;
 const START_MS = 60_000;
 const WORLD_MS = 45_000;
 
+/** How long nobody may be on before a server sleeps, in minutes; 0 is never. */
+const SLEEP_AFTER = [0, 5, 15, 30, 60];
+/** How often it is looked at whether to sleep or to restart. */
+const CLOCK_MS = 15_000;
+
 /** How often the launcher asks whether the lobby is finished. */
 const LOBBY_LOOK = 10_000;
 /** The largest file with a building, in bytes. */
@@ -165,6 +175,13 @@ class GameServer extends EventEmitter {
     this.updates = null;
     this.rules = {}; // game rule switches, as the running server last said
     this.heads = new Map();
+    this.asleep = false; // the process is gone, and the launcher keeps its place
+    this.doze = null;
+    this.trouble = null; // why it last went off by itself
+    this.requests = new Requests({
+      type: (line) => { if (this.server.state === 'running') this.server.command(line); },
+      changed: () => this.changed(), tell: (text) => this.notice('warn', text),
+    });
     this.server.on('state', (state) => {
       if (state !== 'running') this.rules = {};
       if (state === 'stopped' || state === 'starting') {
@@ -183,10 +200,11 @@ class GameServer extends EventEmitter {
       if (state === 'starting') this.soundsGiven = sounds.stamp(this.store.serverDir);
       this.changed();
     });
-    this.server.on('players', () => this.changed());
+    this.server.on('players', () => { this.emptySince = Date.now(); this.changed(); });
     this.server.on('record', (id) => this.emit('record', id));
     this.botOnline = false; // the running plugin has said that its bot is in a Discord server
     this.server.on('line', (line) => {
+      this.requests.hear(line);
       if (!this.saidReady && READY.test(line)) {
         this.saidReady = true;
         this.emit('said-ready');
@@ -231,7 +249,7 @@ class GameServer extends EventEmitter {
   summary() {
     const { data } = this.store;
     return {
-      id: data.id, name: data.name, root: data.root, minecraft: data.paper?.version, state: this.server.state,
+      id: data.id, name: data.name, root: data.root, minecraft: data.paper?.version, state: this.server.state, asleep: this.asleep,
       ready: Boolean(this.ready), players: this.server.players.size, busy: this.busy,
     };
   }
@@ -247,6 +265,8 @@ class GameServer extends EventEmitter {
       busy: this.busy,
       server: {
         state: this.server.state,
+        asleep: this.asleep,
+        waking: Boolean(this.doze) && !this.asleep, // somebody waits at the door
         stuck: this.server.stuck,
         ready: Boolean(this.ready), // players can really join
         expectedMs: this.expectedMs || null, // from the start until then
@@ -264,6 +284,13 @@ class GameServer extends EventEmitter {
       limits: SERVER_SETTINGS,
       restartAfterCrash: data.restartAfterCrash,
       dailyBackup: data.dailyBackup,
+      sleepAfter: data.sleepAfter,
+      sleepChoices: SLEEP_AFTER,
+      noSleep: this.whyNoSleep(),
+      restartAt: data.restartAt,
+      trouble: this.trouble,
+      takesRequests: data.takesRequests,
+      requests: this.requests.snapshot(),
       bot: data.bot,
       discordBuildWaits: Boolean(data.pendingDiscordBuild),
       botOnline: this.botOnline,
@@ -273,6 +300,7 @@ class GameServer extends EventEmitter {
       waitingWorlds: data.pendingWorlds,
       waitingNoLobby: data.pendingNoLobby,
       worlds: data.worlds,
+      sendable: data.installed ? this.sendable() : [],
       kit: this.kit || null,
       sounds: { list: sounds.list, voiced: sounds.VOICED, takes: sounds.takes(this.store.serverDir), waiting: this.soundsWait() },
       discordSettings: this.discordSettings || null,
@@ -589,10 +617,53 @@ class GameServer extends EventEmitter {
     for (const { id, from } of this.pendingImports()) {
       const aside = this.file('old-worlds', `replaced-${id}`);
       if (!(await ownWorld.swapIn(path.join(from, 'world'), this.store.serverDir, this.level(), id, aside))) continue;
-      this.store.set({ pendingImports: this.pendingImports().filter((one) => one.id !== id) });
+      this.store.set({
+        pendingImports: this.pendingImports().filter((one) => one.id !== id),
+        arrivals: [...(this.store.data.arrivals || []).filter((one) => one.id !== id), { id, ...community.wishes(path.join(from, 'world')) }],
+      });
       await fs.promises.rm(from, { recursive: true, force: true });
       this.turns.touch();
     }
+  }
+
+  /** Where players arrive on a brought map, and what a map to jump through or to look at needs. Newer Minecraft keeps both outside of the map. */
+  async settleImports() {
+    for (const { id, spawn, rules } of this.store.data.arrivals || []) {
+      try {
+        if (spawn) await this.askWorlds(`worlds setspawn ${id} ${spawn.join(' ')}`);
+        for (const [rule, value] of Object.entries(rules)) await this.askWorlds(`worlds set ${id} ${rule} ${value}`);
+      } catch (error) {
+        if (this.server.state !== 'running') return; // the next start goes on with it
+        this.complain(error);
+      }
+      this.store.set({ arrivals: this.store.data.arrivals.filter((one) => one.id !== id) });
+    }
+  }
+
+  /** The worlds of this server that can be sent in for everyone. */
+  sendable() {
+    const list = this.store.data.worlds?.list.filter((one) => !one.removed && (one.main || one.build)) || [];
+    return list.length ? list.map(({ id, name, main }) => ({ id, name, main: Boolean(main) })) : [{ id: 'survival', name: 'The world of this server', main: true }];
+  }
+
+  /** Where the map of one of its worlds is: { level, parts, spawn, minecraft }. */
+  mapOf(id) {
+    const one = this.sendable().find((each) => each.id === id);
+    if (!one) throw new UserError('This world is not there any more.');
+    const level = this.file(this.level());
+    const known = this.store.data.worlds?.list.find((each) => each.id === id);
+    const spawn = Array.isArray(known?.spawn) ? known.spawn : null;
+    if (one.main) return { ...ownWorld.map(level), spawn };
+    const place = ownWorld.places(this.store.serverDir, this.level(), id);
+    if (!place) throw new UserError('This world is not made yet. Start the server once.');
+    return { level: place.deep ? level : place.folder, parts: [[place.folder, ''], [place.sides[0], 'DIM-1/'], [place.sides[1], 'DIM1/']], spawn };
+  }
+
+  async packWorld(id, told, target) {
+    this.needInstalled();
+    if (this.up) throw new UserError('Stop the server first, so that the whole world is saved.');
+    const map = this.mapOf(String(id));
+    return community.pack({ ...map, told: { ...told, minecraft: this.store.data.paper.version, spawn: map.spawn }, target });
   }
 
   async switchWorldsOn() {
@@ -934,9 +1005,10 @@ class GameServer extends EventEmitter {
   async start({ update = true, takeOver = false } = {}) {
     this.needInstalled();
     this.needOff();
-    const { data } = this.store;
     await this.turns.quiet();
     await this.job('start', async (options) => {
+      this.trouble = null;
+      await this.leaveSleep();
       await sounds.dropLive(this.store.serverDir); // said live once, not for those who join next time
       const port = this.port();
       const other = this.portUser(port);
@@ -962,7 +1034,7 @@ class GameServer extends EventEmitter {
     if (javaPath !== data.javaPath) this.store.set({ javaPath });
     if (!fs.existsSync(this.file(data.paper.jar))) this.store.set({ paper: await this.installPaper(data.paper.version, options('paper')) });
     if (!fs.existsSync(this.file('plugins', 'cubora.jar')) || fs.existsSync(this.file(oldName.JAR))) this.store.set({ plugin: await this.placeBundledPlugin() });
-    if (data.dailyBackup && this.hasWorld()) {
+    if (data.dailyBackup && this.hasWorld() && !this.doze) { // whoever waits at the door should not wait for a backup
       const last = backups.list(this.store.backupDir).find((one) => one.kind === 'automatic');
       if (!last || Date.now() - last.created > DAY) {
         this.emit('progress', { step: 'backup', done: 0, total: 0 });
@@ -991,8 +1063,125 @@ class GameServer extends EventEmitter {
     ];
   }
 
-  stop() {
-    return this.server.stop();
+  async stop() {
+    if (this.asleep) {
+      await this.leaveSleep();
+      await this.endSleep('The server is off.');
+      this.changed();
+      return;
+    }
+    await this.server.stop();
+  }
+
+  /** On, or asleep and ready to wake up: its port and its address are in use. */
+  get up() {
+    return this.server.state !== 'stopped' || this.asleep;
+  }
+
+  // ---- sleeping and the daily restart --------------------------------------------------------------
+
+  /** Why this server can not sleep, or null. Nobody may be locked out by it. */
+  whyNoSleep() {
+    if (this.store.data.shared) return 'shared';
+    if (this.store.data.installed && this.bedrock().on) return 'bedrock'; // they come another way, which only the server itself can answer
+    return null;
+  }
+
+  /** Looked at every few seconds while it runs. */
+  tick(now = new Date()) {
+    if (this.server.state !== 'running' || !this.ready || this.busy) return;
+    const { restartAt, sleepAfter } = this.store.data;
+    const left = schedule.due(restartAt, now);
+    const minute = Math.floor(now.getTime() / 60_000);
+    if (left !== null && this.lastDue !== minute) {
+      this.lastDue = minute;
+      if (left > 0) {
+        if (this.server.players.size) this.server.command(`say The server restarts in ${left === 1 ? '1 minute' : `${left} minutes`}. You can join again right after.`);
+      } else if (now.getTime() - this.server.startedAt > 5 * 60_000) {
+        this.notice('ok', 'The daily restart.');
+        this.restart().catch((error) => this.complain(error));
+        return;
+      }
+    }
+    if (!sleepAfter || this.server.players.size || this.whyNoSleep()) { this.emptySince = now.getTime(); return; }
+    this.emptySince = Math.max(this.emptySince || 0, this.readyAt || 0);
+    if (now.getTime() - this.emptySince >= sleepAfter * 60_000) this.goToSleep().catch((error) => this.complain(error));
+  }
+
+  async goToSleep() {
+    await this.job('sleep', async () => {
+      this.goingToSleep = true;
+      try {
+        await this.server.stop();
+      } finally {
+        this.goingToSleep = false;
+      }
+      if (this.quitting) return;
+      const { data } = this.store;
+      const values = properties.read(this.file('server.properties'));
+      let picture;
+      try {
+        picture = `data:image/png;base64,${fs.readFileSync(this.file('server-icon.png')).toString('base64')}`;
+      } catch { /* most have none */ }
+      const doze = new Doze({
+        port: this.port(), host: values['server-ip'] || undefined,
+        look: () => ({ text: 'Asleep. Join, and it wakes up.', version: `Paper ${data.paper.version}`, most: Number(values['max-players']) || 20, picture }),
+        refuse: (name) => (properties.read(this.file('server.properties'))['white-list'] === 'true' && !this.people().whitelist.concat(this.people().operators).some((one) => one.toLowerCase() === name.toLowerCase())
+          ? 'You are not on the list of this server. Ask the owner to let you in.' : null),
+        wake: (name) => this.wakeFor(name),
+        asked: (address) => (data.takesRequests ? this.requests.hear(address) : null),
+      });
+      await doze.listen();
+      this.doze = doze;
+      this.asleep = true;
+      this.emit('asleep');
+      this.notice('ok', 'Nobody was on, so the server sleeps now. It wakes up when somebody joins.');
+    });
+    // It runs again quickly after this, and players do not wait for it.
+    const last = backups.list(this.store.backupDir).find((one) => one.kind === 'automatic');
+    if (this.asleep && this.store.data.dailyBackup && this.hasWorld() && (!last || Date.now() - last.created > DAY)) this.makeBackup('automatic').then(() => this.changed(), (error) => this.complain(error));
+  }
+
+  wakeFor(name) {
+    if (!this.asleep) return; // it is on its way already
+    if (this.busy) {
+      this.doze.close('The server is busy. Try again in a minute.').then(() => this.endSleep(), () => {});
+      return;
+    }
+    this.notice('ok', `${name} wants to play. The server wakes up.`);
+    this.start({ update: false }).catch(async (error) => {
+      await this.endSleep('The server could not start. Tell the owner.');
+      this.complain(error);
+    });
+  }
+
+  /** The port is free after this. Whoever waits goes on waiting. */
+  async leaveSleep() {
+    if (!this.asleep) return;
+    this.asleep = false;
+    await this.doze.leave();
+  }
+
+  /** Nobody waits any more: they were let in, or are told why not. */
+  async endSleep(text = null) {
+    const { doze } = this;
+    this.doze = null;
+    this.asleep = false;
+    if (text) await doze?.close(text);
+    else doze?.release();
+  }
+
+  // ---- requests for access, see access.js ----------------------------------------------------------
+
+  setTakesRequests(on) {
+    this.store.set({ takesRequests: on });
+    if (!on) this.requests.clear();
+    this.openForRequests();
+    this.changed();
+  }
+
+  openForRequests() {
+    if (this.server.state === 'running') this.server.command(`cubora access ${this.store.data.takesRequests ? 'open' : 'close'}`);
   }
 
   async restart() {
@@ -1011,6 +1200,7 @@ class GameServer extends EventEmitter {
   async afterStart() {
     const { data } = this.store;
     const { pendingProfile, pendingSettings, pendingCommands } = data;
+    if (data.takesRequests) this.openForRequests();
     if (pendingProfile) {
       // The first line only shows the plan; Cubora applies what it showed last.
       await this.server.ask([`profiles apply ${pendingProfile}`, `profiles apply ${pendingProfile} confirm`], () => false, { firstMs: 3000 });
@@ -1026,6 +1216,7 @@ class GameServer extends EventEmitter {
     this.store.set({ pendingSettings: {}, pendingCommands: [] });
     await this.makeWaitingWorlds();
     await this.setUpWorlds();
+    await this.settleImports();
     await this.readFeatures();
     await this.readWorlds();
     const missed = keys.filter((key) => {
@@ -1073,6 +1264,8 @@ class GameServer extends EventEmitter {
     }
     if (!same()) return;
     this.ready = true;
+    this.readyAt = Date.now();
+    if (this.doze) this.endSleep();
     // What Paper unpacked and patched for this version saves the next server that work.
     paper.keepPrepared(this.store.serverDir, path.join(this.dataDir, 'cache', 'paper'), this.store.data.paper.jar).catch(() => {});
     // One that made worlds or waited for the line in vain says nothing about the next start.
@@ -1176,36 +1369,37 @@ class GameServer extends EventEmitter {
 
   afterExit({ code, expected, uptimeMs, ready }) {
     if (expected) {
-      if (!this.restarting) this.handBack();
+      if (this.doze) this.endSleep('The server was stopped again.');
+      if (!this.restarting && !this.goingToSleep) this.handBack();
       this.changed();
       return;
     }
     if (this.quitting) return;
+    if (this.doze) this.endSleep('The server could not start. Tell the owner.');
+    this.trouble = { ...crash.explain(this.server.lines, { ready, code }), at: Date.now(), again: false };
     if (!ready) {
       this.turns.release();
-      this.notice('error', this.explain() || `The server closed while it was starting (code ${code}). The last lines of the console say why.`);
+      this.notice('error', `${this.trouble.title}. See Home.`);
+      this.changed();
       return;
     }
     const now = Date.now();
     this.crashes = this.crashes.filter((at) => now - at < 15 * 60_000).concat(now);
     if (this.store.data.restartAfterCrash && this.crashes.length < MAX_CRASHES) {
-      this.notice('warn', `The server stopped by itself after ${Math.max(1, Math.round(uptimeMs / 60_000))} min. It is being started again.`);
-      this.start({ update: false }).catch((error) => { this.complain(error); this.handBack(); });
+      const { trouble } = this;
+      this.notice('warn', `${trouble.title}, after ${Math.max(1, Math.round(uptimeMs / 60_000))} min. It is being started again.`);
+      // What happened still counts when it is on again: otherwise nobody learns why.
+      this.start({ update: false }).then(() => { this.trouble = { ...trouble, again: true }; this.changed(); }, (error) => { this.complain(error); this.handBack(); });
     } else {
-      this.notice('error', 'The server stopped by itself and stays off. The last lines of the console say why.');
+      this.notice('error', `${this.trouble.title}. It stays off. See Home.`);
       this.handBack();
     }
+    this.changed();
   }
 
-  /** The usual reasons a server does not come up, in words that help. */
-  explain() {
-    const text = this.server.lines.slice(-200).join('\n');
-    if (/OutOfMemoryError|Could not reserve enough space|insufficient memory/i.test(text)) return 'The computer does not have that much free memory. Give the server less, or close other programs.';
-    if (/FAILED TO BIND TO PORT|Address already in use/i.test(text)) return 'Another program already uses the port of this server. Close it, or choose another port.';
-    if (/DirectoryLock|already locked|session\.lock/i.test(text)) return 'This world is already open in another server. Close that one first.';
-    if (/UnknownHostException|Failed to download/i.test(text)) return 'Paper could not download its files. Check your internet connection and start again.';
-    if (/No space left on device|not enough space on the disk/i.test(text)) return 'The disk is full. Free some space and start again.';
-    return null;
+  dropTrouble() {
+    this.trouble = null;
+    this.changed();
   }
 
   command(line) {
@@ -1444,7 +1638,7 @@ class GameServer extends EventEmitter {
   }
 
   /** Saves server.properties and what the launcher keeps itself. Minecraft reads its file at the start only. */
-  saveSettings({ memoryMb, restartAfterCrash, dailyBackup, autoUpdate, ...changes }) {
+  saveSettings({ memoryMb, restartAfterCrash, dailyBackup, autoUpdate, sleepAfter, restartAt, ...changes }) {
     this.needInstalled();
     const checked = this.checkSettings(changes);
     const own = {};
@@ -1452,6 +1646,16 @@ class GameServer extends EventEmitter {
     if (restartAfterCrash !== undefined) own.restartAfterCrash = Boolean(restartAfterCrash);
     if (dailyBackup !== undefined) own.dailyBackup = Boolean(dailyBackup);
     if (autoUpdate !== undefined) own.autoUpdate = Boolean(autoUpdate);
+    if (sleepAfter !== undefined) {
+      if (!SLEEP_AFTER.includes(Number(sleepAfter))) throw new UserError('Unknown setting.');
+      own.sleepAfter = Number(sleepAfter);
+      this.emptySince = Date.now();
+    }
+    if (restartAt !== undefined) {
+      if (restartAt !== '' && !schedule.TIME.test(restartAt)) throw new UserError('Enter a time like 04:30.');
+      own.restartAt = restartAt;
+    }
+    if (this.asleep && 'server-port' in checked) throw new UserError('Wake the server up or switch it off first.');
     if ('white-list' in checked) checked['enforce-whitelist'] = checked['white-list'];
     if ('motd' in checked) own.name = cleanLabel(checked.motd) || this.store.data.name;
     const { owner } = this.store.data;
@@ -2164,4 +2368,4 @@ class GameServer extends EventEmitter {
   }
 }
 
-module.exports = { GameServer, SERVER_SETTINGS, lanAddresses, memoryLimits };
+module.exports = { CLOCK_MS, GameServer, SERVER_SETTINGS, lanAddresses, memoryLimits };
