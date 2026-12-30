@@ -10,6 +10,10 @@
 
 Your own Minecraft server on your own computer: one address for your friends, and your phone as the remote. Friends on phones and Windows (Bedrock edition) can join, and so can players without a Microsoft account. Play plain survival, or a world where everyone is ten times smaller.
 
+### A phone can't run the server
+
+The server runs on a **computer** (Windows or Linux), or at a hosting provider with [the plugin](#download). The Android app and the phone page **only control it**. The invitation link and the code to scan come from the **Cubora Launcher on that computer**, under **Phone control**, so install the launcher there first.
+
 **Near-zero ping for you:** the server runs on the computer you play on. Your friends get the ping their connection to you allows.
 
 <a href="https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Launcher-Windows.exe"><img src="docs/images/download-windows.svg" width="420" alt="Download Cubora for Windows"></a>
@@ -22,7 +26,7 @@ Your own Minecraft server on your own computer: one address for your friends, an
 For now it has to be **off** to run Cubora. That lowers the protection of your whole PC, so [read this first](docs/LAUNCHER.md#if-smart-app-control-blocks-it).<br>
 There is no signed version yet.
 
-**Android:** open the downloaded file and allow your browser to install apps when Android asks. The app controls a server that runs on your computer.
+**Android:** open the downloaded file and allow your browser to install apps when Android asks. The app does not run a server: it controls one that the Cubora Launcher runs on a computer.
 
 **You need:** Windows 10 or newer (64-bit), macOS or Linux, 8 GB of memory and about 2 GB of free disk. Friends need Minecraft (Java or Bedrock). The Android app needs Android 8 or newer.
 
@@ -90,7 +94,7 @@ The computer has to be on, with the launcher open.
 
 **At a hosting provider, or on a Paper server you already have:** you only need the plugin, [**download it here**](https://github.com/RuitDev/cubora/releases/latest/download/cubora.jar).
 
-**On your phone:** scanning the code in the launcher needs no download. Android users can also [**download the app**](https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Phone.apk).
+**On your phone** (only a remote, it cannot run the server): scanning the code in the launcher needs no download. Android users can also [**download the app**](https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Phone.apk).
 
 > **This is a beta.** Try it on a new server first, keep backups, and [tell us](https://github.com/RuitDev/cubora/issues) what breaks.
 

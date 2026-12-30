@@ -14,6 +14,7 @@ const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(
 const installed = inApp || inLauncher || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const INVITATION = /#pair=([\w-]{43})\.([\w-]{43})/;
 const APK = 'https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Phone.apk';
+const PROJECT = 'https://github.com/RuitDev/cubora#download';
 const LATEST = 'https://api.github.com/repos/RuitDev/cubora/releases/latest';
 const android = /Android/.test(navigator.userAgent) && !inApp;
 const version = /CuboraApp\/([\w.-]+)/.exec(navigator.userAgent)?.[1] || '';
@@ -91,6 +92,7 @@ function home(problem) {
   const wrong = h('p.problem', { hidden: !problem, textContent: problem || '' });
   show(
     h('header', {}, logo(), h('h1', {}, computers.length ? 'My computers' : 'Control a Cubora server')),
+    !computers.length && needsComputer(),
     computers.length > 0 && h('div.list', {}, computers.map((one) => h('div.computer', {},
       h('button.open', { onclick: () => run(one) }, h('strong', {}, one.name)),
       h('button.forget', { onclick: () => sure(one) }, 'Forget')))),
@@ -107,6 +109,14 @@ function home(problem) {
     android && getApp(),
     !installed && installHint(),
     inApp && h('button', { id: 'update', onclick: () => lookForUpdate() }, 'Look for an update'));
+}
+
+/** People expect the app to host the server, and ask where to get an invitation link. */
+function needsComputer() {
+  return h('section.notice', {}, h('h2', {}, 'A phone cannot run the server'),
+    h('p', {}, 'This app only controls a server that runs on a computer. On a Windows or Linux computer, install the free Cubora Launcher: the invitation link and the code to scan come from there, under Phone control.'),
+    h('a.button', { href: PROJECT, target: '_blank', rel: 'noopener' }, 'Get the launcher (for the computer)'),
+    h('p.small', {}, 'On the computer, go to github.com/RuitDev/cubora'));
 }
 
 /** The download, for someone who does not have the app yet. */
@@ -208,6 +218,7 @@ function invitation(secret, beacon) {
   } }, 'Connect');
   show(h('header', {}, logo(), h('h1', {}, 'Control a Cubora server')),
     !inLauncher && h('p', {}, 'You were invited to control a Minecraft server from this phone. Only accept this from someone you know.'),
+    !inLauncher && h('p.small', {}, 'The server stays on their computer. The phone only controls it.'),
     !inLauncher && h('label', {}, h('span', {}, 'Your name, so that they know who this is'), name), connect,
     wrong,
     // Without the fallback, a phone without the app is sent to the Play Store, which does not have it.
