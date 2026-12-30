@@ -2,13 +2,18 @@
 
 ## [Unreleased]
 
-## [1.0.0-beta.15] - 2026-12-30
+## [1.0.0-beta.16] - 2026-12-30
 
-A few small things in the launcher, and it says clearly that a phone cannot run the server. Still a **beta**: keep backups.
+A few small things in the launcher. Still a **beta**: keep backups.
 
 - On the last setup step, how many can play and the memory are no longer hidden under **More options**, and an empty Minecraft name stands out.
 - **All servers** is easier to find in the menu.
 - The phone code on the Home page can be hidden again.
+
+## [1.0.0-beta.15] - 2026-12-30
+
+Says clearly that a phone cannot run the server. Still a **beta**: keep backups.
+
 - The phone app and page say on their first screen that the server runs on a computer, where to get the launcher, and that the invitation link comes from there.
 
 ## [1.0.0-beta.14] - 2026-12-28
