@@ -6,6 +6,12 @@
 - **All servers** is easier to find in the menu.
 - The phone code on the Home page can be hidden again.
 
+## [1.0.0-beta.15] - 2026-12-30
+
+Says clearly that a phone cannot run the server. Still a **beta**: keep backups.
+
+- The phone app and page say on their first screen that the server runs on a computer, where to get the launcher, and that the invitation link comes from there.
+
 ## [1.0.0-beta.14] - 2026-12-28
 
 Small things that make a new server easier. Still a **beta**: keep backups.
