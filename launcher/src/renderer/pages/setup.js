@@ -422,12 +422,13 @@ function ownerField() {
   const problem = h('span.problem', { id: 'owner-problem', hidden: !nameIsBad(draft.owner) }, NAME_PROBLEM);
   // The whitelist would keep the owner out of their own server.
   const noName = h('span.help', { id: 'owner-missing', hidden: Boolean(draft.owner.trim()) }, 'Needed to join: your server only lets in people you allow.');
-  return h('div.field', h('label.label', { htmlFor: 'owner' }, 'Your Minecraft name'), h('input', {
+  return h('div.field.owner', { className: draft.owner.trim() ? 'field owner' : 'field owner empty' }, h('label.label', { htmlFor: 'owner' }, 'Your Minecraft name'), h('input', {
     id: 'owner', value: draft.owner, maxLength: 17, placeholder: 'For example Alex_123', 'aria-invalid': nameIsBad(draft.owner) ? 'true' : undefined,
     oninput: (e) => {
       change({ owner: e.target.value });
       problem.hidden = !nameIsBad(draft.owner);
       noName.hidden = Boolean(draft.owner.trim());
+      e.target.parentElement.classList.toggle('empty', !draft.owner.trim());
       e.target.setAttribute('aria-invalid', String(nameIsBad(draft.owner)));
     },
   }), problem, draft.whitelist && noName);
@@ -535,10 +536,9 @@ function finishStep() {
     fresh ? h('div.panel.form', nameField(), versionField(), ownerField())
       : h('div.panel.line', h('strong', raw(draft.name)), h('span', `Minecraft ${draft.version}`)),
     draft.setup && h('div.panel', ownerField()),
+    h('div.panel.form', !draft.found && !draft.shared && maxPlayersField(memory), memory),
     h('details.fold', { open: Boolean(app.values.finishMore), ontoggle: (event) => { app.values.finishMore = event.currentTarget.open; } }, h('summary', 'More options'),
       folder,
-      !draft.found && !draft.shared && maxPlayersField(memory),
-      memory,
       fresh && languageField(),
       fresh && hasSurvival() && !draft.world && field('Seed', h('input', { id: 'seed', type: 'text', maxLength: 60, placeholder: 'Empty: a surprise', value: draft.seed, oninput: (e) => change({ seed: e.target.value }) })),
       fresh && hasSurvival() && h('div.field', h('span.label', 'Your own world'),

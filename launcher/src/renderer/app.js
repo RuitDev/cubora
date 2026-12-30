@@ -98,7 +98,7 @@ function drawNav() {
   nav.replaceChildren(...[
     h('div.brand', h('img', { src: 'icon.png', alt: '' }), brandName()),
     h('button.switcher', { id: 'nav-servers', title: 'Choose or add a server', onclick: () => openServer(null) },
-      h('span', h('strong', raw(name)), h('span.help', others ? `All servers · ${others} more on` : 'All servers'))),
+      h('span', h('strong', raw(name)), h('span.help', others ? `⇄ All servers · ${others} more on` : '⇄ All servers'))),
     item(['home', PAGES.home], '.top'),
     Object.entries(MENU_PARTS).map(part),
     item(['launcher', PAGES.launcher], '.top'),
