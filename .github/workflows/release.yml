@@ -120,7 +120,7 @@ jobs:
           {
             echo "# [⬇️ Download for Windows]($FILES/Cubora-Launcher-Windows.exe)"
             echo
-            echo "Android: [the phone remote for your server]($FILES/Cubora-Phone.apk)."
+            echo "Android: [the phone remote for your server]($FILES/Cubora-Phone.apk). It does not run the server: that needs a computer."
             echo
             echo "Windows 11 blocks it without a **Run anyway** button? That is Smart App Control: [why, and what you can do]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/docs/LAUNCHER.md#if-smart-app-control-blocks-it)."
             echo
