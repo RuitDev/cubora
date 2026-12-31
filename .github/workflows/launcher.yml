@@ -206,6 +206,8 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Try it on Android
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          VERSION: ${{ inputs.version }}
         with:
           api-level: 34
           target: default # Google's services restart after the first boot and take the app with them
