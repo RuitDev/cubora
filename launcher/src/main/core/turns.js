@@ -53,7 +53,7 @@ const isStale = (holder) => Date.now() - holder.seen > STALE_MS;
 class Turns {
   /** @param server the GameServer; its record keeps this under "shared": { place, me, turn, sha256 (of that turn's
    *   world), nonce (while the turn is ours), changed (something here differs from it), played (and it is the world), sending
-   *   (what was about to be written, see `adopt`), autoSave } */
+   *   (what was about to be written, see `adopt`), autoSave, guard (what is ours stays, see guard.js) } */
   constructor(server, { google = null, settleMs = null } = {}) {
     Object.assign(this, { server, google, settleMs });
     this.state = null; // what the place said last
@@ -95,7 +95,7 @@ class Turns {
     const behind = Boolean(this.state) && !nonce && this.isBehind(this.state);
     return {
       kind: place.kind, folder: place.folder || null, code: place.kind === 'google' ? inviteCode(place.file) : null, owner: Boolean(place.owner), me, holding: Boolean(nonce), changed,
-      problem: this.problem, known: Boolean(this.state), behind, conflict: behind && this.unsharedWorld(), autoSave: this.mine.autoSave !== false, saving: this.saving,
+      problem: this.problem, known: Boolean(this.state), behind, conflict: behind && this.unsharedWorld(), autoSave: this.mine.autoSave !== false, guard: this.mine.guard === true, saving: this.saving,
       holder: holder && holder.nonce !== nonce ? { name: holder.name, since: holder.since, stale: isStale(holder), address: holder.address } : null,
       world: world && { at: world.at, by: world.by, size: world.size },
     };
@@ -165,7 +165,7 @@ class Turns {
     const holder = live ? this.asHolder(name, crypto.randomBytes(8).toString('hex')) : null;
     this.state = { format: FORMAT, name: server.store.data.name, turn: 1, holder, world };
     await target.write(this.state);
-    server.store.set({ shared: { place, me: name, turn: 1, sha256: world.sha256, nonce: holder?.nonce || null, changed: live, played: live } });
+    server.store.set({ shared: { place, me: name, turn: 1, sha256: world.sha256, nonce: holder?.nonce || null, changed: live, played: live, guard: true } });
     if (live) this.watch();
     server.changed();
   }
@@ -249,7 +249,7 @@ class Turns {
     const file = path.join(this.server.dataDir, 'download', `shared-${this.server.id}.zip`);
     try {
       const packed = await place.get(state.world, file, options('fetch'));
-      await this.server.takeArchive(packed, state.world, options, { keep: this.mine.changed });
+      await this.server.takeArchive(packed, state.world, options, { keep: this.mine.changed, guarded: this.mine.guard === true });
       this.set({ turn: state.turn, sha256: state.world.sha256, changed: false, played: false, sending: null });
     } finally {
       await fs.promises.rm(file, { force: true });

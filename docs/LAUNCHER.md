@@ -94,13 +94,22 @@ Then the address is on the Home page under **How to join**. Press it to copy it,
 - **How friends join** has the switch to close the server to the internet again, and the ways without playit.gg: on the same Wi-Fi, or through your router.
 - playit.gg belongs to someone else and has its own terms. As a guest there you can lose the address, so make it an account.
 
+## Web map
+
+Switch on **Web map** on the **Home** page and restart the server. A link appears there: whoever opens it sees your world as a map, with where the players are. It is off by default.
+
+- The map is drawn by [BlueMap](https://modrinth.com/plugin/bluemap), which downloads Minecraft's textures from Mojang (their EULA applies). Drawing takes some processor time and disk space.
+- The link goes through a Cloudflare quick tunnel: free, no account, no domain, no router settings. It is **a new link after every start**.
+- A world that you add later may not show up on the map by itself.
+- It needs a Paper server, so it is not there on a server with mods.
+
 ## Only playing
 
 You don't need a server for this. **I just want to play** on the first page, or **Play** in the menu:
 
 - **Servers I play on:** add the address of any Java server. You see who is on before you start Minecraft. With **Tell me when somebody comes on** you get a message when a server goes from nobody to somebody, while the launcher is open (it can stay in the tray). Some servers hide who plays; then you see only how many.
 - **Put it into Minecraft** adds the server to the list under Multiplayer. The list from before stays beside it as `servers.dat.before-cubora`.
-- **Invite a friend** copies a link that opens on any phone or computer and shows who is on and how to join. The owner of a server has the same on the Home page: **Copy a link for friends**.
+- **Invite a friend** copies a link that opens on any phone or computer and shows who is on and how to join. The owner of a server has the same on the **Invite friends** page.
 - **The same list on your phone** shows a code to scan. The phone asks [mcstatus.io](https://mcstatus.io) how the servers are, so this computer can be off.
 - **My singleplayer worlds:** **Save a copy** makes a zip in `Documents/Cubora world backups`, **Bring a copy back** puts one beside your worlds and replaces nothing, and **Play it with friends** starts a new server with a copy of the world. Leave the world in Minecraft first.
 
@@ -116,7 +125,22 @@ Does a friend run it with Cubora, and do you help? Enter your name and press **R
 
 Asking gives nothing, and before a yes nobody sees more than any player. The answer is locked for the launcher that asked. The owner can switch requests off on the Players page. To let someone run the server on *their* computer, use [Share](#share).
 
+## Invite friends
+
+**Invite friends** on Home opens the page with everything for friends. **Copy the invitation** gives a text with a link that opens on any phone or computer, shows who is on and how to join.
+
+| Right | What it allows |
+| --- | --- |
+| Only play | Joining, nothing else. |
+| Start and stop | Switching the server on and off. |
+| Help | Also kicking, the world and backups. |
+| Everything | Nearly all that you can do, also commands and plugins. |
+
+The server stays on your computer, and the launcher there checks every press. You can change a right or take it away on the same page. Letting a friend run the server on their own computer is something else, see [Share](#share).
+
 ## Phones and consoles (Bedrock)
+
+The phone does not need the same version as the server: Geyser and ViaVersion translate. Geyser has to know the phone's version, so the launcher looks for a newer one when the server starts, at most every six hours. If a phone was turned away, Home says so.
 
 Minecraft on phones, tablets, Windows ("Bedrock edition") and consoles is another program than Java edition. Press **Get a Bedrock address** on the Home page, or switch **Phones and consoles** on under **How friends join**. The launcher installs [Geyser and Floodgate](https://geysermc.org), which let those players in without a Java account.
 
@@ -164,6 +188,8 @@ With only a world, look at **Only Microsoft accounts can join** in the setup: th
 - Mods for Fabric or Forge don't run on Paper. The launcher warns you when it finds some.
 
 ## Share
+
+**Only share a server with people you trust completely.** Whoever runs it has all of its files, and no program can limit what they do with them. **Friends bring back only the world** limits what comes back to your computer: worlds and what plugins saved are taken over; operators, who may join, plugin files, their `config.yml` and server settings are not. It is on for whoever shares a server, and each computer has its own switch. Money, ranks and items are part of what was saved, so they do come along.
 
 If Google Drive, OneDrive or Dropbox is installed, **Put it in my …** makes the folder there for you. Then share that folder with your friend in that app.
 

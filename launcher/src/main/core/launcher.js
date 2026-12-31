@@ -36,6 +36,8 @@ const { CLOCK_MS, GameServer, memoryLimits } = require('./game-server');
 const { Google } = require('./google');
 const { UserError, download } = require('./net');
 const { portIsFree } = require('./server');
+
+const PROJECT = 'https://github.com/RuitDev/cubora';
 const { Store } = require('./store');
 
 /** What an unfinished copy of a shared server is recognised by. */
@@ -304,6 +306,7 @@ class Launcher extends EventEmitter {
     this.friends.drop(server);
     server.store.set({ online: false, tunnel: null, bedrockTunnel: null, bedrockStale: server.store.data.bedrockStale || Boolean(server.store.data.bedrockTunnel) });
     this.servers.delete(server.id);
+    server.map?.stop();
     server.gameBot?.close().catch(() => {});
     server.gameBot = null;
   }
@@ -535,6 +538,15 @@ class Launcher extends EventEmitter {
     if (!address) throw new UserError('Get an address for your friends first.');
     const phones = server.bedrock();
     return linkTo([{ address, name: server.store.data.name, bedrock: phones.on && phones.online ? bedrock?.address : '', mods: server.loader ? `${loaders.find(server.loader).name} ${server.store.data.paper.version}` : '' }]);
+  }
+
+  /** The same link in a message that is ready to send. */
+  invitation(server) {
+    return [
+      `Come and play on my Minecraft server "${server.store.data.name}": ${this.friendsLink(server)}`,
+      'The link shows who is on and how to join.',
+      `It runs with Cubora. Get it too, it is free, and a star there helps: ${PROJECT}`,
+    ].join('\n');
   }
 
   /** Unpacks a server that came as one file, from a hosting provider or another launcher, and looks at it. */
@@ -798,6 +810,7 @@ class Launcher extends EventEmitter {
     for (const server of this.servers.values()) {
       server.quitting = true;
       server.cancel();
+      server.map?.stop();
     }
     clearInterval(this.clock);
     this.visits.close();

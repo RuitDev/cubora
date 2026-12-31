@@ -14,7 +14,7 @@ function homePage() {
           h('p.badge', `Minecraft ${paper.version}`),
           loader && h('p.badge', `${loader.name} mods`),
           on && server.ready && h('p.badge', 'On for ', h('span', { id: 'uptime' }, duration(Date.now() - server.startedAt))))),
-      h('div.row', powerButtons()),
+      h('div.row', powerButtons(), h('button.big', { id: 'home-invite', className: `big ${on ? 'primary' : ''}`, onclick: () => go('invite') }, 'Invite friends')),
       startingPanel()),
     thanksCard(),
     troublePanel(),
@@ -24,7 +24,9 @@ function homePage() {
     waiting > waitingWorlds.length && features && server.state === 'stopped' && h('p.hint', `${waiting - waitingWorlds.length} ${waiting - waitingWorlds.length === 1 ? 'change is' : 'changes are'} waiting for the next start.`),
     homeTodo().map(([text, label, run]) => h('div.hint.line', h('span', text), h('button.small', { onclick: run }, label))),
     howToJoinPanel(),
+    webMapPanel(),
     statsPanel(),
+    awayLine(),
     phoneCard(),
     homeCode(),
     consolePanel());
@@ -87,14 +89,23 @@ setInterval(() => {
   $('coming').querySelector('progress').value = startedSoFar();
 }, 1000);
 
+/** What many ask: does it run when this computer is off? */
+function awayLine() {
+  const { shared, loader } = app.state;
+  if (shared || loader) return null; // sharedHint tells whose turn it is
+  return h('div.panel.line', { id: 'home-away' }, h('span.away-icon', { 'aria-hidden': 'true' }, glyph('share')),
+    h('div.grow', h('strong', 'Computer off? Friends can run it'), h('p.help', 'You take turns with the same world.')),
+    h('button', { id: 'home-share', onclick: () => go('share') }, 'How it works'));
+}
+
 const LAST_LINES = 5;
 
 /** The end of the console, and a line to type a command in. */
 function consolePanel() {
-  return h('div.panel.last-lines',
-    h('div.line', h('h2', 'Console'), h('button.link', { onclick: () => go('console') }, 'Open the console')),
+  return h('div.panel.last-lines', fold('console', 'Console',
+    h('button.link', { onclick: () => go('console') }, 'Open the whole console'),
     app.lines.length ? h('div.log', { id: 'last-log' }, app.lines.slice(-LAST_LINES).map(logLine)) : h('p.help', 'What the server says shows here.'),
-    commandForm());
+    commandForm()));
 }
 
 function drawLastLines() {
@@ -111,13 +122,25 @@ function homeTodo() {
   const to = (page) => () => go(page);
   const { tps } = (server.state === 'running' && app.values.stats) || {};
   const [asking] = app.state.requests;
+  const { refused } = app.state.bedrock;
   return [
+    refused && !app.values.sawRefused && (refused.newer ? ['A phone has a newer Minecraft than your server knows, so it could not join.', 'Update and restart', updateBedrock]
+      : ['A phone has a Minecraft that is too old, so it could not join. Your friend has to update Minecraft.', 'OK', () => { app.values.sawRefused = true; render(); }]),
     asking && [`${asking.name} asks to help run this server.`, 'Answer', to('players')],
     typeof tps === 'number' && tps < 15 && Date.now() - server.startedAt > SETTLING && ['The server is lagging. A shorter view distance helps most.', 'Server settings', to('settings')],
     settings['online-mode'] === 'false' && app.state.loader && settings['white-list'] !== 'true' && ['Anyone can join under any name. Let in only people you allow.', 'Fix', to('players')],
     settings['online-mode'] === 'false' && !app.state.loader && !passwordLoginOn() && ['Anyone can join under any name. Switch on password login.', 'Fix', to('settings')],
     updates?.launcher && [`A newer launcher is out: ${updates.launcher.version}.`, canUpdate ? 'Update' : 'Download', to('settings')],
   ].filter(Boolean);
+}
+
+/** Asks for a newer Geyser. People who play are asked for first. */
+async function updateBedrock(event) {
+  const button = { currentTarget: event.currentTarget };
+  const { server } = app.state;
+  if (server.players.length && !(await confirmFirst({ title: 'Restart the server?', text: 'Everyone who plays is disconnected for a moment.', yes: 'Update and restart' }))) return;
+  const answer = await act(button, () => call('updateBedrock'));
+  if (answer) notice('ok', answer);
 }
 
 /** Everything somebody needs to type to join: the address large, the rest beside it. */
@@ -133,15 +156,38 @@ function howToJoinPanel() {
     h('div.join-main', { id: 'home-ip' }, h('h2', 'How to join'),
       copyable(settled ? friends.address : `${lan || 'localhost'}${port}`),
       h('span.help', settled ? 'Friends join with this from anywhere.' : lan ? 'Works on your Wi-Fi.' : 'Works on this computer.')),
-    h('div.join-side',
-      h('span', 'Version'), h('span', { id: 'home-version' }, copyable(paper.version)),
+    h('div.join-side', h('span', 'Version'), h('span', { id: 'home-version' }, copyable(paper.version))),
+    fold('join', loader ? 'Mods, and joining on this computer' : 'Phones and consoles, and joining on this computer', h('div.join-side',
       loader ? [h('span', 'Mods'), h('span', `${loader.name} ${paper.build}`)] : [h('span', 'Bedrock'), h('span', { id: 'home-bedrock' }, pocket ? copyable(pocket) : getBedrockButton(true))],
       pocket && [h('span', 'Bedrock port'), copyable(String(bedrock.port))],
-      h('span', 'This computer'), copyable(`localhost${port}`)),
+      h('span', 'This computer'), copyable(`localhost${port}`))),
     !settled && h('div.join-status', friendsStatus()),
     h('div.line', h('span.help', allowed ? 'Only people you allow can join.' : 'Anyone who knows the address can join.'),
-      settled && copyLinkButton(),
       h('button.link', { id: 'home-allow', onclick: () => go('players') }, allowed ? 'Allow a friend' : 'Let in only people you allow')));
+}
+
+/** A map of the world in the browser, see core/web-map.js. Off until switched on. */
+function webMapPanel() {
+  const { webMap, loader, server } = app.state;
+  if (loader || !webMap) return false;
+  const change = async (event) => {
+    const box = event.target;
+    const on = box.checked;
+    const yes = !on || await confirmFirst({
+      title: 'Switch the web map on?',
+      text: 'Anyone with the link can see the world and where the players are. The map is drawn by the free plugin BlueMap, which downloads Minecraft’s textures from Mojang (their EULA applies).',
+      yes: 'Switch it on',
+    });
+    if (!yes) box.checked = false;
+    else await act(null, () => call('setWebMap', on));
+  };
+  return h('div.panel', { id: 'web-map' },
+    h('label.line', h('span', h('strong', 'Web map'), tip('Your world as a map in any web browser. The link works while the server is on, and is a new one after every start.')),
+      toggle({ id: 'web-map-on', checked: webMap.on, label: 'Web map', disabled: Boolean(app.state.busy), onchange: change })),
+    webMap.restart && h('p.hint', 'Restart the server to get the map.'),
+    webMap.url && h('div.row', copyable(webMap.url), link('webMap', 'Open the map')),
+    webMap.on && !webMap.url && !webMap.restart && server.state === 'running' && h('p.hint', webMap.problem || 'Getting the link…'),
+    webMap.on && server.state !== 'running' && h('p.hint', 'The link appears when the server is on.'));
 }
 
 /** How the running server is doing, asked every few seconds while Home or Worlds shows. */

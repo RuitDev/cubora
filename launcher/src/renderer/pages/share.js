@@ -48,7 +48,7 @@ function sharedHint() {
 function sharePage() {
   const { shared, name } = app.state;
   return h('section', head(`Share ${name}`),
-    shared ? [turnPanel(), runnersPanel(), h('div.panel', fold('how', 'How it works', howItWorks(), h('p.help', TRUST))), sharedMore()] : startTurnsPanel(),
+    shared ? [turnPanel(), trustPanel(), runnersPanel(), h('div.panel', fold('how', 'How it works', howItWorks())), sharedMore()] : [startTurnsPanel(), trustPanel()],
     h('h2', 'Copy or move it'), setupPanel(), movePanel());
 }
 
@@ -74,7 +74,16 @@ function setupPanel() {
     h('p.help', 'In their launcher: Add a server, Something from a friend.')));
 }
 
-const TRUST = 'Only with people you trust: whoever runs the server has all of its files. Your Discord bot stays yours, and is online while you run the server.';
+/** Said plainly, because no launcher can limit somebody who has the files. */
+function trustPanel() {
+  const { shared } = app.state;
+  return h('div.panel.warn', { id: 'trust' }, h('h2', 'Only with people you trust completely'),
+    h('p', 'Whoever runs the server has all of its files on their computer: the worlds, everybody’s items, the plugins. They can copy, change or break any of it, and no program can stop them there. So there are no smaller rights for this.'),
+    h('p', 'Should a friend only switch it on and off, or only help? Then do not share it here: ', h('button.link', { id: 'trust-invite', onclick: () => go('invite') }, 'invite them with a right'), '. The server stays on your computer then, and the launcher checks what they do.'),
+    shared && h('div.line', h('div', h('strong', 'Friends bring back only the world'), h('p.help', 'On this computer, operators, who may join, plugins and server settings then stay as you have them, whatever a friend did. Money, ranks and items in the game still come along.')),
+      toggle({ id: 'share-guard', checked: shared.guard, label: 'Friends bring back only the world', onchange: (e) => act(null, () => call('setShareGuard', e.target.checked)).then(() => render()) })),
+    h('p.help', 'Your Discord bot stays yours, and is online while you run the server.'));
+}
 
 function howItWorks() {
   return h('ol.steps',
@@ -87,8 +96,7 @@ function startTurnsPanel() {
   const { google } = app.state;
   return h('div.panel', { id: 'start-turns' }, h('h2', 'Friends can run it when you are away', tip('The same server and the same world, on whichever computer is on. Nobody has to send files.')),
     google.offered ? inviteField() : folderShare(),
-    h('p.help', TRUST),
-    fold('how', 'How it works', howItWorks()),
+    h('h3', 'How it works'), howItWorks(),
     google.offered && fold('folder', 'Without Google sign-in', folderShare()));
 }
 
@@ -99,7 +107,7 @@ function inviteField() {
   if (busy === 'share' && !shared) return workLine();
   const invite = (event) => act(event, async () => {
     const email = (app.values.shareEmail || '').trim();
-    if (email && !(await confirmFirst({ title: `Invite ${email}?`, text: 'Check the address: whoever owns it can run this server and see its world.', yes: 'Yes, invite' }))) return;
+    if (email && !(await confirmFirst({ title: `Invite ${email}?`, text: 'Whoever owns this address gets all files of the server, and can change everything in it. Only for someone you trust completely.', yes: 'Yes, invite' }))) return;
     await call('shareWith', email);
     app.values.shareEmail = '';
     notice('ok', `${email.trim()} can run this server now. Google sent them an email that says how.`);

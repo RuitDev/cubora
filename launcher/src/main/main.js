@@ -162,6 +162,7 @@ const forServer = {
   shareNow: (server) => server.shareNow(),
   useTheirs: (server) => server.useTheirs(),
   setAutoSave: (server, on) => server.turns.mine && server.turns.set({ autoSave: on === true }),
+  setShareGuard: (server, on) => server.turns.mine && server.turns.set({ guard: on === true }),
   leaveShared: (server) => server.turns.leave(),
   worldTask: (server, task, id, name) => server.worldTask(String(task), String(id), name),
   renewWorld: (server, id, same, seed) => server.renewWorld(String(id), same === true, seed),
@@ -186,6 +187,7 @@ const forServer = {
   updatePlugin: (server) => server.updatePlugin(),
   setAntiCheat: (server, on) => server.setAntiCheat(on === true),
   setBedrock: (server, on) => server.setBedrock(on === true),
+  updateBedrock: (server) => server.updateBedrock(),
   connectBedrock: (server, text) => server.connectBedrock(String(text)),
   getAddress: (server) => launcher.friends.turnOn(server),
   newAddress: (server, bedrock) => launcher.friends.newAddress(server, bedrock === true),
@@ -193,6 +195,7 @@ const forServer = {
   dropAddress: (server) => launcher.friends.turnOff(server),
   dropTrouble: (server) => server.dropTrouble(),
   setTakesRequests: (server, on) => server.setTakesRequests(on === true),
+  setWebMap: (server, on) => server.setWebMap(on === true),
   /** `role` is what they may do from now on; null is a no. */
   answerRequest: (server, key, role) => (role === null ? server.requests.answer(String(key), null) : phone.grant(server, String(key), String(role))),
   packWorld: (server, id, told) => packed(server.packWorld(String(id), told || {}, sendFolder())),
@@ -264,6 +267,7 @@ const actions = {
   lookAtPlays: () => launcher.plays.round(),
   copyPlay: (id) => clipboard.writeText(launcher.plays.link(String(id))),
   playsForPhone: () => picture(launcher.plays.link()),
+  copyInvitation: () => clipboard.writeText(launcher.invitation(launcher.current)),
   copyFriendsLink: () => clipboard.writeText(launcher.friendsLink(launcher.current)),
   getMods: (id) => launcher.getMods(String(id)),
   removeGame: (id) => launcher.removeGame(String(id)),
@@ -389,6 +393,8 @@ const actions = {
   stopPairing: () => phone.stopPairing(),
   removePhone: (id) => phone.remove(String(id)),
   setPhoneFar: (on) => phone.setFar(on === true),
+  inviteFriend: (server, role) => phone.inviteFriend(String(server), String(role)),
+  setPhoneRole: (id, role) => phone.setRole(String(id), String(role)),
   invitePhone: (server, role) => phone.invite(String(server), String(role)),
   dropPhoneInvite: (id) => phone.dropInvite(String(id)),
   usePhoneAddress: (address) => phone.useAddress(String(address)),
@@ -519,6 +525,7 @@ const actions = {
       : name === 'inviteSmaller' ? launcher.current.invite(true)
       : name === 'botPage' && /^\d+$/.test(bot || '') ? `https://discord.com/developers/applications/${bot}/bot`
         : name === 'playitClaim' ? launcher.friends.claim?.url
+          : name === 'webMap' ? launcher.current.webMapInfo().url
           : name === 'playitBedrock' ? bedrockPage()
           : name === 'playitSave' ? launcher.friends.loginLink()
             : Object.hasOwn(LINKS, name) ? LINKS[name] : null;

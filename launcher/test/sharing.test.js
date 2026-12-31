@@ -601,3 +601,29 @@ test('an upload that is cancelled ends at once, and one that Google forgot or sl
   const full = slowDrive(() => no(403, 'storageQuotaExceeded'));
   assert.match((await sendSome(full.drive, 1))[0].message, /is full/);
 });
+
+test('what a friend changed in programs, operators and settings does not come back with the world', async () => {
+  const [anna, bela] = [person('A'), person('B', { server: false })];
+  const place = { kind: 'folder', folder: temporary() };
+  const mine = anna.current.store.serverDir;
+  write(mine, { 'ops.json': '[]', 'whitelist.json': '["Anna"]', 'config/paper-global.yml': 'mine', 'plugins/Homes/config.yml': 'mine', 'plugins/Homes/data.yml': 'old homes', 'usercache.json': 'old' });
+  await anna.current.share(place, 'Anna');
+  assert.equal(anna.current.turns.snapshot().guard, true);
+  join(bela, place, 'Bela');
+  await play(bela, 'built by Bela');
+  const theirs = bela.current.store.serverDir;
+  write(theirs, {
+    'ops.json': '["Bela"]', 'whitelist.json': '[]', 'server.properties': 'motd=Bela\n', 'config/paper-global.yml': 'theirs', 'evil.jar': 'x', 'start.bat': 'x', 'usercache.json': 'new',
+    'plugins/evil.jar': 'x', 'plugins/cubora.jar': 'other', 'plugins/update/cubora.jar': 'x', 'plugins/New/data.yml': 'x', 'plugins/Homes/config.yml': 'theirs', 'plugins/Homes/data.yml': 'new homes', 'plugins/Homes/lib/x.JAR': 'x',
+    'libraries2/level.dat': 'a world', 'Libraries/level.dat': 'x', 'Libraries/a.jar': 'x', 'mods/a.jar': 'x',
+  });
+  await bela.current.job('share', (o) => bela.current.turns.finish(o));
+  await take(quick(anna));
+  assert.equal(fs.readFileSync(world(anna), 'utf8'), 'built by Bela');
+  const now = (name) => (fs.existsSync(path.join(mine, name)) ? read(mine, name) : null);
+  assert.deepEqual(['ops.json', 'whitelist.json', 'config/paper-global.yml', 'plugins/cubora.jar', 'plugins/Homes/config.yml', 'plugins/Homes/data.yml', 'usercache.json', 'libraries2/level.dat'].map(now),
+    ['[]', '["Anna"]', 'mine', 'jar', 'mine', 'new homes', 'new', 'a world']);
+  assert.match(now('server.properties'), /motd=Ours/);
+  assert.match(now('plugins/Cubora/config.yml'), /token/);
+  for (const name of ['evil.jar', 'start.bat', 'plugins/evil.jar', 'plugins/update/cubora.jar', 'plugins/New/data.yml', 'plugins/Homes/lib/x.JAR', 'Libraries/level.dat', 'mods/a.jar']) assert.equal(now(name), null, name);
+});

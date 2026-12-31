@@ -193,8 +193,10 @@ function invitedToPlay(servers) {
         : h('p', {}, 'On a computer: in Minecraft choose Multiplayer, Add Server, and paste the address.'),
       !one.mods && h('p', {}, one.bedrock ? 'On a phone: press Open in Minecraft when it shows above. The server is then in Minecraft under Play, Servers.' : 'On a phone it works only if the server lets phones in. Then Open in Minecraft shows above.')),
     android && h('a.button', { id: 'in-app', href: `intent://play/${writePlays(servers)}#Intent;scheme=cubora;package=${APP};S.browser_fallback_url=${encodeURIComponent(APK)};end` }, 'I have the app: open in it'),
-    h('button.quiet', { onclick: () => { looking = undefined; home(); } }, 'Not now'),
-    h('p.small', {}, 'Made with Cubora, the free launcher for a server of your own. ', h('a', { href: PROJECT.split('#')[0], target: '_blank', rel: 'noopener' }, 'Have a look')));
+    h('section.notice', { id: 'get-cubora' }, h('h2', {}, 'This server runs with Cubora'),
+      h('p', {}, 'Get it too: you see when friends come on, and you can run a server of your own. It is free, and a star helps us a lot.'),
+      h('div.row', h('a.button', { href: PROJECT, target: '_blank', rel: 'noopener' }, 'Get Cubora'), h('a.button', { id: 'star', href: PROJECT.split('#')[0], target: '_blank', rel: 'noopener' }, '★ Star it on GitHub'))),
+    h('button.quiet', { onclick: () => { looking = undefined; home(); } }, 'Not now'));
   lookAtAll(servers);
 }
 
@@ -261,7 +263,7 @@ function newer(a, b) {
 /** The newest version with an app, when it is newer than this one; null when there is none. */
 async function newestApp() {
   const response = await fetch(LATEST, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
-  if (!response.ok) throw new Error('No answer');
+  if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
   const release = await response.json();
   const latest = String(release.tag_name).replace(/^v/, '');
   const numbered = /^\d+\.\d+\.\d+/.test(version);
@@ -308,7 +310,8 @@ async function lookForUpdate(found = null) {
     title.textContent = latest ? 'A new version is ready' : 'You have the newest app';
     text.textContent = latest ? `Version ${latest}${version ? `, you have ${version}` : ''}. Your servers and computers stay.` : 'Nothing to do.';
     go.hidden = !latest;
-  } catch {
+  } catch (error) {
+    console.warn(`No look for an update: ${error.message}`);
     title.textContent = 'Could not look just now';
     text.textContent = 'Check that the phone is online, and try again in a few minutes.';
   }
