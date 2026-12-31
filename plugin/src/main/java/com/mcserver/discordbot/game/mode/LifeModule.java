@@ -125,6 +125,11 @@ abstract class LifeModule implements Listener, CommandExecutor, TabCompleter {
         else refresh(player);
     }
 
+    /** Whether this module counts where the player is. */
+    boolean counts(Player player) {
+        return running && !offIn.test(player.getWorld().getName());
+    }
+
     private void leave(Player player) {
         hide(player);
         if (guard.isOutBy(player, id)) guard.letGo(player);

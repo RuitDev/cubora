@@ -60,7 +60,7 @@ import java.util.function.Supplier;
 
 /**
  * Crystal Chaos: a platform in the sky with a hole in it, and under the hole an arena where everyone fights everyone
- * with the same crystal kit. Who is beaten drops in again at once. Blocks that were placed or blown up go back to how
+ * with the same crystal kit. Who is beaten is back in the arena at once, somewhere else. Blocks that were placed or blown up go back to how
  * they were after a while. Main thread only.
  */
 public final class ChaosWorld extends LobbyWorld {
@@ -75,7 +75,13 @@ public final class ChaosWorld extends LobbyWorld {
     private static final String KILLS = "chaos.kills";
     private static final String STREAK = "chaos.streak";
 
+    /** Back in the arena, nobody can be hurt for this long, unless they hit first. */
+    private static final long BACK_MILLIS = 2_500;
+    private static final List<String> PRAISE = List.of("Boom!", "Down they go!", "Too easy!", "Nice one!", "What a hit!");
+
     private static final class Fighter {
+        /** Stands on the ground already, so landing does not end the safe time. */
+        boolean back;
         /** Until they have landed or this time has come. */
         long safeUntil = System.currentTimeMillis() + SAFE_MILLIS;
         int streak;
@@ -101,7 +107,7 @@ public final class ChaosWorld extends LobbyWorld {
 
     /** @param kits opens the editor for the kit @param away takes a player to the server's lobby */
     public ChaosWorld(Plugin plugin, Database db, SceneBuilder builder, PlayerSaves saves, Loadouts loadouts, Supplier<World> world, Predicate<Player> ready, Consumer<Player> kits, Consumer<Player> away) {
-        super(world, ready, new Stage(plugin, db, builder, "chaos", Lobbies.VERSION, Lobbies::chaos, 0, Y, 0));
+        super(world, ready, new Stage(plugin, db, builder, "chaos", Lobbies.CHAOS_VERSION, Lobbies::chaos, 0, Y, 0));
         this.plugin = plugin;
         this.saves = saves;
         this.loadouts = loadouts;
@@ -191,6 +197,7 @@ public final class ChaosWorld extends LobbyWorld {
     private void begin(Player p) {
         Fighter f = fighters.computeIfAbsent(p.getUniqueId(), u -> new Fighter());
         f.safeUntil = System.currentTimeMillis() + SAFE_MILLIS;
+        f.back = false;
         f.by = null;
         f.hitAt = 0;
         p.setGameMode(GameMode.SURVIVAL);
@@ -222,8 +229,8 @@ public final class ChaosWorld extends LobbyWorld {
             else if (up < Lobbies.CHAOS_CEILING) p.teleport(spawn(p.getWorld()));
             return;
         }
-        if (up < Lobbies.CHAOS_CEILING - 34 - 10) lost(p, null); // below everything
-        if (f.safeUntil > 0 && ((Entity) p).isOnGround() && up < Lobbies.CHAOS_CEILING) {
+        if (up < Lobbies.CHAOS_BOTTOM - 4) lost(p, null); // below everything
+        if (f.safeUntil > 0 && !f.back && ((Entity) p).isOnGround() && up < Lobbies.CHAOS_CEILING) {
             f.safeUntil = 0;
             p.setFallDistance(0);
         }
@@ -245,7 +252,41 @@ public final class ChaosWorld extends LobbyWorld {
         return by == victim ? null : by;
     }
 
-    /** Beaten: whoever hit them last gets the kill, and they drop in again. */
+    /** Somewhere on the ground of the arena, as far from the others as a few tries find; the hole when there is none. */
+    private Location ground(Player p) {
+        World w = p.getWorld();
+        Location best = null;
+        double most = -1;
+        for (int i = 0; i < 14; i++) {
+            double a = Math.random() * Math.PI * 2;
+            double far = 6 + Math.random() * (Lobbies.CHAOS_RADIUS - 14);
+            Location at = floor(w, stage.x + (int) Math.round(Math.cos(a) * far), stage.z + (int) Math.round(Math.sin(a) * far));
+            if (at == null) continue;
+            double near = 10_000;
+            for (UUID u : fighters.keySet()) {
+                Player o = u.equals(p.getUniqueId()) ? null : Bukkit.getPlayer(u);
+                if (o != null && o.getWorld() == w) near = Math.min(near, o.getLocation().distanceSquared(at));
+            }
+            if (near <= most) continue;
+            most = near;
+            best = at;
+        }
+        if (best == null) return hole(w);
+        best.setYaw((float) Math.toDegrees(Math.atan2(best.getX() - stage.x, stage.z - best.getZ()))); // towards the middle
+        return best;
+    }
+
+    /** The ground at this place, below the roof and any tree; null where there is none to stand on. */
+    private Location floor(World w, int x, int z) {
+        for (int y = Y + 20; y > Y + Lobbies.CHAOS_BOTTOM; y--) {
+            Block b = w.getBlockAt(x, y, z);
+            if (!b.getType().isSolid() || b.getType() == Material.BARRIER || org.bukkit.Tag.LEAVES.isTagged(b.getType())) continue;
+            return b.getRelative(0, 1, 0).isPassable() && !b.getRelative(0, 1, 0).isLiquid() && b.getRelative(0, 2, 0).isPassable() ? b.getLocation().add(0.5, 1, 0.5) : null;
+        }
+        return null;
+    }
+
+    /** Beaten: whoever hit them last gets the kill, and they are back in the arena, somewhere else. */
     private void lost(Player p, Player by) {
         Fighter f = fighters.get(p.getUniqueId());
         if (f == null) return;
@@ -254,13 +295,16 @@ public final class ChaosWorld extends LobbyWorld {
         f.streak = 0;
         p.getWorld().strikeLightningEffect(p.getLocation());
         p.closeInventory();
-        // The way up comes a tick later, not inside the event that beat them.
+        // The way back comes a tick later, not inside the event that beat them.
         begin(p);
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (!here(p) || !fighters.containsKey(p.getUniqueId())) return;
             p.setFallDistance(0);
             p.setVelocity(new Vector());
-            p.teleport(hole(p.getWorld()));
+            Fighter again = fighters.get(p.getUniqueId());
+            again.back = true;
+            again.safeUntil = System.currentTimeMillis() + BACK_MILLIS;
+            p.teleport(ground(p));
             title(p, "§c" + Msg.tr(p, "You were beaten"), winner == null ? "" : "§7" + Msg.tr(p, "by " + winner.getName()));
         });
     }
@@ -272,10 +316,21 @@ public final class ChaosWorld extends LobbyWorld {
         if (f == null) return;
         f.streak++;
         restock(winner);
+        title(winner, "§d" + Msg.tr(winner, praise(f.streak)), "§7" + Msg.tr(winner, "You beat " + loser.getName()));
         winner.playSound(winner.getLocation(), "minecraft:entity.player.levelup", 1f, 1.4f);
         saves.count(KILLS, winner.getUniqueId(), winner.getName(), 1);
         saves.record(STREAK, winner.getUniqueId(), winner.getName(), f.streak, false, before -> { });
         if (f.streak % 5 == 0) for (Player o : loser.getWorld().getPlayers()) Msg.ok(o, winner.getName() + " has beaten " + f.streak + " in a row!");
+    }
+
+    private static String praise(int streak) {
+        return switch (streak) {
+            case 1 -> PRAISE.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(PRAISE.size()));
+            case 2 -> "Two in a row!";
+            case 3 -> "Three in a row!";
+            case 4 -> "Unstoppable!";
+            default -> "Legendary!";
+        };
     }
 
     private static void title(Player p, String big, String small) {

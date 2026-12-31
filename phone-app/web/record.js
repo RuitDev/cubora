@@ -58,7 +58,7 @@
     return answer;
   }
 
-  const over = () => screen('This turn is over', 'Go back to the game. You get a new link when you are drawn again.');
+  const over = () => screen('This turn is over', 'Go back to the game. There you get a new link.');
 
   /** Sixteen bits a sample, the lower byte first. */
   function toBytes(samples) {
@@ -86,7 +86,7 @@
     let box = null;
     const watch = setInterval(() => {
       const left = Math.ceil((until - Date.now()) / 1000);
-      clock.textContent = `${Math.max(0, left)} seconds left. Everyone is waiting for you.`;
+      clock.textContent = `${Math.max(0, left)} seconds left.${turn.alone ? '' : ' Everyone is waiting for you.'}`;
       if (left < -3 && !box.busy()) end(over);
     }, 250);
     const end = (then) => {
@@ -103,7 +103,7 @@
         return;
       }
       end(() => (what === ASK.sound
-        ? screen('Sent!', `${turn.sound.name} is you now, for everyone. Go back to the game, you can close this page.`)
+        ? screen('Sent!', `${turn.sound.name} is you now, for everyone on the server. Go back to the game, you can close this page.`)
         : screen('Skipped', 'Go back to the game, you can close this page.')));
     };
     const memory = 'cubora-microphone';

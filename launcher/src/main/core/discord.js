@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const sources = require('./sources');
 const { UserError, request } = require('./net');
 
@@ -169,4 +171,24 @@ async function saveProfile(token, { name, avatar, banner } = {}) {
   return { name: String(user.username) };
 }
 
-module.exports = { PERMISSIONS, SMALLER, check, inviteUrl, servers, channels, sendTest, write, profile, pastedToken, picture, saveProfile };
+const PICTURES = path.join(__dirname, '..', '..', 'renderer');
+const BIO = 'Minecraft and Discord in one: chat with the players, link your account and more. Free and open source: https://github.com/RuitDev/cubora';
+
+/**
+ * Gives a bot that nobody has given a picture yet the name, pictures and description of Cubora. A bot that has a picture
+ * keeps all of its own. Whatever Discord refuses is left as it is: the bot works without. Returns its name now.
+ */
+async function dress(token, name) {
+  const attempt = (work) => work.catch(() => null);
+  const user = await attempt(api(token, '/users/@me'));
+  if (!user || user.avatar) return name;
+  const file = async (one) => picture(await fs.promises.readFile(path.join(PICTURES, one)));
+  await attempt(file('icon.png').then((avatar) => saveProfile(token, { avatar })));
+  if (!user.banner) await attempt(file('banner.jpg').then((banner) => saveProfile(token, { banner })));
+  const app = await attempt(api(token, '/applications/@me'));
+  if (app && !app.description) await attempt(api(token, '/applications/@me', { method: 'PATCH', body: { description: BIO } }));
+  const renamed = await attempt(saveProfile(token, { name: 'Cubora' }));
+  return renamed?.name || name;
+}
+
+module.exports = { dress, PERMISSIONS, SMALLER, check, inviteUrl, servers, channels, sendTest, write, profile, pastedToken, picture, saveProfile };

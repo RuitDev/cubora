@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>no argument: gives a one-time code to DM to the bot;</li>
  *   <li>{@code /link <code>}: redeems a code made by Discord's {@code /link};</li>
- *   <li>{@code /link skip}: stops the join prompt for good (running it with no argument asks again).</li>
+ *   <li>{@code /link none}: has no Discord account, which stops the join prompt for good (running it with no argument asks again).</li>
  * </ul>
  */
 public class DiscordConnectCommand implements CommandExecutor {
@@ -41,8 +41,12 @@ public class DiscordConnectCommand implements CommandExecutor {
             return true;
         }
         LinkPrompt.Action action = LinkPrompt.parse(args);
-        if (action != LinkPrompt.Action.SKIP && !linkStore.policy().open()) {
+        if (action != LinkPrompt.Action.SKIP && action != LinkPrompt.Action.ASK && !linkStore.policy().open()) {
             Msg.raw(player, "§cAccount linking is turned off on this server.");
+            return true;
+        }
+        if (action == LinkPrompt.Action.ASK) {
+            Msg.raw(player, "§7Link your Discord with §e/link§7, it takes a minute. No Discord account? Type §e/link none§7.");
             return true;
         }
         if (action == LinkPrompt.Action.SKIP) {

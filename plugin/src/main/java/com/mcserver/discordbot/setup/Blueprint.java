@@ -17,7 +17,8 @@ public final class Blueprint {
     /** Who the Discord server is for. */
     public enum Audience {
         FRIENDS("friends", "👋", "My friends", "A private place for people you know."),
-        COMMUNITY("community", "🌍", "A public server", "Anyone can join. Rules, help, suggestions and a staff area."),
+        COMMUNITY("community", "🌍", "A community", "Anyone can join. Tickets, finding a team, trading and events."),
+        LARGE("large", "🏰", "A larger server", "Everything, with more voice rooms and giveaways."),
         FANS("fans", "🎬", "My viewers", "For a channel or stream. Video news, clips, fan art and chat.");
 
         private final String key;
@@ -42,8 +43,12 @@ public final class Blueprint {
             Set<String> out = new LinkedHashSet<>();
             USES.stream().filter(Use::basic).forEach(use -> out.add(use.key()));
             switch (this) {
-                case FRIENDS -> { }
-                case COMMUNITY -> out.addAll(List.of("help", "events", "modlog"));
+                case FRIENDS -> {
+                    out.remove("tickets");
+                    out.add("memes");
+                }
+                case COMMUNITY -> out.addAll(List.of("memes", "help", "commands", "team", "market", "events", "helpers", "modlog"));
+                case LARGE -> USES.stream().filter(use -> !use.group().equals("Videos")).forEach(use -> out.add(use.key()));
                 case FANS -> out.addAll(List.of("videos", "fanart", "events"));
             }
             return out;

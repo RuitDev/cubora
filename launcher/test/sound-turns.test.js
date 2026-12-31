@@ -91,3 +91,27 @@ test('the player at this computer records in the window', async () => {
   await one.turns.answerHere(2, null);
   assert.equal(one.server.typed.pop(), 'sounds pass 2');
 });
+
+test('somebody records a sound while the game goes on', async () => {
+  const one = world();
+  one.say('wish', '100000001 Korte pig 300');
+  assert.deepEqual(one.server.typed, [], 'waits until the way in is open');
+  one.turns.remote.start = () => {};
+  if (!one.turns.server.listening) await new Promise((resolve) => { one.turns.server.once('listening', resolve); });
+  one.pretend('https://some-words.trycloudflare.com');
+  one.turns.remote.emit('changed');
+  one.turns.remote.emit('changed');
+  assert.equal(one.server.typed.length, 1);
+  const key = new Uint8Array(Buffer.from(/^sounds link 100000001 .*\.(.{43})$/.exec(one.server.typed[0])[1], 'base64url'));
+  const at = `http://127.0.0.1:${one.turns.server.address().port}/record`;
+  const send = (what, bytes = Buffer.alloc(0)) => fetch(at, { method: 'POST', body: lock(Buffer.concat([Buffer.from([what]), bytes]), key) });
+  assert.equal((await send(ASK.look)).status, 200);
+  assert.equal((await send(ASK.sound, Buffer.alloc(8))).status, 200);
+  assert.deepEqual(one.server.made, [['pig', 4, 100000001]]);
+  assert.equal((await send(ASK.look)).status, 403);
+  one.turns.close();
+
+  const closed = world({ friendsRecord: false });
+  closed.say('wish', '100000002 Korte pig 300');
+  assert.deepEqual(closed.server.typed, ['sounds pass 100000002 off']);
+});

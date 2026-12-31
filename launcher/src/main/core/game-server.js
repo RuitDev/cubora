@@ -1074,6 +1074,7 @@ class GameServer extends EventEmitter {
     delete env.CUBORA_TOKEN;
     const token = this.token();
     if (token) env.CUBORA_TOKEN = token;
+    env.CUBORA_SHARED = path.join(this.dataDir, 'shared'); // who linked their Discord on one server is known on the others
     this.server.start({ java: javaPath, args: [...storeFlags(), ...this.arguments()], cwd: this.store.serverDir, env });
     this.turns.touch();
     this.turns.watch();
@@ -1864,6 +1865,7 @@ class GameServer extends EventEmitter {
 
   async connectBot(token) {
     const result = await discord.check(token);
+    result.bot.name = await discord.dress(result.token, result.bot.name);
     this.keepToken(result);
     this.changed();
     return { bot: result.bot, missing: result.missing, restart: this.server.state !== 'stopped' };

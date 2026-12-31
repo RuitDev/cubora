@@ -376,7 +376,7 @@ final class SoundTurns implements Listener {
      * Whether this player sits at the computer the server runs on. Both the connection and the address that was typed
      * have to say so: whoever comes through a tunnel such as playit.gg also arrives from this computer.
      */
-    private static boolean atHome(Player p) {
+    static boolean atHome(Player p) {
         InetSocketAddress from = p.getAddress();
         InetSocketAddress typed = p.getVirtualHost();
         if (from == null || typed == null || !own(from.getAddress())) return false;

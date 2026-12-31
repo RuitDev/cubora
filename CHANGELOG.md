@@ -2,7 +2,25 @@
 
 ## [Unreleased]
 
-- The first start asks for your language, your theme and normal or blocky letters.
+### Setting up
+- **Plain Minecraft** in the setup: a server without extras. Everything can be switched on later.
+- **All on** no longer switches on the panel at the side of the screen.
+- The bot step is one step: paste the token. A bot without a picture gives itself a name, picture, banner and description; one you dressed yourself stays as it is.
+- Discord: choose **Friends**, **Community** or **Larger server**, or pick the parts yourself. The Minecraft connection is always in.
+
+### Discord
+- Whoever linked their account on one of your servers does not do it again on another one with the same bot. Where Minecraft checks accounts it happens by itself; elsewhere the bot asks in a private message.
+- `/link none` is for players without a Discord account. It replaces `/link skip`.
+
+### In the game
+- `/sounds` opens a menu: pick a sound, record it in your browser, and play on. Nothing stops and no game loads the new sound at a bad moment; it comes at the next respawn, or with **Hear it now**. `sounds.anyone` keeps it to operators.
+- Duels: `/q` waits for several kinds of fights at once, and leaves the line again.
+- Hearts can be crafted. `/hearts recipe` shows how, `/hearts settings` changes the recipe and the hearts at the start.
+- Crystal Chaos: the ground can be blown up, there are more buildings, and after a defeat you come back on the ground of the arena.
+- New worlds start in different good places: villages, cherry groves, meadows, beaches.
+
+### First start and translating
+- The first start asks for your language, your theme and normal or blocky titles.
 - Translating is easier to find: send one file to an AI, get your language and your name on the project.
 - A **Star us on GitHub** button in the menu, and the same friendly ask in the game, in Discord and on the phone page.
 - Under the memory slider: how much this computer can spare.

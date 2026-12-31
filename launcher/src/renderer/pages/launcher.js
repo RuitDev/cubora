@@ -52,7 +52,7 @@ function themeChoices(set) {
 }
 
 function fontChoices(set) {
-  return h('div.row.swatches', { role: 'radiogroup', 'aria-label': 'Font' }, [['', 'Normal letters'], ['pixel', 'Blocky letters']].map(([id, name]) => h('button.swatch', {
+  return h('div.row.swatches', { role: 'radiogroup', 'aria-label': 'Font' }, [['', 'Normal big titles'], ['pixel', 'Blocky big titles']].map(([id, name]) => h('button.swatch', {
     id: `font-${id || 'normal'}`, type: 'button', role: 'radio', 'aria-checked': String(app.state.app.font === id), onclick: () => set({ font: id }),
   }, name)));
 }

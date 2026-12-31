@@ -46,8 +46,17 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
     private volatile boolean on;
     private volatile boolean told;
 
+    /** A sound that is played once the pack is loaded. */
+    private record Cue(String event, long until) { }
+
+    /**
+     * Who still has the pack from before a recording made with {@code /sounds}. Loading a pack makes a game stand still for
+     * a moment, so they get it when it shows a loading screen anyway, or when they ask for it.
+     */
+    private final java.util.Set<UUID> later = new java.util.HashSet<>();
+
     /** Who hears the live sound as soon as their game has loaded it, and until when that still makes sense. */
-    private final java.util.Map<UUID, Long> awaiting = new java.util.HashMap<>();
+    private final java.util.Map<UUID, Cue> awaiting = new java.util.HashMap<>();
     private static final long LIVE_WAIT_MS = 60_000;
     private static final String LIVE = "cubora:live";
     /** Everything else a game says about a pack is its last word. */
@@ -61,6 +70,7 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
     /** The worlds where the challenge "Be the sounds" is played now. */
     private java.util.function.Supplier<java.util.Set<String>> challenge = java.util.Set::of;
     private final SoundTurns turns;
+    private final SoundWishes wishes;
 
     public void challenge(java.util.function.Supplier<java.util.Set<String>> worlds) {
         this.challenge = worlds;
@@ -72,11 +82,12 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
 
     /** Gives and takes the pack as people go into and out of the worlds that have the sounds. */
     private void follow() {
+        wishes.tick();
         if (pack == null) return;
         java.util.Set<String> where = only.get();
         for (Player p : Bukkit.getOnlinePlayers()) {
             boolean should = where.isEmpty() || where.contains(p.getWorld().getName());
-            if (should && !given.contains(p.getUniqueId())) give(p);
+            if (should && !later.contains(p.getUniqueId()) && !given.contains(p.getUniqueId())) give(p);
             else if (!should && given.remove(p.getUniqueId())) ServerCompat.removePack(p, ID);
         }
     }
@@ -86,6 +97,7 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
         this.settings = settings;
         this.file = plugin.getDataFolder().toPath().resolve("sounds").resolve("pack.zip");
         this.turns = new SoundTurns(plugin, settings, () -> challenge.get(), () -> pack == null ? java.util.Set.of() : pack.events(), this::sendForTurn);
+        this.wishes = new SoundWishes(plugin, settings, () -> pack == null ? java.util.Set.of() : pack.events(), this::wished);
     }
 
     /** What listens to the game for the challenge. Registered together with this module. */
@@ -96,10 +108,59 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
     /** Reads the changed pack and gives it to everyone; {@code then} hears whose game loads it now. */
     private void sendForTurn(Consumer<java.util.Collection<UUID>> then) {
         SoundPack before = pack;
+        java.util.Set<UUID> behind = java.util.Set.copyOf(later);
         load(problem -> {
             if (problem != null) plugin.getLogger().warning("The sound pack could not be read: " + problem);
             boolean changed = pack != null && (before == null || !pack.path().equals(before.path()));
-            then.accept(problem == null && changed ? List.copyOf(given) : List.of());
+            then.accept(problem != null ? List.of() : changed ? List.copyOf(given) : List.copyOf(behind));
+        });
+    }
+
+    /** Somebody recorded a sound with /sounds. {@code maker} is null when they left meanwhile. */
+    private void wished(Player maker, SoundNames.One sound) {
+        String by = maker == null ? null : maker.getName();
+        load(true, problem -> {
+            if (problem != null || pack == null) {
+                plugin.getLogger().warning("The recorded sound could not be used: " + (problem != null ? problem : "there is no sound pack"));
+                if (maker != null) Msg.err(maker, "That recording could not be used. Try again.");
+                return;
+            }
+            turns.listen();
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (!later.contains(p.getUniqueId())) continue;
+                if (p.getName().equals(by)) {
+                    com.mcserver.discordbot.game.gui.Dialogs.screen("Recorded: " + sound.name())
+                            .text("Everyone gets it by itself at the next respawn, change of world or join. To hear it now, your game loads for a few seconds.")
+                            .button("Hear it now", org.bukkit.Material.LIME_DYE, v -> loadNow(v, sound.event()))
+                            .button("Record another one", org.bukkit.Material.JUKEBOX, wishes::menu)
+                            .open(p);
+                } else p.sendMessage(SoundWishes.hearNow(p, (by == null ? "Somebody" : by) + " made a new sound: " + sound.name() + ". Click to hear it."));
+            }
+        });
+    }
+
+    /** The changed pack for somebody who waits for it. {@code event} is played after, or null. False when they have it. */
+    private boolean loadNow(Player p, String event) {
+        if (!later.remove(p.getUniqueId())) return false;
+        if (event != null) awaiting.put(p.getUniqueId(), new Cue(event, System.currentTimeMillis() + LIVE_WAIT_MS));
+        give(p);
+        return true;
+    }
+
+    @EventHandler
+    public void onRespawn(org.bukkit.event.player.PlayerRespawnEvent event) {
+        soon(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onWorld(org.bukkit.event.player.PlayerChangedWorldEvent event) {
+        soon(event.getPlayer());
+    }
+
+    private void soon(Player p) {
+        if (!later.contains(p.getUniqueId())) return;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (on && p.isOnline()) loadNow(p, null);
         });
     }
 
@@ -122,6 +183,8 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
     public void stop() {
         on = false;
         turns.stop();
+        wishes.stop();
+        later.clear();
         if (watch != null) watch.cancel();
         given.clear();
         awaiting.clear();
@@ -133,6 +196,11 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
 
     /** Reads the file again and gives it to everyone who is online. {@code then} hears what went wrong, or null. */
     private void load(Consumer<String> then) {
+        load(false, then);
+    }
+
+    /** {@code quiet}: nobody's game loads it before it suits them. */
+    private void load(boolean quiet, Consumer<String> then) {
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             SoundPack fresh = null;
             String problem = null;
@@ -145,22 +213,32 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
             String wrong = problem;
             if (plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!on) return;
-                if (wrong == null) use(found);
+                if (wrong == null) use(found, quiet);
                 then.accept(wrong);
             });
         });
     }
 
-    private void use(SoundPack fresh) {
+    private void use(SoundPack fresh, boolean quiet) {
         SoundPack before = pack;
         pack = fresh;
         told = false;
         if (fresh == null) {
+            later.clear();
             if (before != null) for (Player p : Bukkit.getOnlinePlayers()) ServerCompat.removePack(p, ID);
             return;
         }
         // The game stands still for a moment while it loads a pack, so nobody gets the same one twice.
-        if (before != null && fresh.path().equals(before.path())) return;
+        if (before != null && fresh.path().equals(before.path())) {
+            if (!quiet) for (Player p : Bukkit.getOnlinePlayers()) loadNow(p, null);
+            return;
+        }
+        if (quiet) {
+            java.util.Set<String> where = only.get();
+            for (Player p : Bukkit.getOnlinePlayers()) if (where.isEmpty() || where.contains(p.getWorld().getName())) later.add(p.getUniqueId());
+            return;
+        }
+        later.clear();
         given.clear();
         for (Player p : Bukkit.getOnlinePlayers()) give(p);
     }
@@ -212,6 +290,8 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
     @EventHandler
     public void onQuit(org.bukkit.event.player.PlayerQuitEvent event) {
         given.remove(event.getPlayer().getUniqueId());
+        later.remove(event.getPlayer().getUniqueId());
+        wishes.cancel(event.getPlayer());
         turns.left(event.getPlayer());
     }
 
@@ -221,6 +301,7 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
      */
     private void live(Consumer<String> then) {
         SoundPack before = pack;
+        java.util.Set<UUID> behind = java.util.Set.copyOf(later);
         load(problem -> {
             if (problem != null || pack == null) {
                 then.accept("Cubora sounds failed: " + (problem != null ? problem : "there is nothing to play"));
@@ -230,7 +311,7 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
             int count = 0;
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (!given.contains(p.getUniqueId())) continue;
-                if (changed) awaiting.put(p.getUniqueId(), System.currentTimeMillis() + LIVE_WAIT_MS);
+                if (changed || behind.contains(p.getUniqueId())) awaiting.put(p.getUniqueId(), new Cue(LIVE, System.currentTimeMillis() + LIVE_WAIT_MS));
                 else p.playSound(p.getLocation(), LIVE, 1f, 1f);
                 count++;
             }
@@ -242,9 +323,9 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
     public void onStatus(PlayerResourcePackStatusEvent event) {
         if (ServerCompat.isPack(event, ID) && !UNDERWAY.contains(event.getStatus().name())) turns.loaded(event.getPlayer().getUniqueId());
         if (event.getStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED && ServerCompat.isPack(event, ID)) {
-            Long until = awaiting.remove(event.getPlayer().getUniqueId());
-            if (until != null && System.currentTimeMillis() < until) {
-                event.getPlayer().playSound(event.getPlayer().getLocation(), LIVE, 1f, 1f);
+            Cue cue = awaiting.remove(event.getPlayer().getUniqueId());
+            if (cue != null && System.currentTimeMillis() < cue.until()) {
+                event.getPlayer().playSound(event.getPlayer().getLocation(), cue.event(), 1f, 1f);
             }
         }
         if (told || pack == null || event.getStatus() != PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD || !ServerCompat.isPack(event, ID)) return;
@@ -262,11 +343,21 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (sender instanceof Player p && args.length == 1 && args[0].equalsIgnoreCase("open")) {
-            if (!turns.open(p)) Msg.err(p, "It is not your turn.");
+            if (!turns.open(p) && !wishes.open(p)) Msg.err(p, "It is not your turn.");
             return true;
         }
         if (sender instanceof Player p && args.length == 1 && args[0].equalsIgnoreCase("skip")) {
-            if (!turns.skip(p, p.hasPermission(MANAGE))) Msg.err(p, "There is nothing to skip.");
+            if (!wishes.cancel(p) && !turns.skip(p, p.hasPermission(MANAGE))) Msg.err(p, "There is nothing to skip.");
+            return true;
+        }
+        if (sender instanceof Player p && args.length == 1 && args[0].equalsIgnoreCase("load")) {
+            if (!loadNow(p, null)) Msg.info(p, "You have the newest sounds already.");
+            return true;
+        }
+        if (sender instanceof Player p && (args.length == 0 || args[0].equalsIgnoreCase("record"))) {
+            SoundNames.One one = args.length > 1 ? wishes.names().byId(args[1].toLowerCase(java.util.Locale.ROOT)) : null;
+            if (one != null) wishes.begin(p, one);
+            else wishes.menu(p);
             return true;
         }
         if (!sender.hasPermission(MANAGE)) {
@@ -277,14 +368,15 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
             SoundPack now = pack;
             if (now == null) Msg.info(sender, "There are no recorded sounds yet. Record them in the Cubora launcher, on its Sounds page.");
             else Msg.info(sender, "Players get your sounds when they join (" + now.kilobytes() + " KB). /sounds reload sends a changed pack.");
-        } else if (args[0].equalsIgnoreCase("record") && sender instanceof Player p) {
-            // The launcher reads this line and opens its recording page. It only takes plain ids.
-            String sound = args.length > 1 && args[1].matches("[a-z0-9_.-]{1,40}") ? args[1] : "";
-            plugin.getLogger().info("Cubora sounds record: " + p.getName() + " " + sound);
-            Msg.info(sender, "The recording window opens on the computer whose Cubora launcher runs this server. Somewhere else nothing opens.");
         } else if (!(sender instanceof Player) && args.length >= 2 && args[1].matches("[0-9]{1,9}")) {
             int number = Integer.parseInt(args[1]); // what the launcher says during the challenge, see SoundTurns
-            switch (args[0]) {
+            if (SoundWishes.is(number)) switch (args[0]) {
+                case "link" -> wishes.linked(number, args.length > 2 ? args[2] : "");
+                case "made" -> wishes.made(number);
+                case "pass" -> wishes.passed(number, args.length > 2 && args[2].equals("off"));
+                default -> { }
+            }
+            else switch (args[0]) {
                 case "turn" -> turns.answered(number, args.length > 2 && args[2].equals("web"));
                 case "link" -> turns.linked(number, args.length > 2 ? args[2] : "");
                 case "made" -> turns.made(number);
@@ -297,14 +389,17 @@ public final class SoundsModule implements Listener, CommandExecutor, TabComplet
         } else if (args[0].equalsIgnoreCase("live")) {
             live(sender::sendMessage); // the launcher's "say something now"; it reads the answer
         } else {
-            Msg.info(sender, "Usage: /sounds [record|reload|open|skip]");
+            Msg.info(sender, "Usage: /sounds [record|load|open|skip|reload]");
         }
         return true;
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
-        return args.length == 1 ? (sender.hasPermission(MANAGE) ? List.of("record", "reload", "open", "skip") : List.of("open", "skip")).stream().filter(s -> s.startsWith(args[0].toLowerCase(java.util.Locale.ROOT))).toList() : List.of();
+        if (args.length == 2 && args[0].equalsIgnoreCase("record")) {
+            return wishes.names().all().stream().map(SoundNames.One::id).filter(id -> id.startsWith(args[1].toLowerCase(java.util.Locale.ROOT))).toList();
+        }
+        return args.length == 1 ? (sender.hasPermission(MANAGE) ? List.of("record", "load", "open", "skip", "reload") : List.of("record", "load", "open", "skip")).stream().filter(s -> s.startsWith(args[0].toLowerCase(java.util.Locale.ROOT))).toList() : List.of();
     }
 
     // ---- Paper has this in the server, but not in its API

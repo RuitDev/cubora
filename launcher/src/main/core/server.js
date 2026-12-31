@@ -11,7 +11,7 @@ const NAME = '[A-Za-z0-9_.]{1,20}';
 const INFO = /^\[[\d:]+ INFO\]: (.*)$/;
 /* Cubora says that somebody wants to record a sound. From the start of the line, so that chat can't ask. */
 /** The challenge "Be the sounds", see sound-turns.js. */
-const TURN = /^\[Cubora\] Cubora sounds (challenge|turn|drawn|over): ([\w. -]*)$/;
+const TURN = /^\[Cubora\] Cubora sounds (challenge|turn|drawn|wish|over): ([\w. -]*)$/;
 const RECORD = /^\[Cubora\] Cubora sounds record: \w{1,16} ([a-z0-9_.-]*)$/;
 const JOINED = new RegExp(`^(${NAME})\\[/[^\\]]+\\] logged in with entity id `);
 const LEFT = new RegExp(`^(${NAME}) lost connection: `);

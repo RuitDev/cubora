@@ -70,8 +70,8 @@ class LinkPromptTest {
     @Test
     void argumentParsing() {
         assertEquals(LinkPrompt.Action.START, LinkPrompt.parse(new String[0]));
-        assertEquals(LinkPrompt.Action.SKIP, LinkPrompt.parse(new String[] {"skip"}));
-        assertEquals(LinkPrompt.Action.SKIP, LinkPrompt.parse(new String[] {" SKIP "}));
+        assertEquals(LinkPrompt.Action.ASK, LinkPrompt.parse(new String[] {"skip"}));
+        assertEquals(LinkPrompt.Action.SKIP, LinkPrompt.parse(new String[] {" NONE "}));
         assertEquals(LinkPrompt.Action.REDEEM, LinkPrompt.parse(new String[] {"123456"}));
         assertEquals(LinkPrompt.Action.REDEEM, LinkPrompt.parse(new String[] {"skipper"}));
     }

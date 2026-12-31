@@ -37,8 +37,8 @@ commands:
     aliases: [mhelp]
     permission: cubora.help
   link:
-    description: "Link your Minecraft account to Discord (no code = get one, a code from /link in Discord, or skip = stop asking)"
-    usage: /link [code|skip]
+    description: "Link your Minecraft account to Discord (no code = get one, a code from /link in Discord, or none = you have no Discord account)"
+    usage: /link [code|none]
     permission: cubora.link
   incall:
     description: "See who is in a Discord voice call"
@@ -542,7 +542,7 @@ commands:
     permission: cubora.unlocks
   hearts:
     description: "Your hearts, the top list, withdrawing and reviving"
-    usage: "/hearts [player | top | withdraw [n] | revive <player>]"
+    usage: "/hearts [player | top | withdraw | recipe | revive <player> | settings]"
     permission: cubora.hearts
   lives:
     description: "Your lives, and giving one away"
@@ -675,7 +675,7 @@ commands:
     usage: "/troll [player|everyone] [prank|random|stop]"
   sounds:
     description: "The sounds you recorded for this server"
-    usage: "/sounds [record|reload|open|skip]"
+    usage: "/sounds [record [sound]|load|open|skip|reload]"
   login:
     description: "Log in with your password on a server that does not check Minecraft accounts"
     usage: "/login <password>, the first time /register <password>"
@@ -706,6 +706,11 @@ commands:
   duels:
     description: "Duels with a kit: Sword, Axe, UHC, Crystal, Potion, Sumo and more, bridge and fireball duels"
     usage: "/duels [practice | leave | accept <player> | deny <player>]"
+    permission: cubora.arenas
+  q:
+    description: "Wait for several duels and minigames at once: the first one that is ready starts"
+    usage: "/q [all | leave | <game> <game> ...]"
+    aliases: [queue]
     permission: cubora.arenas
   gameevent:
     description: "Server events: tournaments, treasure hunts, goals, bosses and seasons"

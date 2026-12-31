@@ -66,7 +66,7 @@ public final class HelpTopics {
                     of("login", "password", "login"))),
             new Topic("play", "Games and events", "FIREWORK_ROCKET", join(
                     of(null, "games", "parkour", "kiteditor", "leave"),
-                    of("arenas", "arena", "duel", "duels"),
+                    of("arenas", "arena", "duel", "duels", "q"),
                     of("manhunt", "manhunt"),
                     of("twists", "twist"),
                     of("oneblock", "oneblock"),
