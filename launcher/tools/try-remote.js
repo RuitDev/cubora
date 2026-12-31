@@ -4,6 +4,7 @@
 // With an APK of the phone app after it, that app does it too, on the Android that adb sees: node tools/try-remote.js Cubora-Phone.apk
 // Downloads Cloudflare's program, opens a tunnel, leaves the address on ntfy.sh, and then does what a phone does, over the internet.
 const { execFileSync } = require('node:child_process');
+const { Resolver } = require('node:dns/promises');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -42,6 +43,23 @@ async function onScreen(text, seconds = 90) {
   throw new Error(`Not on the screen: ${text}. There was: ${[...seen.matchAll(/text="([^"]+)"/g)].map(([, one]) => one).join(' | ')}`);
 }
 
+/** Opens the box of the last button on the page, which may be half below the screen, or move when an answer comes in. */
+async function lookForUpdate(answer) {
+  for (let tries = 1; ; tries++) {
+    adb('shell', 'input', 'swipe', '160', '400', '160', '150', '200');
+    await sleep(1500);
+    const [x, y] = await onScreen('Look for an update');
+    adb('shell', 'input', 'tap', String(x), String(y));
+    try {
+      await onScreen(answer, 20);
+      return;
+    } catch (error) {
+      console.log(`Tapped at ${x}, ${y}, and no answer came`);
+      if (tries >= 3) throw error;
+    }
+  }
+}
+
 async function tryApp(apk, link) {
   adb('logcat', '-c');
   adb('install', '-r', apk);
@@ -71,13 +89,14 @@ async function tryApp(apk, link) {
     shot('5-my-servers');
     if (/^\d/.test(process.env.VERSION || '')) {
       // The app of a release is newer than every release that is out, so nothing is offered.
-      const [lx, ly] = await onScreen('Look for an update');
-      adb('shell', 'input', 'tap', String(lx), String(ly));
-      await onScreen('You have the newest app');
+      await lookForUpdate('You have the newest app');
       shot('6-newest');
       console.log('The Android app showed a server to play on, and knows that it is the newest');
       return;
     }
+    await lookForUpdate('A new version is ready');
+    const [cx, cy] = await onScreen('Close');
+    adb('shell', 'input', 'tap', String(cx), String(cy));
     // The update: it is offered, asks for the switch, goes on by itself and reads the app from the releases.
     const [ux, uy] = await onScreen('Update');
     adb('shell', 'input', 'tap', String(ux), String(uy));
@@ -97,6 +116,17 @@ async function tryApp(apk, link) {
   }
 }
 
+/** A computer that asks for a new address too early remembers for minutes that there is none (macOS does), so somebody else is asked first. */
+async function known(host) {
+  const names = new Resolver({ timeout: 3000, tries: 1 });
+  names.setServers(['1.1.1.1', '8.8.8.8']);
+  for (let i = 0; i < 30; i++) {
+    if (await names.resolve4(host).catch(() => null)) return;
+    await sleep(2000);
+  }
+  console.log('The new address is not known yet');
+}
+
 async function main() {
   const plain = { protect: (text) => text, reveal: (text) => text };
   const launcher = new Launcher({ dataDir: temporary(), version: '1.0.0', bundledPlugin: 'none', ...plain });
@@ -112,6 +142,7 @@ async function main() {
       await sleep(500);
     }
     console.log(`Ready after ${Math.round((Date.now() - began) / 1000)} s`);
+    await known(new URL(phone.remote.url).hostname);
     const [, secret, beacon] = /#pair=([\w-]+)\.([\w-]+)$/.exec(phone.invite(server.id, 'helper').invites[0].link);
     const computer = new Computer({ beacon });
     let kept = null;
