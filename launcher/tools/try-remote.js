@@ -69,6 +69,15 @@ async function tryApp(apk, link) {
     adb('shell', 'input', 'tap', String(kx), String(ky));
     await onScreen('My servers');
     shot('5-my-servers');
+    if (/^\d/.test(process.env.VERSION || '')) {
+      // The app of a release is newer than every release that is out, so nothing is offered.
+      const [lx, ly] = await onScreen('Look for an update');
+      adb('shell', 'input', 'tap', String(lx), String(ly));
+      await onScreen('You have the newest app');
+      shot('6-newest');
+      console.log('The Android app showed a server to play on, and knows that it is the newest');
+      return;
+    }
     // The update: it is offered, asks for the switch, goes on by itself and reads the app from the releases.
     const [ux, uy] = await onScreen('Update');
     adb('shell', 'input', 'tap', String(ux), String(uy));

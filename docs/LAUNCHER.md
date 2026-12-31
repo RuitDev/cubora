@@ -16,7 +16,7 @@ If your server is at a hosting provider, you don't need the launcher, only the p
 The app is not signed with a paid certificate, so Windows and macOS warn about it. Only go on if you downloaded it from this repository; `launcher-checksums.txt` beside the download has the checksums.
 
 - **Windows:** open the `.exe` you downloaded. At "Windows protected your PC" press **More info**, then **Run anyway**. No such button? See [Smart App Control](#if-smart-app-control-blocks-it).
-- **macOS:** the download is coming soon. When it is there: open the `.dmg` (`arm64` for Apple chips, `x64` for Intel) and drag the app to Applications. If macOS refuses to open it, go to System Settings, Privacy & Security, and press **Open Anyway**.
+- **macOS:** open the `.dmg` (`arm64` for Apple chips, `x64` for Intel) and drag the app to Applications. If macOS refuses to open it, go to System Settings, Privacy & Security, and press **Open Anyway**.
 - **Ubuntu, Debian, Mint:** open the `.deb` you downloaded, or use `sudo apt install ./` and its name.
 - **Other Linux:** make the `.AppImage` executable and open it.
 
