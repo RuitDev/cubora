@@ -9,7 +9,7 @@ const nacl = require('tweetnacl');
 const deck = require('../src/main/core/deck');
 const { Remote, PROGRAMS, topic } = require('../src/main/core/remote');
 const { Launcher } = require('../src/main/core/launcher');
-const { ALLOWED, HELPER, PhoneControl, isNear, open, seal } = require('../src/main/core/phone');
+const { ALLOWED, HELPER, HOST, PhoneControl, isNear, open, seal } = require('../src/main/core/phone');
 
 const temporary = () => fs.mkdtempSync(path.join(os.tmpdir(), 'cubora-phone-'));
 const PAPER = { version: '1.21.11', build: 1 };
@@ -289,6 +289,41 @@ test('from outside: found again under a new address, and an invited helper gets 
     await phone.stop();
   }
   assert.equal(phone.remote, null);
+});
+
+/** Pairs with the secret of an invitation; the answer asks for things as that phone. */
+async function pairWith(url, secret) {
+  const key = nacl.randomBytes(32);
+  const { id } = open(await (await post(`${url}/pair`, { box: seal({ key: Buffer.from(key).toString('base64'), name: 'Friend' }, new Uint8Array(Buffer.from(secret, 'base64url'))) })).text(), key);
+  let last = Date.now() * 1000;
+  return async (action, server, args = []) => open(await (await post(`${url}/do`, { id, box: seal({ number: ++last, action, server, args }, key) })).text(), key);
+}
+
+test('somebody who may only start and stop it gets nothing else, and a changed right counts at once', async () => {
+  const all = await control({ start: () => 'on', stop: () => 'off', backup: () => 'made', command: () => 'typed' });
+  const { phone, server, url } = all;
+  try {
+    phone.remote = { state: 'on', removeAllListeners() {}, stop() {} };
+    server.store.set({ features: [{ id: 'troll', name: 'Pranks' }] });
+    const [invite] = (await phone.inviteFriend(server.id, 'host')).invites;
+    const friend = await pairWith(url, /#pair=([\w-]{43})/.exec(invite.link)[1]);
+    assert.equal((await friend('start', server.id)).value, 'on');
+    for (const [action, ...args] of [['backup'], ['command', 'op Eve'], ['player', 'kick', 'Alma'], ['sayToAll', 'x'], ['pressButton', 'x'], ['setRule', 'pvp', true], ['lines'], ['link', 'modrinth']]) assert.match((await friend(action, server.id, args)).error, /may not do this/, action);
+    const { state } = (await friend('look', server.id, [{}])).value;
+    assert.deepEqual([state.phone.role, state.deck, state.rules, state.worlds], ['host', [], undefined, undefined]);
+    const { id } = phone.info().phones[0];
+    phone.setRole(id, 'helper');
+    assert.equal((await friend('backup', server.id)).value, 'made');
+    phone.setRole(id, 'host');
+    assert.match((await friend('backup', server.id)).error, /may not do this/);
+    assert.throws(() => phone.setRole(id, 'king'), /may do/);
+    phone.remove(id);
+    assert.equal(await friend('start', server.id).catch(() => null), null);
+    for (const name of HOST) assert.ok(['start', 'stop', 'restart', 'stats', 'history'].includes(name), name);
+  } finally {
+    phone.remote = null;
+    await phone.stop();
+  }
 });
 
 test('an invitation ends after a day, and somebody with everything still has one server only', async () => {

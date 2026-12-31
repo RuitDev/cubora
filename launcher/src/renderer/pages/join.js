@@ -164,7 +164,10 @@ function bedrockPanel() {
     running && bedrock.waiting === true && restart('Downloaded. It works after a restart of the server.'),
     running && bedrock.waiting === false && restart('It is switched off after a restart of the server.'),
     running && bedrock.restart && bedrock.waiting === null && restart('Saved. It works after a restart of the server.'),
+    bedrock.refused && h('div.hint.warn.line', h('span', bedrock.refused.newer ? `A phone with a newer Minecraft could not join.${bedrock.refused.to ? ` Your server knows the versions ${bedrock.refused.from} to ${bedrock.refused.to}.` : ''}`
+      : `A phone with an old Minecraft could not join.${bedrock.refused.from ? ` It needs ${bedrock.refused.from} or newer.` : ''}`), bedrock.refused.newer && h('button.primary', { id: 'bedrock-update', disabled: Boolean(busy), onclick: updateBedrock }, 'Update and restart')),
     wanted && !bedrock.coming && [
+      h('p.help', 'The phone does not need the same version as your server. It only has to be up to date: the launcher looks for the newest translator at every start.'),
       bedrockFromAnywhere(port),
       lan && h('p.help', 'On the same Wi-Fi: address ', h('code', lan), ', port ', h('code', port), '.'),
       settings['white-list'] === 'true' && h('p.hint', 'Only people you allow can join. On the Players page, add Bedrock players with a dot before their Xbox name, like .Steve.'),

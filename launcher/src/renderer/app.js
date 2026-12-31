@@ -22,6 +22,7 @@ const PAGES = {
   plugins: { draw: pluginsPage, name: 'Plugins', moddedName: 'Mods', group: 'game', open: readPlugins },
   // Not in the menu: each is opened from the page named under "under".
   kit: { draw: kitPage, name: 'Starter kit', under: 'features', open: readKit },
+  invite: { draw: invitePage, name: 'Invite friends', group: 'friends', open: () => { checkAddress(); readPhone(); } },
   players: { draw: playersPage, name: 'Players', group: 'friends' },
   join: { draw: joinPage, name: 'How friends join', group: 'friends', open: () => { checkAddress(); readTunnels(); } },
   share: { draw: sharePage, name: 'Share', group: 'friends', cubora: true, open: () => { readShared(); readPeople(); readSyncedFolders(); } },
@@ -200,7 +201,7 @@ window.cubora.on('widget', (info) => {
 });
 window.cubora.on('phone', (info) => {
   app.values.phone = info;
-  if (['phone', 'home'].includes(app.page)) render();
+  if (['phone', 'home', 'invite'].includes(app.page)) render();
 });
 window.cubora.on('record', (id) => { if (app.state?.sounds) recordAsked(id); });
 window.cubora.on('sound-turn', showTurn);

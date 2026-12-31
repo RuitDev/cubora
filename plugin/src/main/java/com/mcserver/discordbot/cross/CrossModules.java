@@ -81,6 +81,7 @@ public final class CrossModules {
         r.register(new ModuleDefinition(EVENTSYNC, "Events in Minecraft",
                 "Discord events in game: /events lists them, takes answers and reminds players.", ModuleSide.DISCORD, true, null));
 
+        bool(r, "accounts.require-link", ACCOUNTS, false, "Only players with a linked Discord account may join. Others get a code to send to the bot. Operators always get in.");
         integer(r, "accounts.code-minutes", ACCOUNTS, 5, 1, 30, "Minutes a link code works.");
         integer(r, "accounts.relink-cooldown-hours", ACCOUNTS, 24, 0, 720, "Hours before a linked account can move to another one (0 = no wait).");
 

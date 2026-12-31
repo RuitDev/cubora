@@ -10,6 +10,31 @@
 ### Playing
 - `/cubora lag` finds what makes the server slow, for those at a hosting provider without the launcher.
 
+## [1.0.0-beta.19] - 2027-01-01
+
+A fix for new worlds that stopped the server, inviting friends with rights of their own, and a map of your world in the browser. Still a **beta**: keep backups.
+
+### Friends
+- **Invite friends**, a button on Home and a page of its own: one press copies an invitation with the link, and the page behind the link also shows how to get Cubora and give it a star.
+- You choose what each friend may do: **Only play**, **Start and stop**, **Help** or **Everything**. The launcher checks every press, and you can change or take back a right at any time.
+- **Share** says plainly that whoever runs the server has all of its files. New: **Friends bring back only the world**. With it, operators, who may join, plugins and server settings on your computer stay as you have them.
+- Home and the invitation page say what to do when your computer is off: friends can take turns running the same server.
+
+### New switches
+- **Only linked players may join** (off by default): switch on `accounts.require-link` under **Features**, Linked accounts. Others get a code to send to the Discord bot. Operators always get in.
+- **Web map** (off by default): a switch on the launcher's **Home** page. Anyone with the link can see the map while the server is on, without a domain or router settings.
+
+### Phones and consoles
+- The launcher looks for the newest Geyser, Floodgate and ViaVersion when a server starts, because phones update Minecraft by themselves.
+- When a phone could not join because of its version, Home says so, with a button that updates and restarts.
+
+### Changed
+- Home is shorter: the console and the details for joining fold open.
+
+### Fixed
+- Making a new world could stop the server, most of all on a slower computer: looking for a nice place to start took minutes when that kind of land was far away. It takes seconds now, and gives up in time.
+- With old combat (1.8) on, a spear could jab without a pause, so **Lunge** carried players through the air. Spears now work as in today's Minecraft there too.
+
 ## [1.0.0-beta.18] - 2026-12-31
 
 Vanilla, Cubora or mods as the first choice, modpacks that friends get too, talking with whoever is near you, Lifesteal teams and your own recipes. Still a **beta**: keep backups.

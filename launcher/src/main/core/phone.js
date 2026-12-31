@@ -15,8 +15,8 @@
  * that hands out no files, only locked answers. The page then is the app in phone-app/ at the root of the repository,
  * which keeps the keys and gets the rest of the page from here, locked too.
  *
- * Invited people get a phone that sees one server only, with the role "all" (what the launcher can do with a server) or
- * "helper" (the everyday things, listed in HELPER). Everything is checked here, whatever the page shows.
+ * Invited people get a phone that sees one server only, with the role "all" (what the launcher can do with a server),
+ * "helper" (the everyday things, listed in HELPER) or "host" (only on and off, listed in HOST). Everything is checked here, whatever the page shows.
  */
 
 const crypto = require('node:crypto');
@@ -48,7 +48,7 @@ const LOG_LINES = 300;
 const MAX_INVITES = 10;
 const SAMPLE_MS = 20_000; // for the graphs
 const SAMPLES = 360; // two hours
-const ROLES = ['all', 'helper'];
+const ROLES = ['all', 'helper', 'host'];
 
 const src = path.join(__dirname, '..', '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -96,8 +96,19 @@ const HELPER = new Set([
   'start', 'stop', 'restart', 'kill', 'backup', 'stats', 'history', 'worldLoad', 'head',
   'world', 'readWorlds', 'setRule', 'setInWorld', 'setDifficulty', 'pressButton', 'sayToAll', 'toPlayer', 'manhunt', 'player',
 ]);
+/** Somebody who may only switch it on and off. */
+const HOST = new Set(['start', 'stop', 'restart', 'stats', 'history']);
 /* What of the state a helper gets to see. No addresses, folders, lists of people or settings. */
 const HELPER_SEES = ['version', 'app', 'open', 'id', 'name', 'memoryMb', 'busy', 'server', 'paper', 'loader', 'rules', 'worlds', 'computer', 'deckColours', 'deckIcons', 'deckMax'];
+
+const HOST_SEES = HELPER_SEES.filter((key) => !['rules', 'worlds'].includes(key));
+
+/** Whether somebody with this role may do this. Checked at every press, so a changed role counts at once. */
+function may(role, action, args) {
+  if (role === 'all') return true;
+  if (role === 'host') return HOST.has(action);
+  return role === 'helper' && HELPER.has(action) && (action !== 'player' || args[0] === 'kick');
+}
 
 /** Addresses of a home network and of this computer itself. */
 function isNear(address) {
@@ -209,9 +220,9 @@ class PhoneControl extends EventEmitter {
     return {
       on, url, address, addresses: this.addresses(), problem: this.problem,
       far: { on: far, state: this.remote?.state || 'off', problem: this.remote?.problem || null, step: this.remote?.step || null },
-      phones: phones.map(({ id, name, added, seen, role = 'all', server = null }) => ({ id, name, added, seen, role, only: serverName(server) })),
+      phones: phones.map(({ id, name, added, seen, role = 'all', server = null }) => ({ id, name, added, seen, role, server, only: serverName(server) })),
       pairing: pairing ? { until: this.pairing.until, outside, code: picture(pairing) } : null,
-      invites: this.invites().map(({ id, until, role, server, secret }) => ({ id, until, role, only: serverName(server), link: this.farLink(secret), code: picture(this.farLink(secret)) })),
+      invites: this.invites().map(({ id, until, role, server, secret }) => ({ id, until, role, server, only: serverName(server), link: this.farLink(secret), code: picture(this.farLink(secret)) })),
       servers: this.launcher.installed().map((one) => ({ id: one.id, name: one.store.data.name })),
     };
   }
@@ -373,6 +384,22 @@ class PhoneControl extends EventEmitter {
     return this.info();
   }
 
+  /** The same link, with everything it needs switched on first. */
+  async inviteFriend(server, role) {
+    if (!ROLES.includes(role)) throw new UserError('Choose what they may do.');
+    await this.openForFriends();
+    return this.invite(server, role);
+  }
+
+  /** Changes what an invited phone may do. */
+  setRole(id, role) {
+    if (!ROLES.includes(role)) throw new UserError('Choose what they may do.');
+    if (!this.settings.phones.some((one) => one.id === id && one.server)) throw new UserError('This phone is not in the list any more.');
+    this.save({ phones: this.settings.phones.map((one) => (one.id === id ? { ...one, role } : one)) });
+    this.changed();
+    return this.info();
+  }
+
   /**
    * Says yes to somebody who asked with their launcher: switches on what is needed for the way from outside, and gives
    * them an invitation for this one server. `role` is checked like that of any invitation.
@@ -391,11 +418,15 @@ class PhoneControl extends EventEmitter {
     }
   }
 
-  async give(server, { key, name }, role) {
+  async openForFriends() {
     if (!this.server) await this.set(true);
     if (this.problem) throw new UserError(this.problem);
     if (!this.remote) await this.setFar(true);
     await this.whenFar();
+  }
+
+  async give(server, { key, name }, role) {
+    await this.openForFriends();
     const { hash } = new URL(this.farLink(this.newInvite(server.id, role, name)));
     server.requests.answer(key, { hash });
     this.changed();
@@ -519,17 +550,17 @@ class PhoneControl extends EventEmitter {
 
   async run({ action, server: id, args }, phone) {
     const given = Array.isArray(args) ? args : [];
-    const helper = phone.role === 'helper';
+    const role = phone.role || 'all';
     if (action === 'look') return this.look(phone, id, given[0]);
     if (action === 'page') return this.page(given[0]);
     if (action === 'words') return this.launcher.words();
-    if (action === 'link' && !helper) {
+    if (action === 'link' && role === 'all') {
       if (!Object.hasOwn(this.links, given[0])) throw new UserError('Unknown page.');
       return this.links[given[0]];
     }
     const server = this.serversOf(phone).find((one) => one.id === id);
     if (!server) throw new UserError('This server is not in the launcher any more.');
-    if (helper && (!HELPER.has(action) || (action === 'player' && given[0] !== 'kick'))) throw new UserError('You may not do this. Ask whoever runs the server.');
+    if (!may(role, action, given)) throw new UserError('You may not do this. Ask whoever runs the server.');
     if (action === 'lines') return server.server.lines.slice(-LOG_LINES);
     if (!Object.hasOwn(this.actions, action)) throw new UserError('This only works on the computer.');
     const answer = await this.actions[action](server, ...given);
@@ -546,12 +577,12 @@ class PhoneControl extends EventEmitter {
       ...this.launcher.snapshot(server), canUpdate: false, google: null, visits: [], plays: [], requests: [], thanks: false, computer: os.hostname(),
       deckSteps: deck.STEPS.map((one) => ({ ...one, options: one.options && Object.entries(one.options) })), deckColours: deck.COLOURS, deckIcons: deck.ICONS, deckMax: deck.MAX_STEPS,
     };
-    const helper = phone.role === 'helper';
+    const helper = (phone.role || 'all') !== 'all'; // not everything
     const state = {
-      ...(helper ? forHelper(everything) : everything),
+      ...(helper ? forHelper(everything, phone.role) : everything),
       servers: everything.servers.filter((one) => all.some((mine) => mine.id === one.id)).map((one) => (helper ? { id: one.id, name: one.name, state: one.state, minecraft: one.minecraft } : one)),
       // What a button types is for those who may change it.
-      deck: (server?.deck() || []).map((one) => ({ ...one, onServer: one.steps[0].do === 'server', ...(helper && { steps: [] }) })),
+      deck: (phone.role === 'host' ? [] : server?.deck() || []).map((one) => ({ ...one, onServer: one.steps[0].do === 'server', ...(helper && { steps: [] }) })),
       phone: { role: phone.role || 'all', only: Boolean(phone.server) },
     };
     const now = crypto.createHash('sha1').update(JSON.stringify(state)).digest('base64');
@@ -570,8 +601,8 @@ class PhoneControl extends EventEmitter {
 }
 
 /** The rest is left out, so that something new in the state is not shown to invited people by mistake. */
-function forHelper(state) {
-  const seen = Object.fromEntries(HELPER_SEES.filter((key) => key in state).map((key) => [key, state[key]]));
+function forHelper(state, role) {
+  const seen = Object.fromEntries((role === 'helper' ? HELPER_SEES : HOST_SEES).filter((key) => key in state).map((key) => [key, state[key]]));
   if (!state.open) return seen;
   return {
     ...seen, deckSteps: [], waitingSettings: {},
@@ -653,4 +684,4 @@ function picture(text) {
   return `data:image/svg+xml;base64,${Buffer.from(code.createSvgTag({ cellSize: 4, margin: 16, scalable: true })).toString('base64')}`;
 }
 
-module.exports = { ALLOWED, HELPER, PhoneControl, isNear, open, picture, seal };
+module.exports = { ALLOWED, HELPER, HOST, PhoneControl, isNear, open, picture, seal };

@@ -29,7 +29,7 @@ async function newest(id, minecraft, loader = null) {
   const file = version?.files.find((one) => one.primary) || version?.files[0];
   if (!file || !/\.jar$/i.test(file.filename)) return null;
   return {
-    file: path.basename(file.filename), url: file.url, sha512: file.hashes.sha512, size: file.size,
+    version: version.version_number, file: path.basename(file.filename), url: file.url, sha512: file.hashes.sha512, size: file.size,
     needs: version.dependencies.filter((one) => one.dependency_type === 'required' && one.project_id).map((one) => one.project_id),
   };
 }

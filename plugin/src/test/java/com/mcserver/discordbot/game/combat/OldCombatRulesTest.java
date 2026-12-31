@@ -1,6 +1,8 @@
 package com.mcserver.discordbot.game.combat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -24,5 +26,11 @@ class OldCombatRulesTest {
         assertEquals(8.0, 7 * OldCombatRules.times("DIAMOND_SWORD"), 0.001);
         assertEquals(6.0, 9 * OldCombatRules.times("IRON_AXE"), 0.001);
         for (String same : new String[] {"AIR", "STICK", "DIAMOND_PICKAXE", "TRIDENT", "ODD_SWORD"}) assertEquals(1, OldCombatRules.times(same), same);
+    }
+
+    @Test
+    void onlySpearsKeepTheirPace() {
+        assertTrue(OldCombatRules.keepsPace("IRON_SPEAR"));
+        for (String faster : new String[] {"IRON_SWORD", "AIR", "TRIDENT", ""}) assertFalse(OldCombatRules.keepsPace(faster), faster);
     }
 }
