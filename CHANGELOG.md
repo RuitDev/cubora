@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- The first start asks for your language, your theme and normal or blocky letters.
+- Translating is easier to find: send one file to an AI, get your language and your name on the project.
+- A **Star us on GitHub** button in the menu, and the same friendly ask in the game, in Discord and on the phone page.
+- Under the memory slider: how much this computer can spare.
+
 ### For players without a server
 - New page **Play**: see who is on the servers you join, get a message when somebody comes on, put a server into Minecraft's list with one press, and invite a friend with a link.
 - Copies of your singleplayer worlds, and **Play it with friends** to go on in one on a server.

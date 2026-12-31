@@ -38,6 +38,8 @@ There is no signed version yet.
 
 [Features](#what-is-in-it) · [Guide](docs/LAUNCHER.md) · [Translate](#help-translate-it-takes-one-file) · [Report a problem](https://github.com/RuitDev/cubora/issues) · [Help build it](#help-build-it)
 
+**Like it? [⭐ Star Cubora on GitHub](https://github.com/RuitDev/cubora).** It is free for hosts and players, and a star helps others find it.
+
 <sub>Social</sub><br>
 <a href="https://discord.gg/YEbB3juR5r"><img src="docs/images/discord.svg" width="190" alt="Cubora on Discord"></a>
 <a href="https://www.youtube.com/@getcubora"><img src="docs/images/youtube.svg" width="190" alt="Cubora on YouTube"></a>
@@ -211,7 +213,13 @@ Mix several in one world, or let chance draw a new one every 20 minutes ([guide]
 
 ## Help translate, it takes one file
 
-Download [one file with every English text](translations/en/all.yml), let Claude or another AI translate it into your language, check it and upload it in your browser. [The easy guide](docs/TRANSLATING.md) has the prompt to copy. No programming.
+**Send one file to Claude, get Cubora in your language, and your name on GitHub.** No programming, and no experience with GitHub needed.
+
+1. Download [the one file with every English text](translations/en/all.yml) (the **Download raw file** arrow).
+2. Attach it to Claude or another AI with [the prompt from the guide](docs/TRANSLATING.md), then check the result.
+3. Make a free [GitHub account](https://github.com/signup), open [the upload page](https://github.com/RuitDev/cubora/upload/main/translations), drag in a folder named after your language code (such as `hu` or `de`) with the file in it, and press **Propose changes**, then **Create pull request**.
+
+When it is accepted, your GitHub name is listed among the project's contributors and in [the list of translators](translations/README.md). [The full guide](docs/TRANSLATING.md).
 
 ## Send in a world
 

@@ -219,7 +219,7 @@ class Launcher extends EventEmitter {
   preferences() {
     const saved = this.store.data.app || {};
     const language = this.languages.some((one) => one.id === saved.language) ? saved.language : null; // null: not chosen yet
-    return { theme: themes.theme(saved.theme).id, accent: ACCENT.test(saved.accent) ? saved.accent : '', language, tray: saved.tray === true, friendsRecord: saved.friendsRecord !== false, liveKey: LIVE_KEYS.includes(saved.liveKey) ? saved.liveKey : '' };
+    return { theme: themes.theme(saved.theme).id, accent: ACCENT.test(saved.accent) ? saved.accent : '', language, tray: saved.tray === true, friendsRecord: saved.friendsRecord !== false, liveKey: LIVE_KEYS.includes(saved.liveKey) ? saved.liveKey : '', font: saved.font === 'pixel' ? 'pixel' : '' };
   }
 
   setPreferences(changes) {
@@ -235,6 +235,10 @@ class Launcher extends EventEmitter {
     if (changes?.theme !== undefined) {
       if (!themes.THEMES.some((one) => one.id === changes.theme)) throw new UserError('Unknown theme.');
       next.theme = changes.theme;
+    }
+    if (changes?.font !== undefined) {
+      if (!['', 'pixel'].includes(changes.font)) throw new UserError('Unknown font.');
+      next.font = changes.font;
     }
     if (changes?.language !== undefined) {
       if (!this.languages.some((one) => one.id === changes.language)) throw new UserError('Unknown language.');

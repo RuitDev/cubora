@@ -21,7 +21,7 @@ import java.util.Map;
  */
 public final class Promo implements CommandExecutor, Listener {
 
-    public static final String MADE_WITH = "Made with Cubora: github.com/RuitDev/cubora";
+    public static final String MADE_WITH = "Made with Cubora. Like it? Star it: github.com/RuitDev/cubora";
 
     private static final Map<String, String> LINKS = Map.of(
             "youtube", "https://www.youtube.com/@getcubora",
@@ -35,6 +35,7 @@ public final class Promo implements CommandExecutor, Listener {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         sender.sendMessage(line("Cubora on " + command.getName() + ": ", LINKS.get(command.getName())));
+        if (command.getName().equals("github")) sender.sendMessage(Component.text("Like Cubora? A star helps others find it.", NamedTextColor.YELLOW));
         return true;
     }
 
@@ -47,6 +48,6 @@ public final class Promo implements CommandExecutor, Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         // Another plugin that writes under the player list keeps its own text.
-        if (player.playerListFooter() == null) player.sendPlayerListFooter(line("Made with Cubora ", "github.com/RuitDev/cubora"));
+        if (player.playerListFooter() == null) player.sendPlayerListFooter(line("Made with Cubora. Like it? Star it: ", "github.com/RuitDev/cubora"));
     }
 }

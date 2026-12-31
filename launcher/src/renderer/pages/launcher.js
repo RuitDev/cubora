@@ -44,15 +44,26 @@ function accentPicker(accent, set) {
       h('label.swatch', 'Your own', h('input', { id: 'accent-own', type: 'color', value: accent || '#7ccb57', onchange: (e) => set({ accent: e.target.value }) }))));
 }
 
+function themeChoices(set) {
+  const { app: preferences, themes } = app.state;
+  return h('div.row.swatches', { role: 'radiogroup', 'aria-label': 'Theme' }, themes.map((one) => h('button.swatch', {
+    id: `theme-${one.id}`, type: 'button', role: 'radio', 'aria-checked': String(one.id === preferences.theme), onclick: () => set({ theme: one.id }),
+  }, one.name)));
+}
+
+function fontChoices(set) {
+  return h('div.row.swatches', { role: 'radiogroup', 'aria-label': 'Font' }, [['', 'Normal letters'], ['pixel', 'Blocky letters']].map(([id, name]) => h('button.swatch', {
+    id: `font-${id || 'normal'}`, type: 'button', role: 'radio', 'aria-checked': String(app.state.app.font === id), onclick: () => set({ font: id }),
+  }, name)));
+}
+
 function launcherPage() {
-  const { app: preferences, themes, version, canUpdate } = app.state;
+  const { app: preferences, version, canUpdate } = app.state;
   const set = (changes) => act(null, () => call('setPreferences', changes));
   return h('section', head('Launcher', !app.state.open && h('button', { id: 'back', onclick: () => go(startPage()) }, 'Back')),
     h('div.panel', h('h2', 'Language'), languageChoices(), translateNote()),
     h('div.panel', h('h2', 'Theme'),
-      h('div.row.swatches', { role: 'radiogroup', 'aria-label': 'Theme' }, themes.map((one) => h('button.swatch', {
-        id: `theme-${one.id}`, type: 'button', role: 'radio', 'aria-checked': String(one.id === preferences.theme), onclick: () => set({ theme: one.id }),
-      }, one.name))),
+      themeChoices(set), fontChoices(set),
       accentPicker(preferences.accent, set)),
     h('div.panel.line', h('strong', 'Helper for a first server'),
       h('button', { id: 'guide-again', onclick: () => { saveGuide({ off: false, seen: [], open: null }); go(app.state.open ? 'home' : startPage()); } }, 'Show it again')),

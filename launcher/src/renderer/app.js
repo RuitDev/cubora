@@ -104,6 +104,7 @@ function drawNav() {
     Object.entries(MENU_PARTS).map(part),
     item(['play', PAGES.play], '.top'),
     item(['launcher', PAGES.launcher], '.top'),
+    h('button.top.star', { id: 'nav-star', onclick: (event) => act(event, () => call('openLink', 'project')) }, h('span.name', '★ Star us on GitHub')),
     h('p.state', { className: `state ${stateClass(server)}` }, h('i.dot'), stateName(server)),
   ].flat(3).filter(Boolean));
   if (focused) $(focused)?.focus({ preventScroll: true });
@@ -127,9 +128,10 @@ function paintAccent(accent) {
 function render(fresh = false) {
   if (!app.state) return;
   document.documentElement.dataset.theme = app.state.app.theme;
+  document.documentElement.dataset.font = app.state.app.font;
   paintAccent(app.state.app.accent);
-  // Until a language is chosen, that is the only page. With one language there is nothing to choose.
-  if (!app.state.app.language && app.state.languages.length > 1) app.page = 'language';
+  // The first start: language, theme and letters, before anything else.
+  if (!app.state.app.language) app.page = 'language';
   document.documentElement.lang = (app.state.app.language || 'en').replace('_', '-');
   const current = PAGES[app.page];
   if (current.name && !current.anywhere && !app.state.open) app.page = startPage();

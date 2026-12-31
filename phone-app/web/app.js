@@ -105,7 +105,9 @@ function home(problem) {
   }
   const tab = (id, name) => h('button', { id: `tab-${id}`, role: 'tab', ariaSelected: String(part === id), onclick: () => part !== id && turn(id) }, name);
   const tabs = h('div.tabs', { role: 'tablist' }, tab('play', 'Play'), tab('control', 'Control'));
-  show(tabs, part === 'play' ? playPart() : controlPart(problem), android && getApp(), !installed && installHint(),
+  show(tabs, part === 'play' ? playPart() : controlPart(problem),
+    h('p.small', {}, h('a', { href: PROJECT.split('#')[0], target: '_blank', rel: 'noopener' }, '★ Like Cubora? Star it on GitHub')),
+    android && getApp(), !installed && installHint(),
     inApp && h('button', { id: 'update', onclick: () => lookForUpdate() }, 'Look for an update'));
   if (part === 'play') lookAtAll();
 }
