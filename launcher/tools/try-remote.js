@@ -63,8 +63,8 @@ async function tryApp(apk, link) {
 
     // For players: a link with a server, asked over the internet.
     adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', 'cubora://play/demo.mcstatus.io~Demo', 'io.github.botikaolife.cubora');
-    const [kx, ky] = await onScreen('Keep it, to see who is on');
     await onScreen('Copy the address');
+    const [kx, ky] = await onScreen('Keep it, to see who is on'); // only now, because the answer above moves it down
     shot('4-play-link');
     adb('shell', 'input', 'tap', String(kx), String(ky));
     await onScreen('My servers');

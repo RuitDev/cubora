@@ -60,7 +60,7 @@ iframe { display: block; width: 100%; height: 100dvh; border: 0; }
 .play > strong { font-size: 18px; }
 .play.on .now { color: var(--grass); }
 .play .who { color: var(--text); }
-.play .join { margin-top: 8px; }
+.play .join { margin-top: 8px; min-height: 48px; }
 .play .join > * { flex: 1; text-align: center; }
 main a:not(.button) { color: var(--grass); }
 #update-bar { position: fixed; z-index: 2; inset: 0 0 auto; height: 56px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--raised); border-bottom: 1px solid var(--edge); font-size: 14px; }
