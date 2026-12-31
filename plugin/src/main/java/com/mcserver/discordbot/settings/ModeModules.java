@@ -38,6 +38,7 @@ public final class ModeModules {
         bool(r, "hearts.craft", true, "Players can craft a heart: /hearts recipe.");
         r.define(SettingDefinition.string("hearts.recipe", "hearts", "TOTEM_OF_UNDYING,DIAMOND_BLOCK,TOTEM_OF_UNDYING,DIAMOND_BLOCK,HEART_OF_THE_SEA,DIAMOND_BLOCK,TOTEM_OF_UNDYING,DIAMOND_BLOCK,TOTEM_OF_UNDYING", 500, null,
                 "The nine places of the crafting table for a heart, comma separated. Easier with items to click: /hearts settings."));
+        bool(r, "hearts.teams", true, "Lifesteal teams: teammates take no hearts from each other and can give each other one (needs the teams feature).");
         bool(r, "hearts.revive", true, "Players can revive an eliminated player by giving up hearts.");
         integer(r, "hearts.revive-cost", 2, 1, 50, "Hearts it costs to revive someone.");
         integer(r, "hearts.revive-hearts", 3, 1, 50, "Hearts a revived player returns with.");

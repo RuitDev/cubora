@@ -14,7 +14,8 @@
     {"id":"rtp","name":"Random teleport","text":"Start somewhere new, far from the others: /rtp."},
     {"id":"warps","name":"Warps","text":"Places you choose that everyone can go to: /warp."},
     {"id":"backpacks","name":"Double ender chest","text":"An ender chest with twice the room: /enderchest."},
-    {"id":"workstations","name":"Workstation commands","text":"Craft, smith and repair anywhere: /craft, /anvil, /smithing."}
+    {"id":"workstations","name":"Workstation commands","text":"Craft, smith and repair anywhere: /craft, /anvil, /smithing."},
+    {"id":"recipes","name":"Custom recipes","text":"Make your own crafting recipes by clicking: /recipes."}
   ]},
   {"id":"money","name":"Economy","text":"Earn money, trade with each other and open shops.", "features": [
     {"id":"economy","name":"Economy (money)","text":"Everyone has a balance and can pay others: /balance."},

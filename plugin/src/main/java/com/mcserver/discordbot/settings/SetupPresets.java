@@ -30,7 +30,7 @@ public final class SetupPresets {
                     Set.of("homes", "warps", "spawn", "tpa", "rtp", "economy", "trade", "kits", "stats", "moderation", "activity", "announcements", "protection",
                             "adminutils", "social", "mail", "chat", "chatfilter", "visuals", "staff", "reports", "appeals", "mainrules", "levels", "claims", "blocklog",
                             "rewards", "banknotes", "shop", "bounties", "bank", "auction", "jobs", "quests", "achievements",
-                            "seasons", "crates", "backpacks", "workstations", "panel", "combatlog", "friends", "parties", "clans", "groups", "chestshops", "hub", "arenas", "gameevents",
+                            "seasons", "crates", "backpacks", "workstations", "recipes", "panel", "combatlog", "friends", "parties", "clans", "groups", "chestshops", "hub", "arenas", "gameevents",
                             "bundles", "menus", "automation", "customcommands",
                             "health", "backups", "security", "joinguard", "privacy")),
             new Preset("essentials", "Essentials",

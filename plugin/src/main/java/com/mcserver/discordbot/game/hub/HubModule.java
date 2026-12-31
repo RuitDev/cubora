@@ -640,7 +640,7 @@ public final class HubModule implements CommandExecutor, TabCompleter {
 
     /** The one in the hub. A world of its own takes its place. */
     private boolean lobbyParkour() {
-        return plate != null && settings.getBoolean("hub.parkour") && !open("endless");
+        return plate != null && settings.getBoolean("hub.parkour") && !open("parkour") && !open("endless");
     }
 
     private boolean shows(HubNpc n) {

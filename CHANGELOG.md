@@ -8,6 +8,11 @@
 - **Mods**: a server for your own Fabric, NeoForge or Forge mods, from files or from Modrinth. Cubora's features and the Discord bot do not work on it, and the setup says so.
 - One world or several is a page of its own now, with a picture of where players go.
 
+### Playing
+- **Lifesteal teams**: teammates take no hearts from each other, `/hearts give` passes one on, and `/hearts teams` shows which team has the most. A new Lifesteal world has teams on.
+- **Custom recipes** (off at first): staff make crafting recipes by clicking in `/recipes`, also for a renamed or enchanted item, and players look them up there.
+- **Endless Parkour** is a part of **Parkour** now and no longer a mode of its own. A server that has one of the two gets the other.
+
 ## [1.0.0-beta.17] - 2026-12-31
 
 A page for players without a server, plain Minecraft in the setup, and moving a server you already have. Everything since beta 14 is in it. Still a **beta**: keep backups.
