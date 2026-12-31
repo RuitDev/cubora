@@ -532,7 +532,9 @@ class PhoneControl extends EventEmitter {
     if (helper && (!HELPER.has(action) || (action === 'player' && given[0] !== 'kick'))) throw new UserError('You may not do this. Ask whoever runs the server.');
     if (action === 'lines') return server.server.lines.slice(-LOG_LINES);
     if (!Object.hasOwn(this.actions, action)) throw new UserError('This only works on the computer.');
-    return this.actions[action](server, ...given);
+    const answer = await this.actions[action](server, ...given);
+    server.note?.(phone.name || 'Phone', action, given);
+    return answer;
   }
 
   /** Everything the page draws, asked every moment. Sent only when it is not what the phone already has. */

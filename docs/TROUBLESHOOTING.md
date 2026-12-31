@@ -16,7 +16,7 @@ Start with `/cubora check`. It works in the console too, and on Discord as `/ops
 | Another plugin shows wrong money | `/integrations` says whose money is used. See `vault.prefer` |
 | `%cubora_...%` stays as it is | Switch `placeholders` on; check the name in [INTEGRATIONS.md](INTEGRATIONS.md) |
 | A setting in `config.yml` does nothing | `/settings` wins over the file. `/settings reset <name>` goes back to the file |
-| The server is slow | `/health`, then try with single modules switched off. Block history and logs write the most |
+| The server is slow | `/cubora lag` watches it for ten seconds and says what takes the time (in the launcher: **Problems and lag**). `/health`, then try with single modules switched off. Block history and logs write the most |
 
 ## Asking for help
 

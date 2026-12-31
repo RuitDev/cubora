@@ -589,3 +589,29 @@ nav button.star { color: var(--amber); }
 
 /* Mods of a server on the Play page: a line of its own under the rest. */
 .play-card > .line.wide { flex: 1 0 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; padding-top: 12px; border-top: 1px solid var(--edge); }
+
+/* Files, problems and lag, history */
+.grow { flex: 1; min-width: 180px; }
+.editor { flex: 1; min-height: 320px; white-space: pre; resize: none; background: var(--log); font-size: 13px; line-height: 1.55; tab-size: 2; }
+.file-name { overflow-wrap: anywhere; }
+.crumbs { gap: 6px; }
+.files li { padding: 2px 0; }
+.files .file { flex: 1; min-width: 0; display: grid; grid-template-columns: 24px 1fr 80px 170px; gap: 8px; align-items: center; text-align: left; border: 0; background: none; padding: 7px 6px; }
+.files .file:hover { background: var(--selected); }
+.files .file .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.files li > .row { flex: none; flex-wrap: nowrap; gap: 2px; }
+.group-name { padding: 14px 0 6px; font-size: 15px; }
+.panel.lines > .group-name { margin: 0; }
+.lag-good { color: var(--grass); }
+.lag-hiccups, strong.warn { color: var(--amber); }
+.lag-slow, strong.error { color: var(--red); }
+.bars { display: grid; grid-template-columns: minmax(140px, auto) 1fr 70px; gap: 6px 14px; align-items: center; }
+.bar { height: 10px; border-radius: 5px; background: var(--ground); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--grass); }
+.log-text { font-size: 13px; overflow-wrap: anywhere; user-select: text; }
+.log .found { cursor: pointer; }
+.log .found:hover { background: var(--selected); }
+.log .around { margin: 4px 0 8px 12px; padding-left: 10px; border-left: 2px solid var(--edge-strong); }
+.log.preview { max-height: 320px; font-size: 12px; }
+.event { display: grid; grid-template-columns: 52px 32px 1fr; gap: 10px; align-items: center; padding: 6px 0; }
+.event code { margin-left: 6px; overflow-wrap: anywhere; user-select: text; }

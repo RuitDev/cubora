@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { UserError } = require('./net');
 
-const PARTS = ['server', 'backups'];
+const PARTS = ['server', 'backups', 'launcher-data'];
 const WORD = 'delete';
 
 const windows = process.platform === 'win32';

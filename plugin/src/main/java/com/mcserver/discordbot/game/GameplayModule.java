@@ -1,6 +1,7 @@
 package com.mcserver.discordbot.game;
 
 import com.mcserver.discordbot.db.Database;
+import com.mcserver.discordbot.game.ops.LagFinder;
 import com.mcserver.discordbot.game.ops.LoadReport;
 import com.mcserver.discordbot.game.announce.AnnounceCommand;
 import com.mcserver.discordbot.game.announce.AnnounceRuntime;
@@ -162,6 +163,7 @@ public final class GameplayModule {
     private final com.mcserver.discordbot.game.hook.Outside outside = new com.mcserver.discordbot.game.hook.Outside();
     private com.mcserver.discordbot.game.lang.LanguageModule language;
     private com.mcserver.discordbot.game.doctor.Doctor doctor;
+    private LagFinder lagFinder;
 
     /** What the cross-platform modules (Discord side) use of the gameplay systems. Null until {@link #enable} finished. */
     private Services services;
@@ -1134,8 +1136,13 @@ public final class GameplayModule {
                 doctor.report(sender);
             } else if (args.length == 1 && args[0].equalsIgnoreCase("load")) {
                 LoadReport.send(sender, worlds::displayName);
+            } else if (args.length >= 1 && args[0].equalsIgnoreCase("lag")) {
+                if (lagFinder == null) lagFinder = new LagFinder(plugin, worlds::displayName);
+                lagFinder.start(sender, args.length > 1 && args[1].equalsIgnoreCase("json"));
+            } else if (args.length >= 1 && args[0].equalsIgnoreCase("history") && sender instanceof org.bukkit.command.ConsoleCommandSender) {
+                AuditCommand.sendAll(plugin, db, sender); // for the launcher; in the game it is /audit
             } else {
-                Msg.info(sender, "Usage: /cubora <reload|check|report|load|about>");
+                Msg.info(sender, "Usage: /cubora <reload|check|report|load|lag|about>");
             }
             return true;
         }
@@ -1143,7 +1150,7 @@ public final class GameplayModule {
         @Override
         public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
             return args.length == 1 ? com.mcserver.discordbot.game.util.Lookup.matching(
-                    sender.hasPermission("cubora.admin") ? List.of("reload", "check", "report", "load", "about") : List.of("about"), args) : List.of();
+                    sender.hasPermission("cubora.admin") ? List.of("reload", "check", "report", "load", "lag", "about") : List.of("about"), args) : List.of();
         }
     }
 }

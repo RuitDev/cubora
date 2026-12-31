@@ -15,6 +15,8 @@ const bedrock = require('./core/bedrock');
 const community = require('./core/community');
 const computer = require('./core/computer');
 const setups = require('./core/setups');
+const configForm = require('./core/config-form');
+const serverFiles = require('./core/server-files');
 const ownWorld = require('./core/own-world');
 const loaders = require('./core/loaders');
 const paper = require('./core/paper');
@@ -199,6 +201,29 @@ const forServer = {
   stats: (server) => server.stats(),
   worldLoad: (server) => server.worldLoad(),
   developerInfo: (server) => server.developerInfo(),
+  listFiles: (server, folder) => server.listFiles(String(folder)),
+  readFile: (server, file) => server.readFile(String(file)),
+  readOldFile: (server, file, at) => server.readOldFile(String(file), Number(at)),
+  writeFile: (server, file, text, changed) => server.writeFile(String(file), text, changed === null ? null : Number(changed)),
+  makeFolder: (server, folder, name) => server.makeFolder(String(folder), name),
+  renameFile: (server, file, name) => server.renameFile(String(file), name),
+  removeFile: async (server, file) => {
+    const target = server.fileToRemove(String(file));
+    try {
+      await shell.trashItem(target);
+    } catch {
+      throw new UserError('It could not be moved to the bin. Perhaps another program is using it.');
+    }
+    server.filesChanged();
+  },
+  addFiles: (server, folder, files) => server.addFiles(String(folder), Array.isArray(files) ? files.slice(0, 100).map(String) : []),
+  showFile: (server, file) => { shell.showItemInFolder(serverFiles.inside(server.store.serverDir, file)); },
+  listLogs: (server) => server.listLogs(),
+  searchLogs: (server, wanted) => server.searchLogs(wanted || {}),
+  logAround: (server, name, line) => server.logAround(String(name), Number(line)),
+  logProblems: (server) => server.logProblems(),
+  findLag: (server) => server.findLag(),
+  readHistory: (server, wanted) => server.readHistory(wanted || {}),
   setBotPlace: (server, guild, channel) => server.setBotPlace(String(guild), channel ? String(channel) : null),
   setChatCommands: (server, on) => server.setChatCommands(on === true),
   plugins: (server) => server.plugins(),
@@ -232,7 +257,12 @@ async function packed(work) {
 }
 
 const actions = {
-  ...Object.fromEntries(Object.entries(forServer).map(([name, run]) => [name, (...args) => run(launcher.current, ...args)])),
+  ...Object.fromEntries(Object.entries(forServer).map(([name, run]) => [name, async (...args) => {
+    const server = launcher.current;
+    const answer = await run(server, ...args);
+    server.note('', name, args); // to the history of the server
+    return answer;
+  }])),
 
   state: () => launcher.snapshot(),
   lines: () => launcher.opened?.server.lines || [],
@@ -511,7 +541,27 @@ const actions = {
     if (problem) throw new UserError(problem);
   },
   copy: (text) => clipboard.writeText(String(text).slice(0, 4000)),
-  copyReport: () => clipboard.writeText(launcher.current.report()),
+  copyReport: async () => {
+    const text = await launcher.current.report();
+    clipboard.writeText(text);
+    return text;
+  },
+  async saveReport() {
+    const text = await launcher.current.report();
+    const file = await askWhere('Save the report', 'cubora-report.txt', 'Text');
+    if (file) fs.writeFileSync(file, text);
+    return file;
+  },
+  changeField: (file, text, line, value) => {
+    const next = configForm.change(String(file), String(text), Number(line), value);
+    return { text: next, fields: configForm.fields(file, next) };
+  },
+  fieldsOf: (file, text) => configForm.fields(String(file), String(text)),
+  checkText: (file, text) => configForm.problem(String(file), String(text)),
+  async chooseFiles() {
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: t('Files to add'), properties: ['openFile', 'multiSelections'] });
+    return canceled ? [] : filePaths;
+  },
   inviteSetupBot: (smaller) => shell.openExternal(launcher.setupInvite(smaller === true)),
   openLink(name) {
     const bot = launcher.opened?.store.data.bot?.id;

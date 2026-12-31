@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Launcher
+- **Files**: look around in the server's folder and change its files. Settings files (`.yml`, `.properties`, `.toml`) open as a simple form with switches, or as text. The launcher warns about mistakes before it saves and keeps the last ten versions of every file. You can also add, rename and delete files.
+- **Problems and lag**: **Find the lag** watches the server for ten seconds and says which plugin, or which part of Minecraft, takes the time, where the crowded places are and what to do. The same page counts what goes wrong often, searches the logs of all days, and copies a report for someone who helps with one button.
+- **History**: who joined, for how long, who left, and which commands staff used, as far back as the logs go. What is changed in the launcher or on a paired phone is in it too. Passwords and private messages are left out.
+
+### Playing
+- `/cubora lag` finds what makes the server slow, for those at a hosting provider without the launcher.
+
 ## [1.0.0-beta.18] - 2026-12-31
 
 Vanilla, Cubora or mods as the first choice, modpacks that friends get too, talking with whoever is near you, Lifesteal teams and your own recipes. Still a **beta**: keep backups.

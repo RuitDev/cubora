@@ -55,7 +55,7 @@ Extra worlds are made at the first start, which then takes some minutes.
 
 **The Owner rank:** with **Ranks** switched on (the `groups` feature), the player who runs the server is shown as `[Owner]` in the player list and in chat. It only shows who you are; what you may do comes from being operator. The server knows you by `/settings set groups.owner <your name>`, which you can also type yourself in the console, without the `/`. `/group take <name> owner` takes it away again.
 
-The menu has **Home** on top, then three parts that fold open and closed: **Game** (Worlds, Features, Plugins, Own sounds, Discord bot), **Friends** (Players, How friends join, Share) and **Server** (Console, Backups, Server settings with the updates, Phone control). The starter kit opens from the Features page.
+The menu has **Home** on top, then three parts that fold open and closed: **Game** (Worlds, Features, Plugins, Own sounds, Discord bot), **Friends** (Players, How friends join, Share) and **Server** (Console, Files, Problems and lag, History, Backups, Server settings with the updates, Phone control). The starter kit opens from the Features page.
 
 While players are on, **What each world costs** on the Worlds page shows for every world the players, loaded chunks, creatures and items, and who has the most around them. The percentages are an estimate, as Minecraft does not measure worlds or players.
 
@@ -215,6 +215,19 @@ The **Home** page says in plain words what happened, such as too little memory, 
 ## Several servers
 
 With one server, the launcher opens it at once. With several it asks which one. **All servers**, at the top of the menu, brings you back to the list. Servers can be on at the same time if each has its own port under Server settings. **Take off** on that page removes a server from the list and leaves its folder alone.
+
+## Files, problems and history
+
+**Files** shows the folder of the server. A settings file opens as a form (**Simple**) or as text; both change the same file, and comments stay. Changes count after a restart. The ten versions before the last save are under **Older versions**. What you delete goes to the bin of your computer. While the server is on, only text files can be renamed or deleted.
+
+**Problems and lag**:
+
+- **Find the lag** needs a running server with Cubora. Press it while it lags. It measures for ten seconds, or longer when the server is slow, and shows how much of a tick (50 ms) each plugin and each part of Minecraft takes. The numbers come from looking many times a second, so they are close, not exact.
+- **What went wrong lately** counts the warnings and errors of the last five logs.
+- **Search the logs** looks through up to 60 logs, also the packed ones of earlier days.
+- **Report a problem** copies versions, plugins, frequent problems and the end of the console. Passwords, addresses and chat are left out, player names are not.
+
+**History** reads the logs, so it goes back as far as they do. On a server with mods the logs do not say which commands players typed, only what operators changed. What is done in the launcher or on a phone is kept in `launcher-data/history.jsonl` beside the server.
 
 ## Looks and the Developer page
 

@@ -151,6 +151,7 @@
   "desktopName": "cubora-launcher.desktop",
   "dependencies": {
     "electron-updater": "6.8.11",
+    "js-yaml": "4.3.3",
     "koffi": "^3.5.1",
     "qrcode-generator": "2.0.4",
     "tweetnacl": "1.0.3",
