@@ -434,7 +434,7 @@ public final class ModuleGuide {
                     List.of("cubora.sounds"),
                     List.of(),
                     List.of(),
-                    "Record sounds on the Sounds page of the Cubora launcher. They are kept in plugins/Cubora/sounds, and players download them through the Minecraft port when they join, if they agree. /sounds reload sends a changed pack.")),
+                    "Type /sounds in the game, or open the Sounds page of the Cubora launcher. The recordings are kept in plugins/Cubora/sounds, and players download them through the Minecraft port when they join, if they agree. /sounds reload sends a changed pack.")),
             Map.entry("login", new Guide("login",
                     List.of(),
                     List.of("cubora.login.code"),

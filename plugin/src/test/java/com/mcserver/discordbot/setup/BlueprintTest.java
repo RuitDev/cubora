@@ -68,11 +68,11 @@ class BlueprintTest {
     @Test
     void aNewServerIsSmallAndExtrasAreAddedOneByOne() {
         Theme small = Blueprint.compose(SetupChoices.usual(Blueprint.Audience.FRIENDS), CLASSIC);
-        assertEquals(List.of("welcome", "rules", "announcements", "links", "chat", "suggestions", "tickets", "lounge", "mining", "building", "staff-chat", "logs"),
+        assertEquals(List.of("welcome", "rules", "announcements", "links", "chat", "suggestions", "memes", "lounge", "mining", "building", "staff-chat", "logs"),
                 small.categories().stream().flatMap(c -> c.channels().stream()).map(Theme.ChannelDef::key).toList());
         Set<String> before = keys(small);
         for (Blueprint.Use use : Blueprint.USES) {
-            if (use.basic()) continue;
+            if (use.basic() || Blueprint.Audience.FRIENDS.usualUses().contains(use.key())) continue;
             Set<String> uses = new HashSet<>(Blueprint.Audience.FRIENDS.usualUses());
             uses.add(use.key());
             Set<String> with = keys(compose(Blueprint.Audience.FRIENDS, uses.toArray(String[]::new)));

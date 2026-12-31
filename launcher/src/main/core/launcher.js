@@ -535,7 +535,9 @@ class Launcher extends EventEmitter {
 
   /** Checks a token for the server that is being set up. */
   async prepareBot(token) {
-    this.setupBot = await discord.check(token);
+    const checked = await discord.check(token);
+    checked.bot.name = await discord.dress(checked.token, checked.bot.name);
+    this.setupBot = checked;
     return { bot: this.setupBot.bot, missing: this.setupBot.missing };
   }
 

@@ -146,9 +146,11 @@ public final class Lobbies {
     public static final int CHAOS_RADIUS = 40;
     public static final int CHAOS_TOP = 42;
     public static final int CHAOS_CEILING = 34;
-    private static final int CHAOS_BOTTOM = -7;
+    public static final int CHAOS_BOTTOM = -12;
+    /** As {@link #VERSION}, for the crystal arena alone. */
+    public static final int CHAOS_VERSION = 2;
 
-    /** A crater of end stone with crystals and ruins, and over it a platform with a hole to jump into. */
+    /** A crater of ground that crystals blow up, with crystals and ruins, and over it a platform with a hole to jump into. */
     public static GameMap chaos() {
         int r = CHAOS_RADIUS;
         Scene s = new Scene(Look.ENDER, r + 16, -34, 58, 7);
@@ -166,11 +168,11 @@ public final class Lobbies {
                 int y = s.ground(x, z);
                 if (y == Integer.MIN_VALUE) continue;
                 if (far <= r) {
-                    for (int h = CHAOS_BOTTOM; h < y; h++) s.c.set(x, h, z, y - h < 3 ? "end_stone" : "deepslate");
+                    for (int h = CHAOS_BOTTOM; h < y; h++) s.c.set(x, h, z, y - h < 4 ? "sandstone" : HubCanvas.pick(x, h, z, "purple_terracotta", "terracotta", "purple_terracotta", "sandstone"));
                     s.c.set(x, CHAOS_BOTTOM, z, "bedrock");
                 }
                 double patch = s.noise(x / 4.0 + 80, z / 4.0 + 80);
-                String top = far > r - 4 ? HubCanvas.pick(x, y, z, "deepslate", "deepslate", "blackstone", "obsidian", "amethyst_block") : patch > 0.72 ? "obsidian" : patch < 0.2 ? "purpur_block" : null;
+                String top = far > r - 4 ? HubCanvas.pick(x, y, z, "deepslate", "deepslate", "blackstone", "obsidian", "amethyst_block") : patch > 0.76 ? "obsidian" : patch < 0.25 ? "purple_terracotta" : "sandstone";
                 if (top != null) for (int h = 0; h <= (far > r - 4 ? 3 : 0); h++) s.c.set(x, y - h, z, top);
             }
         }
@@ -178,9 +180,9 @@ public final class Lobbies {
         s.disc(0, 5.4, "obsidian");
         s.ring(0, 3.4, 4.4, "purpur_block");
         s.c.set(0, 0, 0, "sea_lantern");
-        for (int i = 0; i < 6; i++) {
-            double a = i * Math.PI / 3 + 0.3;
-            double far = 17 + i % 2 * 9;
+        for (int i = 0; i < 12; i++) {
+            double a = i * Math.PI / 6 + 0.3;
+            double far = i % 2 == 0 ? 15 : 28;
             int x = (int) Math.round(Math.cos(a) * far);
             int z = (int) Math.round(Math.sin(a) * far);
             int y = Math.max(-1, level(s, x, z));

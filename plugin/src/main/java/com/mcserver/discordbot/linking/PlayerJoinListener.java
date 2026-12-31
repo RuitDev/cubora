@@ -1,5 +1,6 @@
 package com.mcserver.discordbot.linking;
 
+import com.mcserver.discordbot.game.login.LoginModule;
 import com.mcserver.discordbot.game.util.JoinNotes;
 import net.dv8tion.jda.api.JDA;
 import org.bukkit.Bukkit;
@@ -15,7 +16,7 @@ import java.util.function.Supplier;
 /**
  * Keeps the last-known username per player up to date (used by account linking and {@code !stats}).
  * If a linked player changed their Minecraft name, their Discord nickname follows.
- * Also mentions {@code /link} to players who are not linked and have not skipped.
+ * Also mentions {@code /link} to players who are not linked and have not said that they have no Discord account.
  */
 public class PlayerJoinListener implements Listener {
 
@@ -28,9 +29,11 @@ public class PlayerJoinListener implements Listener {
     private final Supplier<JDA> jda;
     private final NicknameSync names;
     private final boolean promptOnJoin;
+    private final SharedLinks shared;
 
     public PlayerJoinListener(JavaPlugin plugin, LinkStore linkStore, LinkPromptStore promptStore,
-                              Supplier<JDA> jda, NicknameSync names, boolean promptOnJoin) {
+                              Supplier<JDA> jda, NicknameSync names, boolean promptOnJoin, SharedLinks shared) {
+        this.shared = shared;
         this.plugin = plugin;
         this.linkStore = linkStore;
         this.promptStore = promptStore;
@@ -50,19 +53,29 @@ public class PlayerJoinListener implements Listener {
         promptStore.shouldPromptAsync(linkStore, uuid, needsPrompt -> {
             if (!needsPrompt) return;
             try {
-                Bukkit.getScheduler().runTaskLater(plugin, () -> sendPrompt(uuid), PROMPT_DELAY_TICKS);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> sendPrompt(uuid, 0), PROMPT_DELAY_TICKS);
             } catch (IllegalStateException e) {
                 // Plugin is shutting down - nothing to do.
             }
         });
     }
 
-    private void sendPrompt(UUID uuid) {
+    private void sendPrompt(UUID uuid, int tries) {
         JDA api = jda.get();
         if (api == null || api.getStatus() != JDA.Status.CONNECTED) return; // no point offering a link the bot cannot complete
         Player player = Bukkit.getPlayer(uuid);
-        if (player != null && player.isOnline()) {
-            JoinNotes.add(player, "Link your Discord: /link (or /link skip)");
+        if (player == null || !player.isOnline()) return;
+        if (LoginModule.waiting(player)) { // not before it is known who they are
+            if (tries < 100) Bukkit.getScheduler().runTaskLater(plugin, () -> sendPrompt(uuid, tries + 1), PROMPT_DELAY_TICKS);
+            return;
         }
+        String name = player.getName();
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            String found = shared.offer(uuid, name);
+            if (plugin.isEnabled()) Bukkit.getScheduler().runTask(plugin, () -> {
+                Player now = Bukkit.getPlayer(uuid);
+                if (now != null) JoinNotes.add(now, found != null ? found : "Link your Discord: /link (no Discord account? /link none)");
+            });
+        });
     }
 }

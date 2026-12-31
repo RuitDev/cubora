@@ -164,6 +164,7 @@ public class SetupCommand extends ListenerAdapter implements BotCommand, SlashCa
         switch (action) {
             case "who.friends" -> s.answered(c.withAudience(Blueprint.Audience.FRIENDS), SetupSession.Step.USES);
             case "who.community" -> s.answered(c.withAudience(Blueprint.Audience.COMMUNITY), SetupSession.Step.USES);
+            case "who.large" -> s.answered(c.withAudience(Blueprint.Audience.LARGE), SetupSession.Step.USES);
             case "who.fans" -> s.answered(c.withAudience(Blueprint.Audience.FANS), SetupSession.Step.USES);
             case "uses-done" -> s.answered(c, SetupSession.Step.LOOK);
             case "back.who", "go.who" -> s.step = SetupSession.Step.WHO;

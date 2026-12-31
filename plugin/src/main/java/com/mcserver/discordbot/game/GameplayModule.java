@@ -698,7 +698,7 @@ public final class GameplayModule {
         combatlog.exempt(p -> matchKeeper.busy(p) || chaosFight.test(p));
         arenas.parties(u -> running("parties") ? parties.of(u) : null);
         modules.bind("arenas", listenerModule("arenas", arenas.listeners(), arenas::start, arenas::stop));
-        for (String name : List.of("arena", "duel", "duels")) bind(name, "arenas", arenas);
+        for (String name : List.of("arena", "duel", "duels", "q")) bind(name, "arenas", arenas);
         java.util.function.Function<Player, String> stays = p -> {
             if (chaosFight.test(p)) return "Finish your fight first.";
             if (keeper.busy(p)) return "Leave the creative world first.";

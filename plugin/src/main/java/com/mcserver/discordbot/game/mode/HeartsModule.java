@@ -4,6 +4,7 @@ import com.mcserver.discordbot.OldName;
 import com.mcserver.discordbot.compat.ServerCompat;
 import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.game.audit.AuditLog;
+import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.gui.Items;
 import com.mcserver.discordbot.game.util.Confirm;
 import com.mcserver.discordbot.game.util.Inventories;
@@ -66,10 +67,12 @@ public final class HeartsModule extends LifeModule {
     private Predicate<Player> exempt = p -> false;
     private final Set<UUID> busy = new HashSet<>(); // main thread
     private final Confirm confirm = new Confirm();
+    private final HeartCrafting crafting;
 
     public HeartsModule(Plugin plugin, Database db, SettingsService settings, LifeStore store, EliminationGuard guard, PlayerDirectory directory, AuditLog audit) {
         super("hearts", LifeStore.Mode.HEARTS, plugin, db, settings, store, guard, directory, audit);
         this.key = new NamespacedKey(plugin, "heart");
+        this.crafting = new HeartCrafting(this, plugin, settings, () -> heart(CRAFTED));
     }
 
     @Override
@@ -83,8 +86,15 @@ public final class HeartsModule extends LifeModule {
     }
 
     @Override
+    public void start() {
+        super.start();
+        crafting.start();
+    }
+
+    @Override
     public void stop() {
         super.stop();
+        crafting.stop();
         fights.clear();
         busy.clear();
         confirm.clear();
@@ -233,8 +243,18 @@ public final class HeartsModule extends LifeModule {
 
     // ---- heart items
 
+    /** In place of a number on hearts that were crafted. They are all alike, so they stack. */
+    private static final String CRAFTED = "crafted";
+
     private ItemStack heart(String id, String maker) {
-        ItemStack item = Items.make(Material.NETHER_STAR, "§cHeart", "§7Right-click to gain a heart.", "§7From " + maker, "§8" + id.substring(0, 8));
+        return mark(Items.make(Material.NETHER_STAR, "§cHeart", "§7Right-click to gain a heart.", "§7From " + maker, "§8" + id.substring(0, 8)), id);
+    }
+
+    private ItemStack heart(String id) {
+        return mark(Items.make(Material.NETHER_STAR, "§cHeart", "§7Right-click to gain a heart."), id);
+    }
+
+    private ItemStack mark(ItemStack item, String id) {
         ItemMeta meta = item.getItemMeta();
         meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, id);
         item.setItemMeta(meta);
@@ -290,10 +310,29 @@ public final class HeartsModule extends LifeModule {
         event.setCancelled(true);
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
+        if (itemId.equals(CRAFTED) && !counts(player)) {
+            Msg.err(player, "Hearts do not count in this world.");
+            return;
+        }
         if (!busy.add(uuid)) return;
         String name = player.getName();
         LifeStore.Rules rules = rules();
         String season = season();
+        if (itemId.equals(CRAFTED)) {
+            remove(player, itemId); // first, because nothing else remembers that it was used
+            Tasks.db(plugin, db, () -> store.gain(season, uuid, name, rules, now()), r -> {
+                busy.remove(uuid);
+                Player online = Bukkit.getPlayer(uuid);
+                if (r != null && r.ok()) {
+                    if (online != null) apply(online, r.actor());
+                    Msg.ok(player, "You gained a heart. You have " + text(r.actor().amount()) + ".");
+                    return;
+                }
+                if (online != null) Inventories.giveOrDrop(online, List.of(heart(CRAFTED)));
+                Msg.err(player, r == null ? "Could not use the heart (database error). Keep it and try again." : "You already have the most hearts possible (" + rules.max() + ").");
+            });
+            return;
+        }
         Tasks.db(plugin, db, () -> store.use(season, itemId, uuid, name, rules, now()), r -> {
             busy.remove(uuid);
             if (r == null) {
@@ -334,7 +373,7 @@ public final class HeartsModule extends LifeModule {
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
             case "" -> {
-                if (sender instanceof Player p) showOne(sender, p.getName());
+                if (sender instanceof Player p) menu(p);
                 else usage(sender);
             }
             case "top" -> list(sender, false);
@@ -352,10 +391,42 @@ public final class HeartsModule extends LifeModule {
                 else if (sub.equals("set")) set(sender, args);
                 else season(sender, Lookup.rest(args, 1), confirm);
             }
+            case "recipe" -> {
+                if (sender instanceof Player p) crafting.show(p);
+                else usage(sender);
+            }
+            case "settings" -> {
+                if (!sender.hasPermission(ADMIN)) Msg.err(sender, "You don't have permission.");
+                else if (sender instanceof Player p) crafting.settings(p);
+                else usage(sender);
+            }
             case "help" -> usage(sender);
             default -> showOne(sender, args[0]);
         }
         return true;
+    }
+
+    /** What a player has, and what they can do with it. */
+    void menu(Player player) {
+        UUID uuid = player.getUniqueId();
+        String name = player.getName();
+        LifeStore.Rules rules = rules();
+        String season = season();
+        Tasks.db(plugin, db, () -> store.load(LifeStore.Mode.HEARTS, season, uuid, name, rules, now()), e -> {
+            if (e == null) {
+                Msg.err(player, "Could not read that (database error).");
+                return;
+            }
+            if (!player.isOnline()) return;
+            Dialogs.Screen screen = Dialogs.screen("Your hearts")
+                    .text("You have " + text(e.amount()) + (e.out() ? " and are out" : "") + ", " + e.kills() + " kills.")
+                    .text(number("steal") == 1 ? "Beat a player to take a heart from them." : "Beat a player to take " + text(number("steal")) + " from them.");
+            if (on("craft")) screen.button("Craft a heart", Material.CRAFTING_TABLE, crafting::show);
+            if (on("withdraw")) screen.button("Take a heart out", "It becomes an item you can give away", Material.NETHER_STAR, this::withdraw);
+            screen.button("Leaderboard", Material.GOLDEN_SWORD, p -> list(p, false)).button("Who is out", Material.SKELETON_SKULL, p -> list(p, true));
+            if (player.hasPermission(ADMIN)) screen.button("Settings", Material.COMPARATOR, crafting::settings);
+            screen.open(player);
+        });
     }
 
     private void revive(CommandSender sender, String targetName) {
@@ -398,16 +469,16 @@ public final class HeartsModule extends LifeModule {
     }
 
     private static void usage(CommandSender sender) {
-        Msg.info(sender, "/hearts [player] | top | eliminated | withdraw | revive <player>"
-                + (sender.hasPermission(ADMIN) ? " | set <player> <amount> | season <name>" : ""));
+        Msg.info(sender, "/hearts [player] | top | eliminated | withdraw | recipe | revive <player>"
+                + (sender.hasPermission(ADMIN) ? " | settings | set <player> <amount> | season <name>" : ""));
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            out.addAll(List.of("top", "eliminated", "withdraw", "revive"));
-            if (sender.hasPermission(ADMIN)) out.addAll(List.of("set", "season"));
+            out.addAll(List.of("top", "eliminated", "withdraw", "recipe", "revive"));
+            if (sender.hasPermission(ADMIN)) out.addAll(List.of("settings", "set", "season"));
             out.addAll(Lookup.onlineNames());
         } else if (args.length == 2 && (args[0].equalsIgnoreCase("set") || args[0].equalsIgnoreCase("revive"))) out.addAll(Lookup.onlineNames());
         return matching(out, args);

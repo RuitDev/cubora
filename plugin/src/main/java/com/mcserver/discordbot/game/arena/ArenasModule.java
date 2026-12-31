@@ -357,7 +357,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
     }
 
     private Match play(Arena a, List<Player> players, Long eventId, Consumer<Match.Result> done, Consumer<Player> outfit, DuelKit kit, DuelGround ground) {
-        for (Player p : players) unqueue(p.getUniqueId());
+        for (Player p : players) stopWaiting(p);
         starting.remove(a.id);
         DuelGround changed = a.game.breaksFloor() ? readyMade.get(a.id) : null;
         if (changed != null) grounds.spoil(changed);
@@ -430,17 +430,15 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
     }
 
     void wentAway(Player p) {
-        Long arena = queue.of(p.getUniqueId());
-        if (arena == null) return;
-        unqueue(p.getUniqueId());
-        Msg.info(p, "You left the line, because you went to another world.");
+        if (!waits(p)) return;
+        stopWaiting(p);
+        Msg.info(p, "You don't wait any more, because you went to another world.");
     }
 
     private void unqueue(UUID player) {
-        Long arena = queue.leave(player);
-        if (arena == null) return;
-        Arena a = arenas.get(arena);
-        if (a != null && queue.size(arena) < a.min && starting.remove(arena) != null) {
+        for (long arena : queue.leave(player)) {
+            Arena a = arenas.get(arena);
+            if (a == null || queue.size(arena) >= a.min || starting.remove(arena) == null) continue;
             for (UUID u : queue.waiting(arena)) tell(u, "Someone left the line, so " + a.name + " waits for more players.");
         }
     }
@@ -455,6 +453,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
                 for (UUID u : queue.clear(a.id)) tell(u, a.name + " was closed.");
                 continue;
             }
+            if (size < a.min) starting.remove(a.id);
             if (size < a.min || !isFree(a)) continue;
             int wait = (int) settings.getInt("arenas.start-seconds");
             int left = starting.getOrDefault(a.id, wait + 1) - 1;
@@ -477,6 +476,20 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         }
     }
 
+    /** Which games have a line one can stand in now. */
+    List<GameKind> lines() {
+        return Arrays.stream(GameKind.values()).filter(g -> g != GameKind.DUEL && openFor(g).stream().anyMatch(a -> usable(a) && !reserved.contains(a.id))).toList();
+    }
+
+    /** Stands in the line for this game too, without leaving the others. */
+    void also(Player p, GameKind game) {
+        Arena a = pick(game.id());
+        if (a == null || !usable(a) || queue.in(p.getUniqueId(), a.id)) return;
+        queue.also(p.getUniqueId(), a.id);
+        int n = queue.size(a.id);
+        for (UUID u : queue.waiting(a.id)) if (!u.equals(p.getUniqueId())) tell(u, p.getName() + " joined the line for " + a.name + " (" + n + ").");
+    }
+
     private void join(Player p, Arena a) {
         String no = refusal(p);
         if (no != null) {
@@ -491,11 +504,11 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
             Msg.err(p, a.name + " is kept for an event right now.");
             return;
         }
-        if (Long.valueOf(a.id).equals(queue.of(p.getUniqueId()))) {
+        if (queue.in(p.getUniqueId(), a.id)) {
             Msg.info(p, "You are already in the line for " + a.name + ". /arena leave takes you out.");
             return;
         }
-        unqueue(p.getUniqueId());
+        stopWaiting(p);
         queue.join(p.getUniqueId(), a.id);
         int n = queue.size(a.id);
         Msg.ok(p, "You are in the line for " + a.name + (readyMade(a) ? ", " : " (" + a.game.label + "), ") + n + " waiting" + (n < a.min ? ", " + (a.min - n) + " more needed." : "."));
@@ -543,6 +556,11 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (command.getName().equals("duel")) {
             if (sender instanceof Player p) duel(p, args);
+            else Msg.err(sender, "Only players can duel.");
+            return true;
+        }
+        if (command.getName().equals("q")) {
+            if (sender instanceof Player p) menuDuels.several(p, args);
             else Msg.err(sender, "Only players can duel.");
             return true;
         }
@@ -596,8 +614,8 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
         if (m != null) {
             m.leave(p);
             Msg.ok(p, "You left the arena.");
-        } else if (queue.of(p.getUniqueId()) != null) {
-            unqueue(p.getUniqueId());
+        } else if (waits(p)) {
+            stopWaiting(p);
             Msg.ok(p, "You left the line.");
         } else {
             Msg.err(p, "You are not in an arena or a line.");
@@ -653,9 +671,14 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
 
     /** What the player waits for, in an arena's line or for a duel, or null. */
     String waitsFor(Player p) {
-        Long line = queue.of(p.getUniqueId());
-        Arena a = line == null ? null : arenas.get(line);
-        return a != null ? a.game.label : menuDuels.waitsFor(p.getUniqueId());
+        List<String> all = new ArrayList<>(menuDuels.waitsFor(p.getUniqueId()));
+        for (long line : queue.of(p.getUniqueId())) if (arenas.get(line) != null) all.add(arenas.get(line).game.label);
+        List<String> each = all.stream().distinct().toList();
+        return each.isEmpty() ? null : each.size() > 3 ? each.size() + " games" : String.join(", ", each);
+    }
+
+    boolean waitsFor(Player p, GameKind game) {
+        return queue.of(p.getUniqueId()).stream().map(arenas::get).anyMatch(a -> a != null && a.game == game);
     }
 
     /** Whether the player stands in a line, for an arena or a duel. */
@@ -1133,6 +1156,7 @@ public final class ArenasModule implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (command.getName().equals("duels")) return menuDuels.complete(args);
+        if (command.getName().equals("q")) return Lookup.matching(menuDuels.queueWords(), args);
         Set<String> out = new LinkedHashSet<>();
         boolean staff = sender.hasPermission(ADMIN);
         List<String> games = Arrays.stream(GameKind.values()).map(GameKind::id).toList();

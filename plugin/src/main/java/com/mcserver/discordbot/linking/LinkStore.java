@@ -205,6 +205,13 @@ public class LinkStore {
         return new Redeemed(Outcome.LINKED, pending.uuid(), discordId, 0);
     }
 
+    /** Links without a code, for somebody who is known to own both. False when one of them is taken or has to wait. */
+    synchronized boolean takeOver(UUID uuid, String discordId) {
+        if (!policy.open() || getDiscordId(uuid) != null || getUuidByDiscordId(discordId) != null || relinkWait(uuid, discordId) > 0) return false;
+        link(uuid, discordId);
+        return true;
+    }
+
     /** Seconds before this pair may be linked; 0 = now. Reads the history of both accounts. */
     public synchronized long relinkWait(UUID uuid, String discordId) {
         long cooldown = policy.relinkCooldownSeconds();

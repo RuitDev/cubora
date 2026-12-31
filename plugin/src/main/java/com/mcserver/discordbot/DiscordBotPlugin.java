@@ -123,6 +123,7 @@ import com.mcserver.discordbot.db.Database;
 import com.mcserver.discordbot.linking.LinkPromptStore;
 import com.mcserver.discordbot.linking.LinkStore;
 import com.mcserver.discordbot.linking.PlayerJoinListener;
+import com.mcserver.discordbot.linking.SharedLinks;
 import com.mcserver.discordbot.pvp.PvpListener;
 import com.mcserver.discordbot.pvp.PvpStore;
 import com.mcserver.discordbot.pvp.PvpToggleCommand;
@@ -271,7 +272,6 @@ public class DiscordBotPlugin extends JavaPlugin {
                 new AdminPermissions(config.helperRoleIds(), config.adminRoleIds(), config.ownerUserIds()),
                 linkStore, new AdminAuditStore(database), settingsStore.resolver("log-channel-id", config::logChannelId));
         NicknameSync nicknames = new NicknameSync(() -> jda, settingsStore);
-        getServer().getPluginManager().registerEvents(new PlayerJoinListener(this, linkStore, linkPromptStore, () -> jda, nicknames, config.promptOnJoin()), this);
         getServer().getPluginManager().registerEvents(new PvpListener(pvpStore, pvpCooldown, config.pvpActionBar()), this);
         for (org.bukkit.entity.Player online : getServer().getOnlinePlayers()) {
             pvpStore.loadAsync(online.getUniqueId());
@@ -281,6 +281,9 @@ public class DiscordBotPlugin extends JavaPlugin {
         }
         LinkedRoleService linkedRoles = new LinkedRoleService(() -> jda, settingsStore.resolver("linked.role-id", config::linkedRoleId));
         LinkEffects linkEffects = new LinkEffects(() -> jda, linkStore, linkedRoles, nicknames, settingsStore, config.linkedSkinRender());
+        SharedLinks sharedLinks = new SharedLinks(this, database, linkStore, linkEffects, () -> jda);
+        sharedLinks.start();
+        getServer().getPluginManager().registerEvents(new PlayerJoinListener(this, linkStore, linkPromptStore, () -> jda, nicknames, config.promptOnJoin(), sharedLinks), this);
         DiscordConnectCommand connectCommand = new DiscordConnectCommand(this, linkStore, linkPromptStore, linkEffects);
         if (getCommand("link") != null) getCommand("link").setExecutor(connectCommand);
         if (getCommand("unlink") != null) {
@@ -315,6 +318,7 @@ public class DiscordBotPlugin extends JavaPlugin {
                         Bukkit.getOnlinePlayers().size(), Bukkit.getMaxPlayers(), ServerNotice.shortVersion(Bukkit.getBukkitVersion()))),
                 msg -> getLogger().warning(msg), this::syncSlashCommands);
         communityWiring.plugin(this);
+        communityWiring.interactions().register(SharedLinks.KEY, null, sharedLinks);
         communityWiring.activity(() -> sharedSettings.getBoolean("statusboard.presence") ? sharedSettings.get("statusboard.activity") : "");
         communityWiring.playing(() -> serverBridge.callSyncBlocking(() -> Bukkit.getOnlinePlayers().stream()
                 // Vanished staff stay hidden.

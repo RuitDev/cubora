@@ -123,7 +123,7 @@ public final class DuelsLobby extends LobbyWorld {
 
     /** A second click takes them out of the line again. */
     private void join(Player p, GameKind g) {
-        if (g.label.equals(arenas.waitsFor(p))) p.performCommand("arena leave");
+        if (arenas.waitsFor(p, g)) p.performCommand("arena leave");
         else p.performCommand("arena join " + g.id());
     }
 
@@ -131,6 +131,7 @@ public final class DuelsLobby extends LobbyWorld {
     protected List<Tool> tools(Player p) {
         List<Tool> out = new ArrayList<>();
         out.add(new Tool(0, Material.IRON_SWORD, "Play", "Every game", play));
+        if (runs.get()) out.add(new Tool(1, Material.CLOCK, "Wait for several", "Choose every game you like. The first one that is ready starts", v -> v.performCommand("q")));
         out.add(new Tool(4, Material.CHEST, "Your kits", "Sort the hotbar of every kit and make your own", kits));
         if (runs.get() && arenas.waitsFor(p) != null) {
             out.add(new Tool(7, Material.BARRIER, "Stop waiting", "Leave the line", v -> {

@@ -28,7 +28,12 @@ Choose the twist **Be the sounds** for a world, press **Start** in the chat ther
 
 ## While you play
 
-Type `/sounds record` in the game, or for one sound such as `/sounds record pig`, and the launcher comes to the front with its Sounds page and plays that sound in the game first (your own recording, once you replaced it). This needs `cubora.sounds` (operators) and works only on the computer where the launcher runs the server. A plugin cannot open a window on anyone else's computer: friends who play from their own PC have no recording window. They can send you an audio file for **Use a file**, or record on your computer.
+Type `/sounds` in the game, pick a sound and press **Record it**. Your browser opens a page where you record; send it and go back to the game. Nothing stops for anyone. `/sounds record pig` goes straight to one sound.
+
+- Every player can do this. Switch off `sounds.anyone`, and only operators can.
+- Minecraft only plays a new sound after it has loaded its sounds anew, and that shows a loading screen for a few seconds. So nobody gets it at once: it comes by itself at the next respawn, change of world or join. **Hear it now**, the line in the chat or `/sounds load` loads it right away.
+- The launcher has to run the server, with **Friends record in their browser** on (Sounds page). The first recording can take a minute to open. Without it, an operator at the launcher's computer gets the Sounds page of the launcher.
+- Phones and consoles hear nothing of it and can not record.
 
 **Say something live:** while the server runs, **Record and play** on the Sounds page records you and plays it to everyone at once. A shortcut for it can be switched on there; it is off at first. Players see the loading screen for a few seconds, because Minecraft fetches the sound first.
 
@@ -53,4 +58,5 @@ Players need nothing else. The pack comes through the same address and port as t
 - `core/sounds.js` trims, encodes to Ogg Vorbis (the only format Minecraft plays) and builds the pack.
 - The original sounds come from Mojang when they are played for the first time (`core/game-sounds.js`). They are never part of Cubora.
 - The challenge: `SoundTurns` in the plugin runs a turn and talks to `core/sound-turns.js` in the launcher through the console. `renderer/recorder.js` is the recorder for the launcher and for the friends' page, `phone-app/web/record.html`.
+- `/sounds` in the game: `SoundWishes` in the plugin, `wish` in `core/sound-turns.js`.
 - In the plugin, `PackDoor` stands first on each new connection. It answers a web request for exactly this pack, and steps aside for everything else.
