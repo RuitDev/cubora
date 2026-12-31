@@ -14,7 +14,8 @@
     {"id":"rtp","name":"Random teleport","text":"Start somewhere new, far from the others: /rtp."},
     {"id":"warps","name":"Warps","text":"Places you choose that everyone can go to: /warp."},
     {"id":"backpacks","name":"Double ender chest","text":"An ender chest with twice the room: /enderchest."},
-    {"id":"workstations","name":"Workstation commands","text":"Craft, smith and repair anywhere: /craft, /anvil, /smithing."}
+    {"id":"workstations","name":"Workstation commands","text":"Craft, smith and repair anywhere: /craft, /anvil, /smithing."},
+    {"id":"recipes","name":"Custom recipes","text":"Make your own crafting recipes by clicking: /recipes."}
   ]},
   {"id":"money","name":"Economy","text":"Earn money, trade with each other and open shops.", "features": [
     {"id":"economy","name":"Economy (money)","text":"Everyone has a balance and can pay others: /balance."},
@@ -122,7 +123,7 @@
     {"id":"starboard","name":"Starboard","text":"Messages with many stars get a channel of their own: /starboard."},
     {"id":"events","name":"Events","text":"Dates with sign-up and a reminder: /event."},
     {"id":"applications","name":"Applications","text":"Forms for people who want to help you: /application."},
-    {"id":"voice","name":"Voice rooms","text":"Whoever joins the lobby gets a voice room of their own: /voice."},
+    {"id":"voice","name":"Voice rooms","text":"Whoever joins the lobby gets a voice room of their own: /voice. Or talk with whoever is near you in Minecraft."},
     {"id":"statusboard","name":"Server status","text":"A message and channels that show who is on: /statusboard."}
   ]},
   {"id":"link","name":"Discord and Minecraft","text":"What connects your Discord with the game.","bot":true, "features": [

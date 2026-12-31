@@ -3,6 +3,7 @@ package com.mcserver.discordbot.game.mode;
 import com.mcserver.discordbot.OldName;
 import com.mcserver.discordbot.compat.ServerCompat;
 import com.mcserver.discordbot.db.Database;
+import com.mcserver.discordbot.game.clan.ClanBook;
 import com.mcserver.discordbot.game.audit.AuditLog;
 import com.mcserver.discordbot.game.gui.Dialogs;
 import com.mcserver.discordbot.game.gui.Items;
@@ -68,6 +69,8 @@ public final class HeartsModule extends LifeModule {
     private final Set<UUID> busy = new HashSet<>(); // main thread
     private final Confirm confirm = new Confirm();
     private final HeartCrafting crafting;
+    private java.util.function.Function<UUID, ClanBook.Clan> teamOf = u -> null;
+    private java.util.function.Supplier<java.util.Collection<ClanBook.Clan>> allTeams = List::of;
 
     public HeartsModule(Plugin plugin, Database db, SettingsService settings, LifeStore store, EliminationGuard guard, PlayerDirectory directory, AuditLog audit) {
         super("hearts", LifeStore.Mode.HEARTS, plugin, db, settings, store, guard, directory, audit);
@@ -116,6 +119,97 @@ public final class HeartsModule extends LifeModule {
         if (health == null) return;
         ServerCompat.removeModifier(health, MODIFIER);
         if (!player.isDead() && player.getHealth() > health.getValue()) player.setHealth(health.getValue());
+    }
+
+    // ---- teams
+
+    public void teams(java.util.function.Function<UUID, ClanBook.Clan> teamOf, java.util.function.Supplier<java.util.Collection<ClanBook.Clan>> all) {
+        this.teamOf = teamOf;
+        this.allTeams = all;
+    }
+
+    private ClanBook.Clan team(UUID player) {
+        return on("teams") ? teamOf.apply(player) : null;
+    }
+
+    private void giveMenu(Player player) {
+        ClanBook.Clan team = team(player.getUniqueId());
+        if (team == null) {
+            Msg.info(player, "You are in no team. /team create makes one.");
+            return;
+        }
+        Dialogs.Screen screen = Dialogs.screen("Give a heart").text("Who gets one of your hearts?");
+        for (ClanBook.Member member : team.members()) {
+            if (member.uuid().equals(player.getUniqueId()) || Bukkit.getPlayer(member.uuid()) == null) continue;
+            screen.button(member.name(), Material.APPLE, p -> give(p, member.name()));
+        }
+        screen.back(this::menu).open(player);
+    }
+
+    private void give(Player player, String targetName) {
+        UUID uuid = player.getUniqueId();
+        ClanBook.Clan team = team(uuid);
+        Player other = Bukkit.getPlayerExact(targetName);
+        if (team == null || other == null || other == player || team(other.getUniqueId()) != team) {
+            Msg.err(player, "You can give a heart to a teammate who is online.");
+            return;
+        }
+        if (!counts(player) || !counts(other) || fight(player) != null || fight(other) != null || guard.isOut(player) || guard.isOut(other)) {
+            Msg.err(player, "You can't do that right now.");
+            return;
+        }
+        if (!busy.add(uuid)) return;
+        UUID to = other.getUniqueId();
+        String name = player.getName();
+        String toName = other.getName();
+        LifeStore.Rules rules = rules();
+        String season = season();
+        Tasks.db(plugin, db, () -> {
+            store.load(LifeStore.Mode.HEARTS, season, to, toName, rules, now()); // somebody who has never had theirs counted
+            return store.transfer(LifeStore.Mode.HEARTS, season, uuid, name, to, 1, 1, false, "GIVE", rules, now());
+        }, r -> {
+            busy.remove(uuid);
+            if (r == null) Msg.err(player, "Could not do that (database error). Nothing changed.");
+            else if (r.status() == LifeStore.Status.NOT_ENOUGH) Msg.err(player, "You need to keep at least one heart.");
+            else if (r.status() == LifeStore.Status.FULL) Msg.err(player, toName + " has the most hearts possible already.");
+            else if (!r.ok()) Msg.err(player, "You can't do that right now.");
+            else {
+                if (player.isOnline()) apply(player, r.actor());
+                Player online = Bukkit.getPlayer(to);
+                if (online != null) {
+                    apply(online, r.target());
+                    Msg.ok(online, name + " gave you a heart.");
+                }
+                Msg.ok(player, "You gave " + toName + " a heart. You have " + text(r.actor().amount()) + " left.");
+            }
+        });
+    }
+
+    private void teamList(CommandSender sender) {
+        LifeStore.Rules rules = rules();
+        String season = season();
+        Map<String, List<UUID>> teams = new java.util.LinkedHashMap<>();
+        for (ClanBook.Clan c : allTeams.get()) teams.put(c.name, List.copyOf(c.uuids()));
+        if (!on("teams") || teams.isEmpty()) {
+            Msg.info(sender, "There are no teams yet. /team create makes one.");
+            return;
+        }
+        Tasks.db(plugin, db, () -> {
+            Map<String, Integer> sums = new HashMap<>();
+            teams.forEach((name, members) -> sums.put(name, members.stream().mapToInt(u -> {
+                LifeStore.Entry e = store.peek(LifeStore.Mode.HEARTS, season, u, rules, now());
+                return e == null ? rules.start() : e.amount();
+            }).sum()));
+            return sums;
+        }, sums -> {
+            if (sums == null) {
+                Msg.err(sender, "Could not load the list (database error).");
+                return;
+            }
+            Msg.info(sender, "Hearts of the teams:");
+            sums.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(10)
+                    .forEach(e -> Msg.info(sender, e.getKey() + ": " + text(e.getValue())));
+        });
     }
 
     // ---- fighting
@@ -186,6 +280,11 @@ public final class HeartsModule extends LifeModule {
 
     private void killed(Player killer, Player victim) {
         if (guard.isOut(killer) || guard.isOut(victim)) return;
+        ClanBook.Clan team = team(killer.getUniqueId());
+        if (team != null && team == team(victim.getUniqueId())) {
+            Msg.info(killer, "No hearts: " + victim.getName() + " is in your team.");
+            return;
+        }
         if (!on("same-address") && sameAddress(killer, victim)) {
             Msg.info(killer, "No hearts: you and " + victim.getName() + " play from the same connection.");
             return;
@@ -378,6 +477,12 @@ public final class HeartsModule extends LifeModule {
             }
             case "top" -> list(sender, false);
             case "eliminated" -> list(sender, true);
+            case "teams" -> teamList(sender);
+            case "give" -> {
+                if (!(sender instanceof Player p)) Msg.err(sender, "Only players have hearts.");
+                else if (args.length == 2) give(p, args[1]);
+                else giveMenu(p);
+            }
             case "withdraw" -> {
                 if (sender instanceof Player p) withdraw(p);
                 else Msg.err(sender, "Only players have hearts.");
@@ -422,6 +527,10 @@ public final class HeartsModule extends LifeModule {
                     .text("You have " + text(e.amount()) + (e.out() ? " and are out" : "") + ", " + e.kills() + " kills.")
                     .text(number("steal") == 1 ? "Beat a player to take a heart from them." : "Beat a player to take " + text(number("steal")) + " from them.");
             if (on("craft")) screen.button("Craft a heart", Material.CRAFTING_TABLE, crafting::show);
+            if (team(player.getUniqueId()) != null) {
+                screen.button("Give a heart to a teammate", Material.APPLE, this::giveMenu);
+                screen.button("Hearts of the teams", Material.SHIELD, this::teamList);
+            }
             if (on("withdraw")) screen.button("Take a heart out", "It becomes an item you can give away", Material.NETHER_STAR, this::withdraw);
             screen.button("Leaderboard", Material.GOLDEN_SWORD, p -> list(p, false)).button("Who is out", Material.SKELETON_SKULL, p -> list(p, true));
             if (player.hasPermission(ADMIN)) screen.button("Settings", Material.COMPARATOR, crafting::settings);
@@ -469,7 +578,7 @@ public final class HeartsModule extends LifeModule {
     }
 
     private static void usage(CommandSender sender) {
-        Msg.info(sender, "/hearts [player] | top | eliminated | withdraw | recipe | revive <player>"
+        Msg.info(sender, "/hearts [player] | top | teams | give <teammate> | eliminated | withdraw | recipe | revive <player>"
                 + (sender.hasPermission(ADMIN) ? " | settings | set <player> <amount> | season <name>" : ""));
     }
 
@@ -477,10 +586,10 @@ public final class HeartsModule extends LifeModule {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            out.addAll(List.of("top", "eliminated", "withdraw", "recipe", "revive"));
+            out.addAll(List.of("top", "teams", "give", "eliminated", "withdraw", "recipe", "revive"));
             if (sender.hasPermission(ADMIN)) out.addAll(List.of("settings", "set", "season"));
             out.addAll(Lookup.onlineNames());
-        } else if (args.length == 2 && (args[0].equalsIgnoreCase("set") || args[0].equalsIgnoreCase("revive"))) out.addAll(Lookup.onlineNames());
+        } else if (args.length == 2 && (args[0].equalsIgnoreCase("set") || args[0].equalsIgnoreCase("revive") || args[0].equalsIgnoreCase("give"))) out.addAll(Lookup.onlineNames());
         return matching(out, args);
     }
 }

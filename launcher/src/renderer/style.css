@@ -100,6 +100,7 @@ section { max-width: 860px; margin: 0 auto; display: flex; flex-direction: colum
 .plain, .people { list-style: none; padding: 0; }
 .plain li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .people li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; }
+.people li > button { flex: none; white-space: nowrap; }
 .people li + li { border-top: 1px solid var(--edge); }
 .problem { color: var(--red); font-size: 13.5px; }
 input[aria-invalid=true] { border-color: var(--red); }
@@ -585,3 +586,6 @@ nav button.star { color: var(--amber); }
 .world-map .stop.world { border-color: var(--grass-deep); }
 .world-map .ends { display: flex; flex-wrap: wrap; gap: 8px; }
 .world-map .to { color: var(--muted); font-size: 18px; }
+
+/* Mods of a server on the Play page: a line of its own under the rest. */
+.play-card > .line.wide { flex: 1 0 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; padding-top: 12px; border-top: 1px solid var(--edge); }

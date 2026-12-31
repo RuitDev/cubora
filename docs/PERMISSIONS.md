@@ -84,6 +84,7 @@ to everyone, whatever they may do.
 | `cubora.pvp` | Use /pvp to turn your own PvP on or off | `/pvp` |
 | `cubora.quests` | Do daily quests | `/quests` |
 | `cubora.ranks` | Use /ranks | `/ranks` |
+| `cubora.recipes` | Look at the recipes of this server | `/recipes` |
 | `cubora.report` | Use /report | `/report` |
 | `cubora.roleplay` | Characters, /ooc, /emote and /roll | `/character` `/ooc` `/emote` `/roll` |
 | `cubora.rtp` | Use /rtp | `/rtp` |
@@ -207,6 +208,7 @@ to everyone, whatever they may do.
 | `cubora.punishments.revoke` | Use /punishments revoke to lift a mute or warning by its number |  |
 | `cubora.pvp.bypass-cooldown` | Skip the /pvp toggle cooldown |  |
 | `cubora.pvp.others` | Set another player's PvP with /pvp <on/off> <player>, ignoring cooldowns |  |
+| `cubora.recipes.admin` | Make and remove recipes |  |
 | `cubora.reports.staff` | Review reports and be told about new ones | `/reports` |
 | `cubora.roleplay.admin` | Clear offensive characters |  |
 | `cubora.rtp.free` | Random teleport costs nothing |  |

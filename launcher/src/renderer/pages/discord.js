@@ -21,11 +21,54 @@ function discordPage() {
           }),
         }, 'Connect'))));
   }
+  if (app.state.loader) return h('section.blue', head('Discord bot'), smallBotPanel(), h('div.panel', fold('looks', 'Name and pictures', botLooks(bot))));
   const tab = app.values.botTab || 'bot';
   const tabs = { bot: 'Start here', build: 'Build the server', settings: 'Settings', looks: 'Name and pictures', write: 'Send a message' };
   return h('section.blue', head('Discord bot'),
     h('div.row.tabs', { role: 'tablist', 'aria-label': 'Discord bot' }, Object.entries(tabs).map(([id, name]) => h('button', { id: `bot-tab-${id}`, role: 'tab', 'aria-selected': String(id === tab), onclick: () => openBotTab(id) }, name))),
     { bot: botPanel, build: buildTab, settings: botSettings, write: writeTab, looks: () => botLooks(bot) }[tab]());
+}
+
+/** The bot of a server with mods: where it writes, and what it can do. */
+function smallBotPanel() {
+  const { bot, botOnline, botPlace, botProblem } = app.state;
+  const info = app.values.discord || {};
+  const missing = app.values.missing || [];
+  const guilds = info.guilds || [];
+  const place = (channel) => (event) => act(event, () => call('setBotPlace', info.guild || guilds[0].id, channel));
+  return [
+    missing.length > 0 && h('div.panel', h('h2', 'Switch on two things for the bot'),
+      h('p', `Still off: ${missing.join(' and ')}. Switch it on, save, then press Check again.`), h('div.row', link('botPage', 'Open the Bot page'))),
+    h('div.panel',
+      h('div.line', h('h2', raw(bot.name)), h('span.state', { className: `state ${botOnline ? 'running' : ''}` }, h('i.dot'), botOnline ? 'Online' : botProblem ? 'Offline' : botPlace ? 'Connecting' : 'Not in use yet')),
+      botProblem && h('p.problem', { role: 'alert' }, botProblem),
+      !info.checked ? h('p.help', 'Looking at your Discord server…')
+        : !guilds.length ? [inviteBox(openInvite), h('div.waiting', h('progress'), h('span', 'Waiting for the bot to join your Discord server…'))]
+          : [
+            botPlace ? h('p', { id: 'bot-place' }, h('span', 'It writes in '), h('b', raw(botPlace.name))) : h('p', 'Where should the chat of the game go?'),
+            guilds.length > 1 && select({ id: 'small-guild', value: info.guild, options: guilds.map((one) => [one.id, one.name]), onchange: (e) => { info.guild = e.target.value; info.channel = null; readDiscord(); } }),
+            h('div.row',
+              h(botPlace ? 'button' : 'button.primary.big', { id: 'small-new', onclick: place(null) }, botPlace ? 'Use #minecraft-chat' : 'Make a channel for it'),
+              info.channels?.length > 0 && select({ id: 'small-channel', value: info.channel, options: info.channels.map((one) => [one.id, `# ${one.name}`]), onchange: (e) => { info.channel = e.target.value; render(); } }),
+              info.channels?.length > 0 && h('button', { id: 'small-use', onclick: (event) => place(info.channel)(event) }, 'Use this channel'))]),
+    h('div.panel', h('h2', 'What it can do'),
+      h('ul.points', h('li.yes', 'The chat goes both ways'), h('li.yes', 'Who joins, leaves, dies or gets an advancement'), h('li.yes', '/online, /server, /start, /stop, /restart, /allow, /kick, /ban, /console'),
+        h('li.no', 'No tickets, welcome, moderation, linked accounts or building the Discord server: those need Cubora’s plugin')),
+      h('p.help', 'The bot runs in this launcher, so it is offline while the launcher is closed.')),
+    h('div.row', h('button', { id: 'bot-again', onclick: (event) => act(event, readDiscord) }, 'Check again'), dropBotButton())];
+}
+
+function dropBotButton() {
+  return h('button', {
+    id: 'drop-bot',
+    onclick: async (event) => {
+      const button = { currentTarget: event.currentTarget };
+      if (await confirmFirst({ title: 'Disconnect the bot?', text: 'The launcher forgets the token. The bot stays in your Discord, but offline.', yes: 'Disconnect', danger: true })) {
+        app.values.discord = null;
+        act(button, () => call('forgetBot'));
+      }
+    },
+  }, 'Disconnect');
 }
 
 function openBotTab(id) {
@@ -37,6 +80,10 @@ function openBotTab(id) {
 
 /** What a tab shows is read when it opens. */
 function readBotTab() {
+  if (app.state.loader) {
+    if (app.state.bot) readLooks();
+    return;
+  }
   const tab = app.values.botTab;
   if (tab === 'build') readPlan();
   if (tab === 'settings') readDiscordSettings(null);
@@ -84,14 +131,7 @@ function botPanel() {
           if (app.values.discord.checked && !app.values.missing.length) notice('ok', 'Discord accepts the bot, and both intents are on.');
         }),
       }, 'Check again'),
-      h('button', {
-        onclick: async (event) => {
-          if (await confirmFirst({ title: 'Disconnect the bot?', text: 'The launcher forgets the token. The bot stays in your Discord, but offline.', yes: 'Disconnect', danger: true })) {
-            app.values.discord = null;
-            act(event, () => call('forgetBot'));
-          }
-        },
-      }, 'Disconnect'))];
+      dropBotButton())];
 }
 
 /** The one button: everything old goes, everything new is made, and the Minecraft server is started for it if it is off. */
@@ -205,7 +245,7 @@ function botLooks(bot) {
   return h('div.panel.form', h('h2', 'Name and pictures'),
     field('Name of the bot', h('input', { id: 'bot-name', type: 'text', maxLength: 32, value: looks.name ?? now.name ?? bot.name, oninput: (e) => { looks.name = e.target.value; } }),
       'Discord allows only a few name changes an hour.'),
-    field('Playing', h('input', { id: 'bot-playing', type: 'text', maxLength: 100, disabled: playing === undefined, value: looks.playing ?? playing ?? '', oninput: (e) => { looks.playing = e.target.value; } }),
+    !app.state.loader && field('Playing', h('input', { id: 'bot-playing', type: 'text', maxLength: 100, disabled: playing === undefined, value: looks.playing ?? playing ?? '', oninput: (e) => { looks.playing = e.target.value; } }),
       playing === undefined ? 'Start the server once to change this.' : 'Stands under the bot\'s name on Discord. {players} and {max} are filled in.'),
     picker('avatar', 'Profile picture', 'Square. PNG, JPG, or a GIF that moves.'),
     picker('banner', 'Banner', 'The wide picture on the bot\'s profile. It can move too.'),

@@ -27,6 +27,7 @@ import com.mcserver.discordbot.guild.tickets.TicketDesk;
 import com.mcserver.discordbot.guild.tickets.TicketStore;
 import com.mcserver.discordbot.guild.tickets.TicketsCommand;
 import com.mcserver.discordbot.guild.verify.VerifyCommand;
+import com.mcserver.discordbot.guild.voice.NearbyVoice;
 import com.mcserver.discordbot.guild.voice.VoiceCommand;
 import com.mcserver.discordbot.linking.LinkStore;
 import com.mcserver.discordbot.settings.ModuleLifecycle;
@@ -76,6 +77,8 @@ public final class CommunityWiring {
     private TicketDesk desk;
     private Plugin plugin;
     private Supplier<List<String>> playing;
+    private Supplier<List<NearbyVoice.Place>> places = List::of;
+    private final Consumer<String> warn;
     private EventCommand events;
     private Supplier<String> activity = () -> "";
 
@@ -91,6 +94,7 @@ public final class CommunityWiring {
         this.jda = jda;
         this.minecraft = minecraft;
         this.resync = resync;
+        this.warn = warn;
         this.modules = new GuildModules(manager::isRunning, settings);
         for (CommunityModules.Def d : CommunityModules.ALL) modules.module(d.id(), d.name(), d.commands().toArray(new String[0]));
         for (CommunityModules.Def d : com.mcserver.discordbot.cross.CrossModules.ALL) modules.module(d.id(), d.name(), d.commands().toArray(new String[0]));
@@ -113,6 +117,11 @@ public final class CommunityWiring {
     /** Who is playing, for {@code /voice who}. Call before {@link #start()}. */
     public void playing(Supplier<List<String>> players) {
         this.playing = players;
+    }
+
+    /** Where the players are, for voice by distance. Call before {@link #start()}. */
+    public void places(Supplier<List<NearbyVoice.Place>> players) {
+        this.places = players;
     }
 
     /** What the bot is "playing"; read again every minute. Call before {@link #start()}. */
@@ -218,7 +227,9 @@ public final class CommunityWiring {
         VoiceCommand voice = new VoiceCommand(db, config, modules, audit, jda);
         listeners.add(voice);
         voice.playing(playing);
-        bind(VoiceCommand.MODULE, tasks.repeating("Voice room cleanup", 300, voice::cleanup), voice);
+        NearbyVoice nearby = new NearbyVoice(config, modules, links, jda, places, warn);
+        bind(VoiceCommand.MODULE, DiscordTasks.all(tasks.repeating("Voice room cleanup", 300, voice::cleanup),
+                tasks.repeating("Voice by distance", 3, nearby::tick)), voice);
 
         StatusBoardCommand status = new StatusBoardCommand(config, modules, audit, jda, minecraft);
         statusBoard = status;

@@ -76,6 +76,7 @@ const ALLOWED = new Set([
   'world', 'readWorld', 'setRule', 'readWorlds', 'createWorld', 'dropWaitingWorld', 'setInWorld', 'worldTask', 'renewWorld', 'plainWorld', 'villageLobby', 'startOver',
   'readDiscordSettings', 'setOnDiscord', 'readKit', 'changeKit',
   'backup', 'restoreBackup', 'deleteBackup', 'checkUpdates', 'updatePaper', 'updatePlugin',
+  'setChatCommands',
   'plugins', 'removePlugin', 'togglePlugin', 'searchPlugins', 'installPlugin',
   'setResourcePack', 'requireResourcePack', 'removeResourcePack',
 ]);

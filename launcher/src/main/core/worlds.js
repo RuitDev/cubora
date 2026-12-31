@@ -36,8 +36,8 @@ const KINDS = [
   { id: 'plots', category: 'creative', name: 'Creative Plots', text: 'Everyone builds on their own plot.', many: false },
   { id: 'duels', category: 'games', name: 'Duels', text: 'Bridge, Fireball, TNT Run, Spleef and team fights in one lobby.', many: false },
   { id: 'chaos', category: 'games', name: 'Crystal Chaos', text: 'Jump into the hole and fight everyone.', many: false },
-  { id: 'parkour', category: 'games', name: 'Parkour', text: 'Ready courses with best times.', many: false },
-  { id: 'endless', category: 'games', name: 'Endless Parkour', text: 'The way never ends. Alone or in a race.', many: false },
+  { id: 'parkour', category: 'games', name: 'Parkour', text: 'Ready courses with best times, and an endless one.', many: false },
+  { id: 'endless', category: 'games', name: 'Endless Parkour', text: 'The way never ends. Alone or in a race.', many: false, retired: true },
   { id: 'factions', category: 'survival', name: 'Land wars', text: 'Teams claim land and fight over it.', many: false, retired: true },
 ];
 

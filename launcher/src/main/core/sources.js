@@ -12,6 +12,7 @@ module.exports = {
   java: 'https://api.adoptium.net/v3',
   javaSpare: 'https://api.azul.com/metadata/v1/zulu/packages',
   discord: 'https://discord.com/api/v10',
+  discordGateway: 'wss://gateway.discord.gg',
   discordPictures: 'https://cdn.discordapp.com',
   mojangName: 'https://api.mojang.com/users/profiles/minecraft',
   mojangProfile: 'https://sessionserver.mojang.com/session/minecraft/profile',

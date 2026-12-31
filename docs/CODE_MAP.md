@@ -90,6 +90,9 @@ An Electron app in plain JavaScript, without a build step. It only talks to the 
 | `src/main/core/turns.js`, `places.js`, `drive.js`, `google.js` | One server that friends run in turns: who has the turn, and where the newest world is (a folder, or one file on Google Drive through its API) |
 | `src/main/core/plugins.js`, `mods.js`, `jar-folder.js`, `modrinth.js`, `zip.js` | The Plugins page, or Mods: what a jar says about itself, adding and switching off, and finding more on Modrinth |
 | `src/main/core/loaders.js` | Fabric, NeoForge and Forge: their versions, and installing a server for mods |
+| `src/main/core/modpack.js`, `modded-game.js` | Modpacks (`.mrpack`): on a server, in a friend's own Minecraft, and making one |
+| `src/main/core/mods-note.js`, `icon-note.js` | Which mods a server has, hidden in its picture, which friends' launchers read through `ping.js` |
+| `src/main/core/game-bot.js`, `game-lines.js`, `chat-commands.js` | The small Discord bot and the `!home` commands of servers with mods: both read the console and type commands. **A new command of the bot is one entry in `COMMANDS`** |
 | `src/renderer/pages/setup.js`, `setup-kind.js` | The setup. `setup-kind.js` has the first choice (Vanilla, Cubora or mods) and its steps |
 | `src/main/core/sounds.js`, `sound-list.json` | Recorded sounds: trimming, encoding, and the resource pack made of them. **A new sound is one line in `sound-list.json`** |
 | `src/main/core/widget.js`, `core/desktop.js`, `src/main/widget-window.js`, `src/widget/` | The desktop widget. `desktop.js` keeps it on the Windows desktop above live wallpapers; `tools/try-widget.js` tries that on Windows |

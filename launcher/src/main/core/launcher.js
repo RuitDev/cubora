@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -20,6 +21,9 @@ const themes = require('./themes');
 const ACCENT = /^#[0-9a-f]{6}$/;
 const languages = require('./languages');
 const loaders = require('./loaders');
+const modpack = require('./modpack');
+const modrinth = require('./modrinth');
+const moddedGame = require('./modded-game');
 const remove = require('./remove');
 const places = require('./places');
 const setups = require('./setups');
@@ -30,7 +34,7 @@ const { Plays, linkTo } = require('./plays');
 const { Visits } = require('./visits');
 const { CLOCK_MS, GameServer, memoryLimits } = require('./game-server');
 const { Google } = require('./google');
-const { UserError } = require('./net');
+const { UserError, download } = require('./net');
 const { portIsFree } = require('./server');
 const { Store } = require('./store');
 
@@ -76,7 +80,7 @@ class Launcher extends EventEmitter {
     this.visits = new Visits({
       store: this.store, protect: options.protect, reveal: options.reveal, changed: () => this.changed(), tell: (kind, text) => this.emit('notice', { kind, text }),
     });
-    this.plays = new Plays({ store: this.store, changed: () => this.changed(), cameOn: (one) => this.emit('came-on', one) });
+    this.plays = new Plays({ store: this.store, changed: () => this.changed(), cameOn: (one) => this.emit('came-on', one), looked: (one, now) => this.followMods(one, now), watched: (id) => this.games.some((game) => game.id === id) });
     for (const record of this.store.records()) this.adopt(record);
     this.clock = setInterval(() => this.tick(), CLOCK_MS);
     this.clock.unref();
@@ -86,8 +90,9 @@ class Launcher extends EventEmitter {
   }
 
   adopt(record) {
-    const server = new GameServer(record, { ...this.options, google: this.google, portUser: (port) => this.portUser(port, server), bedrockSettings: () => this.bedrockSettings(server) });
+    const server = new GameServer(record, { ...this.options, google: this.google, portUser: (port) => this.portUser(port, server), botUser: (id) => this.botUser(id, server), bedrockSettings: () => this.bedrockSettings(server) });
     this.servers.set(server.id, server);
+    server.startGameBot();
     server.on('state', () => this.changed());
     server.server.on('state', () => {
       this.friends.sync();
@@ -120,6 +125,11 @@ class Launcher extends EventEmitter {
       if (settings) return { settings, tunnel: bedrockTunnel };
     }
     return null;
+  }
+
+  /** The name of another server that has this Discord bot. */
+  botUser(id, asking) {
+    return this.installed().find((one) => one !== asking && one.store.data.bot?.id === id)?.store.data.name || null;
   }
 
   /** The name of another server that is on and uses this port. */
@@ -195,6 +205,8 @@ class Launcher extends EventEmitter {
       removed: this.store.hidden().map((one) => ({ id: one.id, name: one.name, minecraft: one.paper?.version, root: one.root, there: fs.existsSync(one.root || '') })),
       visits: this.visits.snapshot(),
       plays: this.plays.snapshot(),
+      games: this.games,
+      gettingMods: Boolean(this.gettingMods),
       worldTypes: community.TYPES.map(({ id, name }) => ({ id, name })),
       thanks: Boolean(this.store.data.thanks?.open),
       installing: Boolean(this.installing),
@@ -292,6 +304,8 @@ class Launcher extends EventEmitter {
     this.friends.drop(server);
     server.store.set({ online: false, tunnel: null, bedrockTunnel: null, bedrockStale: server.store.data.bedrockStale || Boolean(server.store.data.bedrockTunnel) });
     this.servers.delete(server.id);
+    server.gameBot?.close().catch(() => {});
+    server.gameBot = null;
   }
 
   bringBack(id) {
@@ -426,9 +440,92 @@ class Launcher extends EventEmitter {
     return { ...world, name: (name || world.name).slice(0, 32) };
   }
 
+  // ---- the mods of servers somebody plays on, see modded-game.js -----------------------------------
+
+  /** { id, name, loader, minecraft, stamp, mods, missing, left } for each; `id` is the one in plays, or of a file. */
+  get games() {
+    return this.store.data.games || [];
+  }
+
+  gameFolder(id) {
+    return path.join(this.options.dataDir, 'games', id);
+  }
+
+  async setUpGame({ id, name, address = null, note = null, file = null }) {
+    if (this.gettingMods) throw new UserError('Wait until the current task is finished.');
+    this.gettingMods = new AbortController();
+    this.changed();
+    try {
+      const { signal } = this.gettingMods;
+      const options = (step) => ({ signal, onProgress: (done, total) => this.emit('progress', { step, done, total }) });
+      const done = await moddedGame.install({ id, name, address, note, file, folder: this.gameFolder(id), minecraft: this.game, dataDir: this.options.dataDir, options });
+      const { loader, minecraft } = note || modpack.read(file);
+      this.store.data.games = [...this.games.filter((one) => one.id !== id), { id, name, loader: loaders.find(loader).name, minecraft, stamp: note?.stamp || null, ...done }];
+      this.store.save();
+      return done;
+    } finally {
+      this.gettingMods = null;
+      this.emit('progress', null);
+      this.changed();
+    }
+  }
+
+  getMods(id) {
+    const one = this.plays.all.find((each) => each.id === id);
+    const note = this.plays.seen.get(id)?.mods;
+    if (!one || !note) throw new UserError('The server does not say which mods it has. It has to be on.');
+    return this.setUpGame({ id, name: one.name, address: one.address, note });
+  }
+
+  /** A pack from a file, made by the owner of a server or downloaded somewhere. */
+  getModsFrom(file) {
+    const { name } = modpack.read(file);
+    const same = this.games.find((one) => one.name === name && !one.stamp);
+    return this.setUpGame({ id: same?.id || crypto.randomBytes(6).toString('hex'), name, file });
+  }
+
+  async removeGame(id) {
+    if (!this.games.some((one) => one.id === id)) return;
+    await moddedGame.remove({ id, folder: this.gameFolder(id), minecraft: this.game });
+    this.store.data.games = this.games.filter((one) => one.id !== id);
+    this.store.save();
+    this.changed();
+  }
+
+  /** The owner changed the mods: whoever has them gets the change by itself. Tried once for each change. */
+  followMods(one, now) {
+    const game = this.games.find((each) => each.id === one.id);
+    if (!game || !now.mods || now.mods.stamp === game.stamp || this.gettingMods || this.triedMods === now.mods.stamp) return;
+    this.triedMods = now.mods.stamp;
+    this.getMods(one.id).then(
+      () => this.emit('notice', { kind: 'ok', text: `${one.name} has other mods now, and so do you.` }),
+      (error) => this.emit('notice', { kind: 'warn', text: `The new mods of ${one.name} could not be added. Close Minecraft, then press Update the mods. ${error instanceof UserError ? error.message : ''}`.trim() }),
+    );
+  }
+
+  // ---- modpacks for a new server -------------------------------------------------------------------
+
+  searchPacks(text) {
+    return modrinth.searchPacks(text);
+  }
+
+  /** Fetches a pack and looks into it. The file is what `install` gets later. */
+  async lookIntoPack(id) {
+    const found = await modrinth.newestPack(id);
+    const file = path.join(this.options.dataDir, 'cache', 'packs', `${found.version}.mrpack`);
+    await download(found.url, file, { sha512: found.sha512, size: found.size });
+    return this.aboutPack(file, found.version);
+  }
+
+  aboutPack(file, version = null) {
+    const { name, number, loader, minecraft, files } = modpack.read(file);
+    return { file, version, name, number, loader, minecraft, mods: files.filter((one) => one.path.startsWith('mods/') && one.server !== 'unsupported').length };
+  }
+
   addToGame(id) {
     const one = this.plays.all.find((each) => each.id === id);
     if (!one) throw new UserError('This server is not in the list any more.');
+    if (this.games.some((game) => game.id === id)) ownGame.addServer(this.gameFolder(id), one).catch(() => {});
     return ownGame.addServer(this.game, one);
   }
 
@@ -437,7 +534,7 @@ class Launcher extends EventEmitter {
     const { address, bedrock } = this.friends.snapshot(server);
     if (!address) throw new UserError('Get an address for your friends first.');
     const phones = server.bedrock();
-    return linkTo([{ address, name: server.store.data.name, bedrock: phones.on && phones.online ? bedrock?.address : '' }]);
+    return linkTo([{ address, name: server.store.data.name, bedrock: phones.on && phones.online ? bedrock?.address : '', mods: server.loader ? `${loaders.find(server.loader).name} ${server.store.data.paper.version}` : '' }]);
   }
 
   /** Unpacks a server that came as one file, from a hosting provider or another launcher, and looks at it. */
@@ -649,7 +746,8 @@ class Launcher extends EventEmitter {
     this.installing = server;
     try {
       if (state) await server.join(plan, { ...options.shared, state, ours });
-      else await server.install(plan, { bot: this.setupBot, discordBuild: this.setupBot && options.discordBuild, ours });
+      if (!state && plan.loader && this.setupBot) server.ownBot(this.setupBot.bot.id);
+      if (!state) await server.install(plan, { bot: this.setupBot, discordBuild: this.setupBot && options.discordBuild, ours });
       this.setupBot = null;
       await fs.promises.rm(path.join(this.options.dataDir, 'incoming-world'), { recursive: true, force: true }).catch(() => {});
     } catch (error) {
@@ -666,11 +764,16 @@ class Launcher extends EventEmitter {
       this.changed();
     }
     this.open(server.id);
+    // On one Discord server there is nothing to choose. Otherwise the Discord page asks.
+    if (server.loader && server.store.data.bot) {
+      server.botServers().then(async (all) => { if (all.length === 1) await server.setBotPlace(all[0].id, null); }).catch((error) => server.complain(error));
+    }
   }
 
   cancelInstall() {
     this.installing?.cancel();
     this.receiving?.abort();
+    this.gettingMods?.abort();
   }
 
   /** For hosting providers: just the plugin, saved where the user wants it. */
@@ -687,7 +790,7 @@ class Launcher extends EventEmitter {
   }
 
   busy() {
-    return Boolean(this.receiving) || [...this.servers.values()].some((server) => server.busy);
+    return Boolean(this.receiving || this.gettingMods) || [...this.servers.values()].some((server) => server.busy);
   }
 
   /** Stops every server and gives up what is still being done. */
@@ -700,8 +803,10 @@ class Launcher extends EventEmitter {
     this.visits.close();
     this.plays.close();
     this.receiving?.abort();
+    this.gettingMods?.abort();
     this.google.cancel();
     await Promise.all(this.running().map((server) => server.stop()));
+    await Promise.all([...this.servers.values()].map((server) => server.gameBot?.close().catch(() => {})));
     await this.friends.close();
     // A shared world goes to the others before the launcher is gone.
     await Promise.all([...this.servers.values()].map((server) => server.handing));

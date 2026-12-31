@@ -494,10 +494,50 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         return e == null ? Msg.tr(null, "Lobby") : e.name();
     }
 
+    /** Whether this world is a part of another open one, so it is in no list of its own. */
+    boolean hidden(WorldBook.Entry e) {
+        if (!e.kind().partOfAnother()) return false;
+        WorldBook.Entry whole = book.find(WorldKind.PARKOUR);
+        return whole != null && !whole.removed();
+    }
+
+    /** Parkour and the endless parkour come and go together. */
+    private void together(WorldKind kind) {
+        if (kind != WorldKind.PARKOUR && kind != WorldKind.ENDLESS) return;
+        WorldKind other = kind == WorldKind.PARKOUR ? WorldKind.ENDLESS : WorldKind.PARKOUR;
+        WorldBook.Entry there = book.find(other);
+        if (there != null && !there.removed()) return;
+        // Next tick and without an answer: whoever asked for the one gets one answer.
+        Bukkit.getScheduler().runTask(plugin, () -> alongside(other));
+    }
+
+    private void alongside(WorldKind kind) {
+        if (!running) return;
+        if (making) {
+            waiting.add(() -> alongside(kind));
+            return;
+        }
+        WorldBook.Entry there = book.find(kind);
+        if (there != null && !there.removed()) return;
+        unanswered.add(kind.id());
+        Answer now = create(Bukkit.getConsoleSender(), new String[] {"create", kind.id()});
+        if (now == null) return;
+        unanswered.remove(kind.id());
+        if (!now.ok()) plugin.getLogger().warning(kind.label + ": " + now.text());
+    }
+
+    private final java.util.Set<String> unanswered = new java.util.HashSet<>();
+
+    /** For servers that have only one of the two. A removed world counts as being there, so it stays removed. */
+    public void completeParkour(CommandSender by) {
+        if (has("parkour") && !has("endless")) createOnly("endless", by);
+        else if (has("endless") && !has("parkour")) createOnly("parkour", by);
+    }
+
     /** The worlds players can go to, for the hub's figures. Empty while there is only one. */
     public List<Door> doors() {
         if (!several()) return List.of();
-        return book.open().stream().map(e -> new Door(e.id(), e.name(), about(e), look(e, "look", e.kind().look), icon(e), e.kind().id(), e.world())).toList();
+        return book.open().stream().filter(e -> !hidden(e)).map(e -> new Door(e.id(), e.name(), about(e), look(e, "look", e.kind().look), icon(e), e.kind().id(), e.world())).toList();
     }
 
     /** What staff chose for a world instead of what its kind has: {@code look} (the mob), {@code icon} or {@code about}. */
@@ -579,7 +619,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
 
     /** The open worlds with everything that can be set in each. Empty while this module is off. */
     public List<View> views() {
-        return running ? book.open().stream().map(this::view).toList() : List.of();
+        return running ? book.open().stream().filter(e -> !hidden(e)).map(this::view).toList() : List.of();
     }
 
     private View view(WorldBook.Entry e) {
@@ -1361,7 +1401,11 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             }
         }
         if (kind.many()) {
-            make(e, ok -> answer(by, created(by, e, ok ? null : "The world could not be created (see the server log).")));
+            make(e, ok -> {
+                Answer made = created(by, e, ok ? null : "The world could not be created (see the server log).");
+                if (!unanswered.remove(e.id())) answer(by, made);
+                else if (!made.ok()) plugin.getLogger().warning(e.name() + ": " + made.text());
+            });
             return null;
         }
         closing.run();
@@ -1493,6 +1537,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
             if (!lobby.ok()) plugin.getLogger().warning("The lobby was not made: " + lobby.text());
         }
         refresh();
+        together(kind);
         return Answer.done(e.name() + " is ready.");
     }
 
@@ -1512,7 +1557,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
 
     private Answer remove(WorldBook.Entry e, CommandSender by) {
         if (e.removed()) return Answer.done(e.name() + " is removed already.");
-        if (book.open().size() < 2) return Answer.failed(e.name() + " is the only open world. Make another one first.");
+        if (book.open().stream().filter(o -> o != e && !(e.kind() == WorldKind.PARKOUR && hidden(o))).findAny().isEmpty()) return Answer.failed(e.name() + " is the only open world. Make another one first.");
         if (by instanceof Player p && !confirm.check(p.getUniqueId(), "remove " + e.id())) {
             return Answer.failed("Everyone in " + e.name() + " is taken out. Its files stay, and /worlds restore " + e.id() + " opens it again. Type it again within 30 seconds to confirm.");
         }
@@ -1532,6 +1577,10 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         if (e.kind().needs != null && (e.kind().single() || book.offEverywhere(e.kind().needs))) modules.setEnabled(e.kind().needs, false, by.getName());
         audit.record(by.getName(), "worlds.remove", e.id(), e.world());
         refresh();
+        if (e.kind() == WorldKind.PARKOUR) {
+            WorldBook.Entry endless = book.find(WorldKind.ENDLESS);
+            if (endless != null && !endless.removed()) remove(endless, Bukkit.getConsoleSender());
+        }
         return Answer.done(e.name() + " is removed. Its files stay on the disk.");
     }
 
@@ -1722,6 +1771,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         applyRules(now);
         audit.record(actor, "worlds.restore", e.id(), e.world());
         refresh();
+        together(e.kind());
         return Answer.done(e.name() + " is open again.");
     }
 
@@ -1796,7 +1846,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
 
     private void list(CommandSender to) {
         for (WorldBook.Entry e : book.all()) {
-            if (e.removed() && !to.hasPermission(ADMIN)) continue;
+            if (hidden(e) || e.removed() && !to.hasPermission(ADMIN)) continue;
             Msg.info(to, "§f" + e.id() + "§7: " + e.name() + ", " + e.kind().label + ", " + (e.removed() ? "removed" : Bukkit.getWorld(e.world()) == null ? "not loaded" : online(e.id()) + " playing"));
         }
     }
@@ -1832,9 +1882,10 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         DataObject head = DataObject.empty();
         head.put("version", 1);
         head.put(WorldBook.LOBBY, modules.state("hub") != ModuleManager.State.RUNNING ? "none" : hub.ready() ? "ready" : hub.building() ? "building" : "none");
-        head.put("count", book.all().size());
+        head.put("count", book.all().stream().filter(e -> !hidden(e)).count());
         DataArray kinds = DataArray.empty();
         for (WorldKind k : WorldKind.values()) {
+            if (k.partOfAnother()) continue;
             DataObject o = DataObject.empty();
             o.put("id", k.id());
             o.put("name", k.label);
@@ -1846,7 +1897,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         head.put("kinds", kinds);
         if (hub.isOwn()) head.put("ownLobby", true);
         to.sendMessage(JSON_HEAD + head);
-        for (WorldBook.Entry e : book.all()) to.sendMessage(JSON_WORLD + json(e));
+        for (WorldBook.Entry e : book.all()) if (!hidden(e)) to.sendMessage(JSON_WORLD + json(e));
     }
 
     private DataObject json(WorldBook.Entry e) {
@@ -1921,7 +1972,7 @@ public final class WorldsModule implements Listener, CommandExecutor, TabComplet
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2 && staff && sub.equals("create")) {
-            List<String> out = new ArrayList<>(WorldKind.ids());
+            List<String> out = new ArrayList<>(java.util.Arrays.stream(WorldKind.values()).filter(k -> !k.partOfAnother()).map(WorldKind::id).toList());
             out.add(WorldBook.LOBBY);
             return Lookup.matching(out, args);
         }

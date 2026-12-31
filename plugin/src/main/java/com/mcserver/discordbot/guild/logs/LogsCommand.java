@@ -8,6 +8,7 @@ import com.mcserver.discordbot.guild.GuildConfig;
 import com.mcserver.discordbot.guild.GuildModules;
 import com.mcserver.discordbot.guild.Interactions;
 import com.mcserver.discordbot.guild.Staff;
+import com.mcserver.discordbot.guild.voice.NearbyVoice;
 import com.mcserver.discordbot.bridge.BridgeFormat;
 import com.mcserver.discordbot.guild.status.StatusBoardCommand;
 import com.mcserver.discordbot.setup.SetupService;
@@ -370,6 +371,9 @@ public class LogsCommand extends ListenerAdapter implements BotCommand, SlashCap
     public void onGuildVoiceUpdate(GuildVoiceUpdateEvent event) {
         String who = event.getMember().getAsMention();
         if (event.getChannelJoined() != null && event.getChannelLeft() != null) {
+            // Voice by distance moves people all the time.
+            if (NearbyVoice.owns(config, event.getGuild().getId(), event.getChannelJoined().getId())
+                    && NearbyVoice.owns(config, event.getGuild().getId(), event.getChannelLeft().getId())) return;
             post(event.getGuild(), LogType.VOICE, who + " moved from " + event.getChannelLeft().getAsMention() + " to " + event.getChannelJoined().getAsMention());
         } else if (event.getChannelJoined() != null) {
             post(event.getGuild(), LogType.VOICE, who + " joined " + event.getChannelJoined().getAsMention());

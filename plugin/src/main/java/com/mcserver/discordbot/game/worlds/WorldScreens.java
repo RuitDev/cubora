@@ -45,6 +45,7 @@ final class WorldScreens {
     void open(Player p) {
         Dialogs.Screen screen = Dialogs.screen("Game modes");
         for (WorldBook.Entry e : book.open()) {
+            if (worlds.hidden(e)) continue;
             int here = worlds.online(e.id());
             screen.button(here == 0 ? e.name() : e.name() + " (" + here + ")", worlds.about(e), icon(worlds.icon(e)), to -> {
                 MenuManager.close(to);
@@ -64,7 +65,7 @@ final class WorldScreens {
         if (!staff(p)) return;
         Dialogs.Screen screen = Dialogs.screen("New game mode").text("What should it be like? You can change everything later.").columns(2);
         for (WorldKind k : WorldKind.values()) {
-            if (k == WorldKind.FACTIONS || k.single() && book.find(k) != null) continue;
+            if (k == WorldKind.FACTIONS || k.partOfAnother() || k.single() && book.find(k) != null) continue;
             screen.button(k.label, k.about, icon(k.icon), v -> name(v, k, "", k.about, null));
         }
         screen.back(this::open).open(p);
@@ -93,6 +94,7 @@ final class WorldScreens {
         if (!staff(p)) return;
         Dialogs.Screen screen = Dialogs.screen("Change a game mode");
         for (WorldBook.Entry e : book.all()) {
+            if (worlds.hidden(e)) continue;
             if (e.removed()) screen.button("Bring back " + e.name(), Material.GRAY_DYE, v -> v.performCommand("worlds restore " + e.id()));
             else screen.button(e.name(), icon(worlds.icon(e)), v -> change(v, e.id()));
         }

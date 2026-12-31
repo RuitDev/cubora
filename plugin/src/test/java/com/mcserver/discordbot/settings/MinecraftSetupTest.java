@@ -35,7 +35,7 @@ class MinecraftSetupTest {
     }
 
     /** Minecraft modules in the catalog, and how many of them ship switched on. */
-    private static final int MC_MODULES = 89;
+    private static final int MC_MODULES = 90;
     /** Which worlds there are is no question of a preset, so none switches the worlds module on. */
     private static final int WORLDS = 4;
     /** Pranks, hide among the sheep and own sounds are for those who ask for them: no preset switches them on. */
@@ -321,7 +321,7 @@ class MinecraftSetupTest {
     void moduleIdListHasTheMinecraftModulesInOrder() {
         assertEquals(List.of("homes", "warps", "spawn", "tpa", "rtp", "economy", "trade", "kits", "stats", "moderation", "activity", "announcements", "protection",
                 "adminutils", "social", "mail", "chat", "chatfilter", "visuals", "staff", "reports", "appeals", "claims", "blocklog",
-                "rewards", "banknotes", "shop", "bounties", "bank", "auction", "jobs", "quests", "achievements", "seasons", "crates", "backpacks", "workstations", "panel", "levels", "combatlog",
+                "rewards", "banknotes", "shop", "bounties", "bank", "auction", "jobs", "quests", "achievements", "seasons", "crates", "backpacks", "workstations", "recipes", "panel", "levels", "combatlog",
                 "worldrules", "hearts", "hardcore", "plots", "islands", "mines", "factions", "roleplay", "friends", "parties", "clans", "arenas", "gameevents", "bundles", "menus", "automation", "customcommands", "health", "backups", "security", "joinguard", "privacy",
                 "vault", "placeholders", "luckperms", "bedrock", "worldedit", "regions", "api", "language", "datamove", "groups", "chestshops", "worlds", "hub", "twists", "manhunt", "oneblock", "sheep", "troll", "sounds", "login", "skins", "oldcombat", "mainrules", "unlocks", "gearlimits", "orders", "veinminer"), setup.moduleIdList());
     }

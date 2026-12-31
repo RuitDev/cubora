@@ -472,6 +472,8 @@ gameplay:
     ender-chest-block: true    # clicking an ender chest block opens the double one too
   workstations:
     enabled: false             # /craft, /anvil, /smithing, /stonecutter, /loom, /cartography, /grindstone
+  recipes:
+    enabled: false             # crafting recipes of your own, /recipes
   panel:
     enabled: false             # a panel at the side of the screen under the name of the server, /panel hides it
     name: true

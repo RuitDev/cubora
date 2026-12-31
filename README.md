@@ -115,7 +115,7 @@ The computer has to be on, with the launcher open.
 ### With the launcher
 
 1. Install it and choose **Make a new server**, or bring in one you already have. Windows and macOS warn about it, because it is not signed with a paid certificate. [What to do then](docs/LAUNCHER.md#install-it).
-2. Choose **Vanilla** (normal Minecraft with small extras you can switch off), **Cubora** (all game modes and features, in one world or several with a lobby) or **Mods** (your own Fabric, NeoForge or Forge mods, without Cubora's features).
+2. Choose **Vanilla** (normal Minecraft with small extras you can switch off), **Cubora** (all game modes and features, in one world or several with a lobby) or **Mods** (a modpack in one click or your own mods, without most of Cubora's features; friends get the same mods from their launcher).
 3. Connect a Discord bot, or skip it.
 4. Press **Install**, then **Start**. Join with the address `localhost`.
 

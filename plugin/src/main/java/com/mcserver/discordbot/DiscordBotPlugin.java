@@ -324,6 +324,12 @@ public class DiscordBotPlugin extends JavaPlugin {
                 // Vanished staff stay hidden.
                 .filter(p -> gameplay == null || gameplay.services() == null || !gameplay.services().staff().isVanished(p.getUniqueId()))
                 .map(org.bukkit.entity.Player::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList()));
+        communityWiring.places(() -> serverBridge.callSyncBlocking(() -> Bukkit.getOnlinePlayers().stream()
+                // Vanished staff would give themselves away, and spectators would tell the living what they see.
+                .filter(p -> p.getGameMode() != org.bukkit.GameMode.SPECTATOR)
+                .filter(p -> gameplay == null || gameplay.services() == null || !gameplay.services().staff().isVanished(p.getUniqueId()))
+                .map(p -> new com.mcserver.discordbot.guild.voice.NearbyVoice.Place(p.getUniqueId(), p.getWorld().getName(),
+                        p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ())).toList()));
         // The old ticket staff role in config.yml still counts as a staff role for every community module.
         communityWiring.config().fallback(com.mcserver.discordbot.guild.Staff.LEGACY_TICKET_ROLE, config::ticketStaffRoleId);
         com.mcserver.discordbot.guild.GuildModules guildModules = communityWiring.modules();

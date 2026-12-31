@@ -14,7 +14,7 @@ function usualExtras() {
 const NOT_IN_ALL = ['oldcombat', 'panel'];
 
 const newDraft = () => ({
-  step: 0, kind: 'cubora', small: new Set(SMALL_EXTRAS_ON), loader: null, mods: [], several: false, one: 'survival', picked: new Set(['survival']), openGroup: 'survival', own: [], plotLimit: 0, seed: '',
+  step: 0, kind: 'cubora', small: new Set(SMALL_EXTRAS_ON), loader: null, mods: [], pack: null, modsWay: 'pack', several: false, one: 'survival', picked: new Set(['survival']), openGroup: 'survival', own: [], plotLimit: 0, seed: '',
   wantBot: null, language: 'en', world: null, onlineMode: false, passwords: true, bedrock: true, java: null, javaFor: null, found: null, setup: null, shared: null,
   me: '', name: 'My server', moderation: true, keepInventory: false,
   // What opens when: { mode: open | later | locked, minutes }.
@@ -31,7 +31,7 @@ const NAME_MAX = 32;
 const STEPS = {
   kind: { title: 'What kind of server?', body: kindStep },
   small: { title: 'Small extras', body: smallStep },
-  loader: { title: 'Your mods', body: loaderStep, ready: () => Boolean(draft.loader && draft.version) },
+  loader: { title: 'Your mods', body: loaderStep, ready: () => Boolean((draft.modsWay === 'own' || draft.pack) && draft.loader && draft.version) },
   amount: { title: 'One world or several?', body: amountStep },
   shape: { title: () => (draft.several ? 'Which worlds do you want?' : 'What do you want to play?'), body: shapeStep, ready: () => !draft.several || draft.picked.size > 1 },
   found: { title: 'This is what we found', body: foundStep, ready: () => Boolean(draft.name.trim() && draft.version) },
@@ -466,7 +466,7 @@ function maxPlayersField(memory) {
 
 /** Mods need a good deal more than Minecraft alone. */
 function suggestMemory() {
-  if (!draft.memoryChosen) draft.memoryMb = Math.min(app.state.memory.max, memoryFor(draft.maxPlayers).mb + (modded() ? 2048 : 0));
+  if (!draft.memoryChosen) draft.memoryMb = Math.min(app.state.memory.max, memoryFor(draft.maxPlayers).mb + (!modded() ? 0 : draft.pack?.mods > 80 ? 4096 : 2048));
 }
 
 /** The memory, which follows the number of players until the slider is moved. */
@@ -489,7 +489,7 @@ async function lookForInvite() {
     const guilds = await call('setupServers');
     if (mine !== draft || !guilds.length) return;
     Object.assign(mine, { discordGuilds: guilds, discordGuild: guilds.length === 1 ? guilds[0].id : null });
-    if (mine.botView === 'invite') mine.botView = 'build'; // it has arrived, so on to the next window
+    if (mine.botView === 'invite' && mine.kind !== 'modded') mine.botView = 'build'; // it has arrived, so on to the next window
     render();
   } catch { /* the next round asks again */ }
 }
@@ -533,7 +533,7 @@ function botQuestion() {
   }, glyph(picture), h('strong', title), h('span', text));
   return h('div.form',
     h('div.choices', { role: 'radiogroup', 'aria-label': 'Do you want a Discord bot?' },
-      choice(true, 'bot-yes', 'discord', 'Yes, set it up', 'It builds your Discord server and joins it with the game chat. Five minutes.'),
+      choice(true, 'bot-yes', 'discord', 'Yes, set it up', modded() ? 'It joins the game chat with your Discord server, and starts and stops the server from there. Five minutes.' : 'It builds your Discord server and joins it with the game chat. Five minutes.'),
       choice(false, 'bot-no', 'clock', 'Not now', 'You can add it any time.')));
 }
 
@@ -623,7 +623,8 @@ async function nextBotView(event) {
     if (result.missing.length) notice('warn', `Still switched off on the Bot page: ${result.missing.join(', ')}. The bot can not start without it.`);
     return 'invite';
   }
-  return view === 'invite' && discordGuilds?.length > 0 && 'build';
+  // The whole Discord server is built by Cubora's plugin, which a server with mods does not have.
+  return view === 'invite' && discordGuilds?.length > 0 && !modded() && 'build';
 }
 
 async function install(event) {
@@ -631,11 +632,11 @@ async function install(event) {
   const { root, version, memoryMb, name, maxPlayers, difficulty, whitelist, owner, eula, found, features, setup, shared, me } = draft;
   const { world, onlineMode, passwords, bedrock, language, wantBot } = draft;
   const fresh = !(found || setup || shared);
-  const { kind, loader, mods } = draft;
+  const { kind, loader, mods, pack } = draft;
   const own = fresh && kind === 'cubora';
   const options = {
     discordBuild: draft.discordBuild ? { guild: draft.discordGuild, fresh: draft.discordFresh, uses: draft.discordUses } : undefined,
-    loader: loader || undefined, mods: loader ? mods : undefined,
+    loader: loader || undefined, mods: loader ? mods : undefined, pack: loader && pack ? { file: pack.file, version: pack.version } : undefined,
     onlineMode, passwordLogin: passwords, bedrock, world: world?.folder,
     root, version, memoryMb, name, maxPlayers, difficulty, whitelist, owner, eula, from: found?.from,
     plotLimit: fresh ? draft.plotLimit : undefined, seed: fresh && hasSurvival() ? draft.seed : undefined,
@@ -658,10 +659,10 @@ async function install(event) {
 }
 
 function installingPage() {
-  const { shared, found, world, loader, mods } = draft || {};
+  const { shared, found, world, loader, mods, pack } = draft || {};
   const { antiCheat, bedrock } = loader ? {} : draft || {};
   const all = shared ? [['fetch', 'The newest world'], ['java', 'Java'], ['paper', 'Paper, the Minecraft server'], ['unpack', 'Everything in its place']]
-    : [(found || world) && ['copy', found ? 'Copy of your server' : 'Copy of your world'], ['java', 'Java'], ...(loader ? [['loader', programName()], mods.length > 0 && ['mods', 'Your mods']] : [['paper', 'Paper, the Minecraft server'], ['plugin', 'Cubora']]), antiCheat && ['anticheat', 'Anti-cheat'], bedrock && ['addon', 'Phones and consoles']].filter(Boolean);
+    : [(found || world) && ['copy', found ? 'Copy of your server' : 'Copy of your world'], ['java', 'Java'], ...(loader ? [pack && ['modpack', pack.name], ['loader', programName()], mods.length > 0 && ['mods', 'Your mods']] : [['paper', 'Paper, the Minecraft server'], ['plugin', 'Cubora']]), antiCheat && ['anticheat', 'Anti-cheat'], bedrock && ['addon', 'Phones and consoles']].filter(Boolean);
   const now = all.findIndex(([one]) => one === app.progress?.step);
   return h('section.setup', h('h1', 'Installing'),
     h('p', 'This takes a few minutes.'),

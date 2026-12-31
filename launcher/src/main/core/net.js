@@ -104,4 +104,4 @@ async function download(url, file, { sha256: short, sha512: long, size = 0, onPr
   }
 }
 
-module.exports = { UserError, download, getJson, request, sha256, useFetch };
+module.exports = { UserError, checksum, download, getJson, request, sha256, useFetch };

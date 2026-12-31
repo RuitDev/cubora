@@ -14,6 +14,11 @@ const DEFAULTS = {
   loader: null, // fabric, neoforge or forge on a server for mods; null: Paper with Cubora
   paper: null, // { version, build, jar, javaMinimum, flags }; with mods { loader, version, build, launch, javaMinimum, flags }
   plugin: null, // { version, sha256 }
+  pack: null, // the modpack on it: { version, name, number, mods: file names }
+  botPlace: null, // { guild, channel, name } where the bot of a server with mods writes, see game-bot.js
+  chatCommands: true, // !home and the like on a server with mods, see chat-commands.js
+  places: {}, // the homes and the spawn of those
+  friendMods: null, // what was last written for friends: { mods, missing }, see mods-note.js
   javaPath: null,
   memoryMb: 0,
   restartAfterCrash: true,
