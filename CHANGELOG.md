@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.0-beta.18] - 2026-12-31
+
+Vanilla, Cubora or mods as the first choice, modpacks that friends get too, talking with whoever is near you, Lifesteal teams and your own recipes. Still a **beta**: keep backups.
+
 ### Setting up
 - **Run on my PC** first asks what kind of server you want: **Vanilla**, **Cubora** or **Mods**.
 - **Vanilla** is normal Minecraft with small extras such as `/home`, `/tpa`, `/trade` and friends. Each has its own switch, and with all of them off it is pure Minecraft. It replaces **Plain Minecraft**.
