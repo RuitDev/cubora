@@ -8,7 +8,8 @@ const { UserError } = require('./net');
 const KEPT_LINES = 3000;
 const STUCK_AFTER_MS = 90_000;
 const NAME = '[A-Za-z0-9_.]{1,20}';
-const INFO = /^\[[\d:]+ INFO\]: (.*)$/;
+/* What Paper writes, and after it what Minecraft itself does on servers with mods: [12:00:00] [Server thread/INFO] [name/]: text */
+const INFO = /^\[[\d:]+ INFO\]: (.*)$|^\[[^\]]+\] \[Server thread\/INFO\](?: \[[^\]]*\])?: (.*)$/;
 /* Cubora says that somebody wants to record a sound. From the start of the line, so that chat can't ask. */
 /** The challenge "Be the sounds", see sound-turns.js. */
 const TURN = /^\[Cubora\] Cubora sounds (challenge|turn|drawn|wish|over): ([\w. -]*)$/;
@@ -29,7 +30,7 @@ function portIsFree(port) {
 }
 
 /**
- * One Paper process. Emits "state", "players", "line" and "exit" ({ code, expected, uptimeMs }).
+ * One server process. Emits "state", "players", "line" and "exit" ({ code, expected, uptimeMs }).
  * States: stopped, starting, running, stopping.
  */
 class Server extends EventEmitter {
@@ -93,7 +94,8 @@ class Server extends EventEmitter {
   handle(line) {
     if (!line.trim()) return;
     // Minecraft 26 puts "System chat: " before what a command answers.
-    const text = INFO.exec(line)?.[1].replace(/^System chat: /, '');
+    const found = INFO.exec(line);
+    const text = (found?.[1] ?? found?.[2])?.replace(/^System chat: /, '');
     if (text !== undefined) {
       if (this.capture?.take(text)) return;
       this.notice(text);

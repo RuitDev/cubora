@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Setting up
+- **Run on my PC** first asks what kind of server you want: **Vanilla**, **Cubora** or **Mods**.
+- **Vanilla** is normal Minecraft with small extras such as `/home`, `/tpa`, `/trade` and friends. Each has its own switch, and with all of them off it is pure Minecraft. It replaces **Plain Minecraft**.
+- **Mods**: a server for your own Fabric, NeoForge or Forge mods, from files or from Modrinth. Cubora's features and the Discord bot do not work on it, and the setup says so.
+- One world or several is a page of its own now, with a picture of where players go.
+
 ## [1.0.0-beta.17] - 2026-12-31
 
 A page for players without a server, plain Minecraft in the setup, and moving a server you already have. Everything since beta 14 is in it. Still a **beta**: keep backups.

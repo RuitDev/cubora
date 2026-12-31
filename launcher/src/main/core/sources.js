@@ -4,6 +4,11 @@
  * A resource pack is fetched from the address the user types. */
 module.exports = {
   paper: 'https://fill.papermc.io/v3/projects/paper',
+  fabric: 'https://meta.fabricmc.net/v2',
+  fabricMaven: 'https://maven.fabricmc.net',
+  neoforge: 'https://maven.neoforged.net',
+  forge: 'https://maven.minecraftforge.net',
+  forgeVersions: 'https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json',
   java: 'https://api.adoptium.net/v3',
   javaSpare: 'https://api.azul.com/metadata/v1/zulu/packages',
   discord: 'https://discord.com/api/v10',

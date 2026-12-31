@@ -96,7 +96,7 @@ const HELPER = new Set([
   'world', 'readWorlds', 'setRule', 'setInWorld', 'setDifficulty', 'pressButton', 'sayToAll', 'toPlayer', 'manhunt', 'player',
 ]);
 /* What of the state a helper gets to see. No addresses, folders, lists of people or settings. */
-const HELPER_SEES = ['version', 'app', 'open', 'id', 'name', 'memoryMb', 'busy', 'server', 'paper', 'rules', 'worlds', 'computer', 'deckColours', 'deckIcons', 'deckMax'];
+const HELPER_SEES = ['version', 'app', 'open', 'id', 'name', 'memoryMb', 'busy', 'server', 'paper', 'loader', 'rules', 'worlds', 'computer', 'deckColours', 'deckIcons', 'deckMax'];
 
 /** Addresses of a home network and of this computer itself. */
 function isNear(address) {

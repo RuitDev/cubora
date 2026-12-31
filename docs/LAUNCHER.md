@@ -41,11 +41,15 @@ On a school or work computer, ask whoever looks after it.
 ## Set up a server
 
 1. Choose **Run on my PC**.
-2. Choose **One world**, or **Several worlds** with a lobby where players choose. Then press a category (Survival, Skyblock, Creative, Games) and the modes you want in it. **Your own mode** starts from one of them and adds challenges and features.
-3. **Server basics:** who can join, phones and consoles, keep inventory, moderation and the difficulty.
-4. **Customize survival:** whether the Nether, the End and each gear is open, opens on a later day or stays locked, and the extras, such as homes, a shop or land claims. Everything can be changed later.
-5. Make a Discord bot, or skip it. Once the bot is invited, one button builds the whole Discord server.
-6. Enter a name for the server, the Minecraft version and your Minecraft name (you become the operator), accept the Minecraft EULA and press **Install**. The server starts by itself. Folder, memory and seed are under **More options**.
+2. Choose the kind of server:
+   - **Vanilla:** normal Minecraft. The next page has small extras such as `/home`, `/tpa`, `/trade` and friends, each with its own switch. With all of them off it is pure Minecraft.
+   - **Cubora:** all the game modes, menus and features of Cubora.
+   - **Mods:** your own Fabric, NeoForge or Forge mods. **Cubora features do not work there**, see [Servers with mods](#servers-with-mods).
+3. With **Cubora**, choose **One world**, or **Several worlds** with a lobby where players choose. Then press a category (Survival, Skyblock, Creative, Games) and the modes you want in it. **Your own mode** starts from one of them and adds challenges and features.
+4. **Server basics:** who can join, phones and consoles, keep inventory, moderation and the difficulty.
+5. With **Cubora**, **Customize survival:** whether the Nether, the End and each gear is open, opens on a later day or stays locked, and the extras, such as homes, a shop or land claims. Everything can be changed later.
+6. Make a Discord bot, or skip it. Once the bot is invited, one button builds the whole Discord server.
+7. Enter a name for the server, the Minecraft version and your Minecraft name (you become the operator), accept the Minecraft EULA and press **Install**. The server starts by itself. Folder, memory and seed are under **More options**.
 
 Extra worlds are made at the first start, which then takes some minutes.
 
@@ -56,6 +60,15 @@ The menu has **Home** on top, then three parts that fold open and closed: **Game
 While players are on, **What each world costs** on the Worlds page shows for every world the players, loaded chunks, creatures and items, and who has the most around them. The percentages are an estimate, as Minecraft does not measure worlds or players.
 
 After the setup, the **Players** page decides who may join and who is an operator. **Features** and **Server settings** count for the whole server. The **Worlds** page has what belongs to one world: time, weather, rules and which features work there. You also add worlds there, and **Start over** gives a world a new map, by chance or from a seed you paste. The old map stays on your disk.
+
+### Servers with mods
+
+A server with mods runs Fabric, NeoForge or Forge in place of Paper, and Cubora is a Paper plugin. So it has **no Cubora features**: no game modes, menus, `/home` or `/tpa`, no Discord bot, no password login, and phones and consoles can't join. The launcher still starts and stops it, makes backups, gives you an address for friends and looks after the players and settings.
+
+- Choose what your mods are made for, and the Minecraft version they are made for. Neither can be changed later.
+- Add mods in the setup, or on the **Mods** page: your own `.jar` files, or from Modrinth, together with what they need. The page says when a mod is for something else or needs another one.
+- Everyone who plays needs the same loader and the same mods in their own Minecraft.
+- It works from Minecraft 1.20.1 on (NeoForge from 1.20.2), wherever the loader has a version.
 
 On the same computer you join with the address `localhost`.
 
@@ -267,7 +280,7 @@ If the phone says that the launcher does not answer: is the computer on and awak
 - The key for your playit.gg account is in the launcher's own folder, in a file only your user can read. The playit program runs only while a server with an address is on, or while an address is being made.
 - On the **Sounds** page you record sounds of the game yourself, see [SOUNDS.md](SOUNDS.md).
 - A backup holds worlds, plugins and settings. Restoring keeps what was there in a folder beside the server. Backups are on the same disk, so copy important ones elsewhere.
-- The launcher sends no statistics. It contacts papermc.io (Paper), adoptium.net (Java; azul.com when it is down), discord.com (your bot), playit.gg (only after you asked for an address), Cloudflare and ntfy.sh (only while From anywhere is on; Cloudflare also while the challenge Be the sounds is played), github.com (updates and playit's program), Google (only after you sign in there) and Mojang (the faces on the Players page, asked by account id, and the game's own sounds when you record one), when it needs something there. Paper itself also contacts Mojang.
+- The launcher sends no statistics. It contacts papermc.io (Paper), on a server with mods fabricmc.net, neoforged.net or minecraftforge.net, adoptium.net (Java; azul.com when it is down), discord.com (your bot), playit.gg (only after you asked for an address), Cloudflare and ntfy.sh (only while From anywhere is on; Cloudflare also while the challenge Be the sounds is played), github.com (updates and playit's program), Google (only after you sign in there) and Mojang (the faces on the Players page, asked by account id, and the game's own sounds when you record one), when it needs something there. Paper itself also contacts Mojang.
 
 ## When something does not work
 

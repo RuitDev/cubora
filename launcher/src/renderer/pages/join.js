@@ -115,6 +115,7 @@ function friendsPanel() {
   return h('div.panel.friends', h('h2', 'Play with friends', tip(WHAT_IS_PLAYIT)),
     phase !== 'off' && address && copyable(address),
     friendsStatus(),
+    app.state.loader && h('p.hint', `They need ${app.state.loader.name} for Minecraft ${paper.version} and the same mods as the server.`),
     address && phase !== 'off' && h('p.help', `Send it to them. In Minecraft ${paper.version} they choose Multiplayer, Add Server, and paste it.`),
     friends.shared && phase !== 'off' && h('p.help', 'Your servers share this address: it leads to the one that is on.'),
     phase !== 'off' && !problem?.limit && (settings['white-list'] === 'true'
@@ -234,7 +235,7 @@ function joinPage() {
   return h('section', head('How friends join'),
     friendsPanel(),
     (friends.problem?.limit || friends.bedrock.limit) && tunnelsPanel(),
-    bedrockPanel(),
+    !app.state.loader && bedrockPanel(),
     friends.phase !== 'off' && h('div.panel.line',
       h('h2', 'Close it to the internet', tip('Friends can no longer join from elsewhere. You keep the address for the next time.')),
       h('button', { onclick: (event) => act(event, () => call('dropAddress')) }, 'Close')),

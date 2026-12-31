@@ -7,6 +7,10 @@
 
 const GUIDE = {
   add: ['Hi! I will help you set up your server.', 'You want to play with friends on a server that runs on your own computer? Press “Run on my PC”.'],
+  kind: ['What kind of server?', 'Normal Minecraft? Press “Vanilla”. Game modes, menus and money? Press “Cubora”. You have your own mods? Press “Mods”.'],
+  small: ['Small extras', 'These make playing together easier. Switch off what you do not want, then press “Next”.'],
+  loader: ['Your mods', 'Choose what your mods are made for, then the Minecraft version. Then press “Next”.'],
+  amount: ['One world or several?', 'Not sure? Take “One world”. More can be added later.'],
   shape: ['What do you want to play?', 'Press the picture you like. You can change it later. Then press “Next”.'],
   players: ['The basics of your server', 'Not sure? Leave it as it is. You can change all of this later. Then press “Next”.'],
   customize: ['Extra things', 'Pick what you want to have in the game. “Popular” is a good choice. Then press “Next”.'],

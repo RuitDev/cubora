@@ -16,6 +16,7 @@ const community = require('./core/community');
 const computer = require('./core/computer');
 const setups = require('./core/setups');
 const ownWorld = require('./core/own-world');
+const loaders = require('./core/loaders');
 const paper = require('./core/paper');
 const sounds = require('./core/sounds');
 const { GameSounds } = require('./core/game-sounds');
@@ -64,6 +65,7 @@ const LINKS = {
   playitAbout: 'https://playit.gg/support/',
   playitComputers: 'https://playit.gg/account/agents',
   modrinth: 'https://modrinth.com/plugins',
+  modrinthMods: 'https://modrinth.com/mods',
   ...Object.fromEntries(hosts.map((host) => [`host-${host.id}`, host.url])),
 };
 
@@ -301,7 +303,7 @@ const actions = {
     }
     return saved;
   },
-  versions: () => launcher.versions(),
+  versions: (loader) => launcher.versions(loader ? String(loader) : null),
   suggestRoot: (name, from) => launcher.suggestRoot(String(name), from || null),
   pasteToken: async () => discord.pastedToken(await clipboard.readText()),
   prepareBot: (token) => launcher.prepareBot(token),
@@ -440,13 +442,13 @@ const actions = {
     if (canceled) return null;
     return file ? launcher.unpackWorld(filePaths[0]) : ownWorld.inspect(filePaths[0]);
   },
-  javaFor: (version) => paper.javaMinimum(String(version)),
+  javaFor: (version, loader) => (loader ? loaders : paper).javaMinimum(String(version)),
   async chooseBuild() {
     const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: t('A building'), properties: ['openFile'], filters: [{ name: 'Building', extensions: ['schem', 'nbt'] }] });
     return canceled ? null : filePaths[0];
   },
-  async choosePlugins() {
-    const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: t('Plugin files'), properties: ['openFile', 'multiSelections'], filters: [{ name: 'Plugin', extensions: ['jar'] }] });
+  async choosePlugins(mods) {
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: t(mods ? 'Mod files' : 'Plugin files'), properties: ['openFile', 'multiSelections'], filters: [{ name: mods ? 'Mod' : 'Plugin', extensions: ['jar'] }] });
     return canceled ? [] : filePaths;
   },
   async chooseFolder() {
@@ -475,7 +477,7 @@ const actions = {
   async openFolder(which) {
     const { store } = launcher.current;
     const folders = {
-      server: store.serverDir, plugins: path.join(store.serverDir, 'plugins'), backups: store.backupDir,
+      server: store.serverDir, plugins: launcher.current.pluginDir(), backups: store.backupDir,
       logs: path.join(store.serverDir, 'logs'), cubora: oldName.dataFolder(store.serverDir),
     };
     if (!Object.hasOwn(folders, which)) throw new UserError('Unknown folder.');

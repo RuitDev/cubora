@@ -11,7 +11,8 @@ const DEFAULTS = {
   root: null, // the folder the user chose; holds server/ and backups/
   from: null, // the folder an existing server is being copied from
   installed: false,
-  paper: null, // { version, build, jar, javaMinimum, flags }
+  loader: null, // fabric, neoforge or forge on a server for mods; null: Paper with Cubora
+  paper: null, // { version, build, jar, javaMinimum, flags }; with mods { loader, version, build, launch, javaMinimum, flags }
   plugin: null, // { version, sha256 }
   javaPath: null,
   memoryMb: 0,

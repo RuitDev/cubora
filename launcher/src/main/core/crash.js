@@ -6,6 +6,10 @@
  */
 
 const CAUSES = [
+  { id: 'client-mod', test: /invalid dist DEDICATED_SERVER|Cannot load class .{0,80} in environment type SERVER/,
+    title: 'A mod only works in the players’ own game', text: 'It tried to draw something, which a server can not do. The console names it. Switch it off here; players can keep it in their own game.', page: 'plugins', action: 'See the mods' },
+  { id: 'mods', test: /Incompatible mods? (?:set|found)|Some of your mods are incompatible|Missing or unsupported mandatory dependencies|Mod resolution (?:failed|encountered)/i,
+    title: 'The mods do not fit together', text: 'One of them needs another mod that is missing, or is made for another version. The console says which one.', page: 'plugins', action: 'See the mods' },
   { id: 'no-memory-here', test: /Could not reserve enough space|insufficient memory for the Java Runtime|There is insufficient memory|error='(?:Cannot allocate memory|The paging file is too small)/i,
     title: 'This computer has too little free memory', text: 'Java could not get the memory that is set for this server. Close other programs, or give the server less.', page: 'settings', action: 'Change the memory' },
   { id: 'memory', test: /OutOfMemoryError/,

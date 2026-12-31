@@ -14,7 +14,7 @@ function usualExtras() {
 const NOT_IN_ALL = ['oldcombat', 'panel'];
 
 const newDraft = () => ({
-  step: 0, vanilla: false, several: false, one: 'survival', picked: new Set(['survival']), openGroup: 'survival', own: [], plotLimit: 0, seed: '',
+  step: 0, kind: 'cubora', small: new Set(SMALL_EXTRAS_ON), loader: null, mods: [], several: false, one: 'survival', picked: new Set(['survival']), openGroup: 'survival', own: [], plotLimit: 0, seed: '',
   wantBot: null, language: 'en', world: null, onlineMode: false, passwords: true, bedrock: true, java: null, javaFor: null, found: null, setup: null, shared: null,
   me: '', name: 'My server', moderation: true, keepInventory: false,
   // What opens when: { mode: open | later | locked, minutes }.
@@ -29,7 +29,11 @@ let draft = null;
 const NAME_MAX = 32;
 
 const STEPS = {
-  shape: { title: 'What do you want to play?', body: shapeStep, ready: () => !draft.several || draft.picked.size > 1 },
+  kind: { title: 'What kind of server?', body: kindStep },
+  small: { title: 'Small extras', body: smallStep },
+  loader: { title: 'Your mods', body: loaderStep, ready: () => Boolean(draft.loader && draft.version) },
+  amount: { title: 'One world or several?', body: amountStep },
+  shape: { title: () => (draft.several ? 'Which worlds do you want?' : 'What do you want to play?'), body: shapeStep, ready: () => !draft.several || draft.picked.size > 1 },
   found: { title: 'This is what we found', body: foundStep, ready: () => Boolean(draft.name.trim() && draft.version) },
   received: { title: 'This is what you get', body: receivedStep, ready: () => Boolean(draft.name.trim() && draft.version) },
   turns: { title: 'Run this server in turns', body: turnsStep, ready: () => Boolean(draft.me.trim()) },
@@ -39,7 +43,7 @@ const STEPS = {
   finish: { title: 'Ready to install', body: finishStep, ready: () => draft.eula && Boolean(draft.version && draft.name.trim()) && !nameIsBad(draft.owner) && !playersIsBad(draft.maxPlayers), next: () => 'Install' },
 };
 
-const steps = () => (draft.found ? ['found', 'bot', 'finish'] : draft.shared ? ['turns', 'finish'] : draft.setup ? ['received', 'players', 'bot', 'finish'] : draft.vanilla ? ['shape', 'players', 'bot', 'finish'] : ['shape', 'players', 'customize', 'bot', 'finish']);
+const steps = () => (draft.found ? ['found', 'bot', 'finish'] : draft.shared ? ['turns', 'finish'] : draft.setup ? ['received', 'players', 'bot', 'finish'] : KIND_STEPS[draft.kind]);
 
 function startSetup(found = null) {
   draft = newDraft();
@@ -65,6 +69,9 @@ function useWorld(world) {
   if (world?.accounts) draft.onlineMode = world.accounts === 'microsoft';
   if (!possibleVersions().includes(draft.version)) draft.version = possibleVersions()[0] || null;
 }
+
+/** What runs the server, as people know it. */
+const programName = () => app.state.loaders.find((one) => one.id === draft.loader)?.name || 'Paper';
 
 /** Newer versions that Paper has not finished: shown crossed out, so nobody wonders where they are. */
 function unfinishedVersions() {
@@ -107,14 +114,16 @@ function possibleVersions() {
 
 function loadVersions() {
   const mine = draft;
-  mine.versionsError = null;
-  call('versions').then((all) => {
+  const { loader } = mine;
+  Object.assign(mine, { versions: null, versionsError: null });
+  call('versions', loader).then((all) => {
+    if (mine.loader !== loader) return; // another one was chosen meanwhile
     mine.versions = all;
     const possible = possibleVersions();
     // An old server stays on the version it had, so nobody has to change theirs.
     const before = mine.found?.version || mine.setup?.minecraft;
     mine.version ||= possible.includes(before) ? before : possible.includes(all.recommended) ? all.recommended : possible[0] || null;
-  }).catch((error) => { mine.versionsError = error.message; }).finally(() => app.page === 'setup' && render());
+  }).catch((error) => { if (mine.loader === loader) mine.versionsError = error.message; }).finally(() => app.page === 'setup' && render());
 }
 
 function setupPage() {
@@ -175,16 +184,16 @@ function versionField(help) {
     versions && possible.length
       ? select({ id: 'version', value: draft.version, onchange: (e) => change({ version: e.target.value }),
         options: [
-          ...unfinishedVersions().map((v) => [v, `${crossedOut(v)}  (Paper does not support it yet)`, true]),
-          ...possible.map((v) => [v, v === draft.found?.version ? `${v} (as before)` : v === versions.recommended ? `${v} (recommended)` : versions.early.includes(v) ? `${v} (Paper still unfinished)` : v]),
+          ...unfinishedVersions().map((v) => [v, `${crossedOut(v)}  (${programName()} does not support it yet)`, true]),
+          ...possible.map((v) => [v, v === draft.found?.version ? `${v} (as before)` : v === versions.recommended ? `${v} (recommended)` : versions.early.includes(v) ? `${v} (${programName()} still unfinished)` : v]),
         ] })
-      : versions ? h('span.problem', `Paper has no version yet that can open worlds from Minecraft ${draft.found.version}.`)
+      : versions ? h('span.problem', `${programName()} has no version yet that can open worlds from Minecraft ${draft.found?.version || draft.world?.version || ''}.`)
         : versionsError ? h('span', `${versionsError} `, h('button.link', { type: 'button', onclick: () => { loadVersions(); render(); } }, 'Try again'))
           : h('span', 'Looking up versions…'),
     help);
 }
 
-/* The first step: one world or several, and what is played there. */
+/* What is played, in one world or in several. */
 
 /** Everything that can be chosen: the modes and what the user made up. */
 function modes() {
@@ -225,25 +234,6 @@ function pickAll(on) {
 }
 
 function shapeStep() {
-  const amount = (several, id, title, text) => h('button.card', {
-    type: 'button', id, role: 'radio', 'aria-checked': String(!draft.vanilla && draft.several === several), onclick: () => {
-      draft.vanilla = false;
-      if (several && !draft.several) draft.picked = new Set([draft.one]);
-      if (!several && draft.several) {
-        draft.one = [...draft.picked][0] || 'survival';
-        draft.own = draft.own.filter((one) => one.id === draft.one);
-      }
-      draft.several = several;
-      render();
-    },
-  }, h('strong', title), h('span.help', text));
-  // Minecraft as it is. Everything of Cubora stays off, and can be switched on later like on any other server.
-  const vanilla = h('button.card', {
-    type: 'button', id: 'vanilla', role: 'radio', 'aria-checked': String(draft.vanilla), onclick: () => {
-      Object.assign(draft, { vanilla: true, several: false, one: 'survival', own: [], picked: new Set(['survival']) });
-      render();
-    },
-  }, h('strong', 'Plain Minecraft'), h('span.help', 'Vanilla survival. No extras.'));
   const addOwn = async () => {
     const made = await ownMode(draft.openGroup);
     if (!made) return;
@@ -255,18 +245,17 @@ function shapeStep() {
   return h('div.form',
     draft.world && h('p.hint', { id: 'world-comes' }, h('span', 'Your world comes along: '), raw(draft.world.name), h('span', '. Keep Survival chosen, that is where it goes.'),
       draft.world.accounts === 'microsoft' && h('span', ' Everyone joins with their Microsoft account, so that they find their items.')),
-    h('div.types.amount', { role: 'radiogroup', 'aria-label': 'How many worlds?' },
-      amount(false, 'one-world', 'One world', 'Everyone plays in it.'), amount(true, 'more-worlds', 'Several worlds', 'Players choose in a lobby.'), vanilla),
-    draft.vanilla && h('p.hint', 'No money, no server level, no vein miner, no menus: just Minecraft with your friends. You can switch anything on later, on the Features page.'),
-    draft.several && h('div.line.pick-all', h('span.help', draft.picked.size > 1 ? `${draft.picked.size} chosen` : 'Choose at least two'), allOnOff('modes', pickAll)),
-    !draft.vanilla && modeTiles({
+    draft.several ? h('div.line.pick-all', h('span', h('span', 'Choose two or more. Each one becomes a world of its own.'), h('span.help.block', `${draft.picked.size} chosen`)), allOnOff('modes', pickAll))
+      : h('p', 'Choose one. Everyone plays it together.'),
+    modeTiles({
       list: modes(), chosen: isPicked, open: draft.openGroup, onpick: pickMode, onopen: (id) => { draft.openGroup = id; render(); },
       extra: [
         draft.openGroup !== 'games' && h('button.card.add', { type: 'button', id: 'mode-own', onclick: addOwn }, h('strong', '+ Your own mode')),
         draft.openGroup === 'creative' && isPicked('plots') && h('div.mode-option', h('span', 'How many plots?'),
           segment('plot-limit', 'How many plots?', String(draft.plotLimit), [['10', '10'], ['25', '25'], ['50', '50'], ['100', '100'], ['0', 'No limit']], (value) => { draft.plotLimit = Number(value); render(); })),
       ],
-    }));
+    }),
+    draft.several && draft.picked.size > 1 && h('div.panel', worldMap('Lobby', modes().filter((one) => isPicked(one.id)).map((one) => raw(t(one.name))))));
 }
 
 /** What players read in the game. The list is the launcher's: both come from the same translations. */
@@ -428,18 +417,20 @@ const playersIsBad = (value) => !(Number.isInteger(Number(value)) && Number(valu
 
 /** Only switches, one like the other. Everything that is typed waits on the last page. */
 function playersStep() {
+  const mods = modded();
   const line = (id, picture, title, key, help = null) => h('label.line', h('span.titled', glyph(picture), h('strong', title), help && tip(help)),
     toggle({ id, checked: draft[key], label: title, onchange: (e) => { draft[key] = e.target.checked; render(); } }));
   return h('div.form',
     h('div.panel.lines',
-      line('bedrock', 'phone', 'Phones and consoles can join (Bedrock)', 'bedrock'),
+      !mods && line('bedrock', 'phone', 'Phones and consoles can join (Bedrock)', 'bedrock'),
       line('whitelist', 'lock', 'Only people I allow can join (whitelist)', 'whitelist'),
       line('online-mode', 'account', 'Only Microsoft accounts can join (online mode)', 'onlineMode', MICROSOFT_HELP),
-      !draft.onlineMode && h('div.sub', line('password-login', 'key', 'Password login (strongly recommended)', 'passwords')),
-      !draft.onlineMode && !draft.passwords && h('p.hint.warn', 'Without passwords anyone can join under your name.'),
-      line('anti-cheat', 'shield', 'Anti-cheat', 'antiCheat', ANTI_CHEAT_HELP),
-      !draft.setup && !draft.vanilla && line('keep-inventory', 'keep', 'Keep inventory', 'keepInventory', 'Everyone keeps their items and XP when they die.'),
-      !draft.setup && !draft.vanilla && line('moderation', 'moderation', 'Moderation', 'moderation', 'Mute and warn, a chat filter, reports from players, and AutoMod for Discord. Good when strangers can join.'),
+      !mods && !draft.onlineMode && h('div.sub', line('password-login', 'key', 'Password login (strongly recommended)', 'passwords')),
+      mods && !draft.onlineMode && h('p.hint.warn', 'Anyone can join under your name, and password login does not work with mods. Let in only people you allow.'),
+      !mods && !draft.onlineMode && !draft.passwords && h('p.hint.warn', 'Without passwords anyone can join under your name.'),
+      !mods && line('anti-cheat', 'shield', 'Anti-cheat', 'antiCheat', ANTI_CHEAT_HELP),
+      !draft.setup && !mods && line('keep-inventory', 'keep', 'Keep inventory', 'keepInventory', 'Everyone keeps their items and XP when they die.'),
+      !draft.setup && draft.kind === 'cubora' && line('moderation', 'moderation', 'Moderation', 'moderation', 'Mute and warn, a chat filter, reports from players, and AutoMod for Discord. Good when strangers can join.'),
       h('div.line', h('span.titled', glyph('difficulty'), h('strong', 'Difficulty')), segment('difficulty', 'Difficulty', draft.difficulty, [['peaceful', 'Peaceful'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], (difficulty) => { draft.difficulty = difficulty; render(); }))));
 }
 
@@ -473,14 +464,19 @@ function maxPlayersField(memory) {
   })), tooMany];
 }
 
+/** Mods need a good deal more than Minecraft alone. */
+function suggestMemory() {
+  if (!draft.memoryChosen) draft.memoryMb = Math.min(app.state.memory.max, memoryFor(draft.maxPlayers).mb + (modded() ? 2048 : 0));
+}
+
 /** The memory, which follows the number of players until the slider is moved. */
 function memoryBlock() {
-  if (!draft.memoryChosen) draft.memoryMb = memoryFor(draft.maxPlayers).mb;
+  suggestMemory();
   if (draft.version && draft.javaFor !== draft.version) {
     const mine = draft;
     mine.javaFor = mine.version;
     mine.java = null;
-    call('javaFor', mine.version).then((java) => { mine.java = java; if (app.page === 'setup') render(); }).catch(() => {});
+    call('javaFor', mine.version, mine.loader).then((java) => { mine.java = java; if (app.page === 'setup') render(); }).catch(() => {});
   }
   return memoryField(draft.memoryMb, (value) => { draft.memoryMb = value; draft.memoryChosen = true; }, draft.maxPlayers, { version: draft.version, java: draft.java });
 }
@@ -551,7 +547,7 @@ function botInvite() {
 
 function finishStep() {
   // A brought or shared server skips the basics, so the memory is suggested here.
-  if (!draft.memoryChosen) draft.memoryMb = memoryFor(draft.maxPlayers).mb;
+  suggestMemory();
   suggestFolder();
   const fresh = !(draft.found || draft.shared || draft.setup);
   const memory = h('div', memoryBlock());
@@ -559,13 +555,13 @@ function finishStep() {
     type: 'button', id: 'folder', onclick: (event) => act(event, async () => { const chosen = await call('chooseFolder'); if (chosen) { Object.assign(draft, { root: chosen, rootChosen: true }); render(); } }),
   }, 'Change')), draft.found && h('span.help', `Needs about ${size(draft.found.size + INSTALL_SIZE)} of free space.`));
   return h('div.form',
-    fresh ? h('div.panel.form', nameField(), versionField(), ownerField())
+    fresh ? h('div.panel.form', nameField(), modded() ? h('p', `${programName()} for Minecraft ${draft.version}`) : versionField(), ownerField())
       : h('div.panel.line', h('strong', raw(draft.name)), h('span', `Minecraft ${draft.version}`)),
     draft.setup && h('div.panel', ownerField()),
     h('div.panel.form', !draft.found && !draft.shared && maxPlayersField(memory), memory),
     h('details.fold', { open: Boolean(app.values.finishMore), ontoggle: (event) => { app.values.finishMore = event.currentTarget.open; } }, h('summary', 'More options'),
       folder,
-      fresh && languageField(),
+      fresh && !modded() && languageField(),
       fresh && hasSurvival() && !draft.world && field('Seed', h('input', { id: 'seed', type: 'text', maxLength: 60, placeholder: 'Empty: a surprise', value: draft.seed, oninput: (e) => change({ seed: e.target.value }) })),
       fresh && hasSurvival() && h('div.field', h('span.label', 'Your own world'),
         worldPicker(draft.world, (world) => {
@@ -631,19 +627,21 @@ async function nextBotView(event) {
 }
 
 async function install(event) {
-  settleExtras();
+  if (draft.kind === 'cubora') settleExtras();
   const { root, version, memoryMb, name, maxPlayers, difficulty, whitelist, owner, eula, found, features, setup, shared, me } = draft;
   const { world, onlineMode, passwords, bedrock, language, wantBot } = draft;
   const fresh = !(found || setup || shared);
-  const plain = fresh && draft.vanilla;
+  const { kind, loader, mods } = draft;
+  const own = fresh && kind === 'cubora';
   const options = {
     discordBuild: draft.discordBuild ? { guild: draft.discordGuild, fresh: draft.discordFresh, uses: draft.discordUses } : undefined,
+    loader: loader || undefined, mods: loader ? mods : undefined,
     onlineMode, passwordLogin: passwords, bedrock, world: world?.folder,
     root, version, memoryMb, name, maxPlayers, difficulty, whitelist, owner, eula, from: found?.from,
     plotLimit: fresh ? draft.plotLimit : undefined, seed: fresh && hasSurvival() ? draft.seed : undefined,
-    moderation: fresh ? draft.moderation && !plain : undefined, closeMain: fresh && !hasSurvival(), noLobby: fresh && alone(),
-    language: fresh ? language : undefined, rules: fresh && !plain ? chosenRules() : undefined,
-    worlds: fresh ? chosenWorlds() : [], features: fresh && !plain ? [...features] : [], antiCheat: draft.antiCheat,
+    moderation: fresh ? draft.moderation && own : undefined, closeMain: fresh && !hasSurvival(), noLobby: fresh && alone(),
+    language: fresh ? language : undefined, rules: own ? chosenRules() : fresh && kind === 'vanilla' && draft.keepInventory ? { keepInventory: true } : undefined,
+    worlds: fresh ? chosenWorlds() : [], features: own ? [...features] : fresh && kind === 'vanilla' ? [...draft.small] : [], antiCheat: draft.antiCheat,
     setup: setup || undefined, shared: shared ? { place: shared.place, me } : undefined,
   };
   // A bot that was checked and then turned down is not wanted.
@@ -660,9 +658,10 @@ async function install(event) {
 }
 
 function installingPage() {
-  const { shared, found, world, antiCheat, bedrock } = draft || {};
+  const { shared, found, world, loader, mods } = draft || {};
+  const { antiCheat, bedrock } = loader ? {} : draft || {};
   const all = shared ? [['fetch', 'The newest world'], ['java', 'Java'], ['paper', 'Paper, the Minecraft server'], ['unpack', 'Everything in its place']]
-    : [(found || world) && ['copy', found ? 'Copy of your server' : 'Copy of your world'], ['java', 'Java'], ['paper', 'Paper, the Minecraft server'], ['plugin', 'Cubora'], antiCheat && ['anticheat', 'Anti-cheat'], bedrock && ['addon', 'Phones and consoles']].filter(Boolean);
+    : [(found || world) && ['copy', found ? 'Copy of your server' : 'Copy of your world'], ['java', 'Java'], ...(loader ? [['loader', programName()], mods.length > 0 && ['mods', 'Your mods']] : [['paper', 'Paper, the Minecraft server'], ['plugin', 'Cubora']]), antiCheat && ['anticheat', 'Anti-cheat'], bedrock && ['addon', 'Phones and consoles']].filter(Boolean);
   const now = all.findIndex(([one]) => one === app.progress?.step);
   return h('section.setup', h('h1', 'Installing'),
     h('p', 'This takes a few minutes.'),
