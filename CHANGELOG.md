@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- The first start asks for your language, your theme and normal or blocky letters.
+- The first start asks for your language, your theme and normal or blocky titles.
 - Translating is easier to find: send one file to an AI, get your language and your name on the project.
 - A **Star us on GitHub** button in the menu, and the same friendly ask in the game, in Discord and on the phone page.
 - Under the memory slider: how much this computer can spare.
