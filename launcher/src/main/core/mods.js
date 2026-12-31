@@ -26,7 +26,7 @@ function fromFabric(text) {
   // What a mod carries inside itself is not missing, and only its file name is known.
   const inside = jars.map((one) => path.posix.basename(String(one?.file)));
   const depend = asked.filter((one) => (one === 'fabric-api' ? !inside.some((file) => file.startsWith('fabric-')) : !inside.length));
-  return { key: String(id), name: String(name || id), version: String(version || ''), depend, holds: provides.map(String), client: environment === 'client' };
+  return { key: String(id), name: String(name || id), version: String(version || ''), depend, holds: provides.map(String), client: environment === 'client', server: environment === 'server' };
 }
 
 /** The few lines of a mods.toml the launcher needs: the first mod, and what the file asks for. */
@@ -72,6 +72,15 @@ function inspect(file, loader) {
   return found.inside ? { ...info, depend: [] } : info; // it may carry them inside itself
 }
 
+/** What a mod says about itself, or nothing for one that can't be read. */
+function about(file, loader) {
+  try {
+    return inspect(file, loader);
+  } catch {
+    return {};
+  }
+}
+
 /** Whether a Maven range such as [1.21.1,1.22) leaves this version out. What can't be read leaves nothing out. */
 function leavesOut(range, minecraft) {
   const [, open, from, comma, to, close] = /^([[(])\s*([\d.]*)\s*(,?)\s*([\d.]*)\s*([\])])$/.exec(range || '') || [];
@@ -93,4 +102,4 @@ const folderFor = (loader) => jarFolder({
   missing: (one, active) => one.depend.filter((id) => !active.has(id)),
 });
 
-module.exports = { folderFor, inspect, leavesOut };
+module.exports = { about, folderFor, inspect, leavesOut };

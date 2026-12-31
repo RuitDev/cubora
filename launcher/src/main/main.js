@@ -103,6 +103,11 @@ async function askWhere(title, name, kind) {
   return canceled ? null : filePath;
 }
 
+async function choosePack(title) {
+  const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: t(title), properties: ['openFile'], filters: [{ name: t('Modpack'), extensions: ['mrpack'] }] });
+  return canceled ? null : filePaths[0];
+}
+
 /** How Google knows this app. Written when the installer is built (tools/copy-plugin.js); without it, no sign-in is offered. */
 function googleClient(resources) {
   try {
@@ -194,6 +199,8 @@ const forServer = {
   stats: (server) => server.stats(),
   worldLoad: (server) => server.worldLoad(),
   developerInfo: (server) => server.developerInfo(),
+  setBotPlace: (server, guild, channel) => server.setBotPlace(String(guild), channel ? String(channel) : null),
+  setChatCommands: (server, on) => server.setChatCommands(on === true),
   plugins: (server) => server.plugins(),
   addPlugins: (server, files) => server.addPlugins(Array.isArray(files) ? files.slice(0, 50) : []),
   removePlugin: (server, file) => server.removePlugin(String(file)),
@@ -258,6 +265,24 @@ const actions = {
   copyPlay: (id) => clipboard.writeText(launcher.plays.link(String(id))),
   playsForPhone: () => picture(launcher.plays.link()),
   copyFriendsLink: () => clipboard.writeText(launcher.friendsLink(launcher.current)),
+  getMods: (id) => launcher.getMods(String(id)),
+  removeGame: (id) => launcher.removeGame(String(id)),
+  async getModsFrom() {
+    const file = await choosePack('Mods from a friend');
+    return file && launcher.getModsFrom(file);
+  },
+  async saveModsFile() {
+    const server = launcher.current;
+    const file = await askWhere('Save the mods for friends', `${fileName(server.store.data.name)}.mrpack`, 'Modpack');
+    if (file) await server.saveModsFile(file, launcher.friends.snapshot(server).address);
+    return file;
+  },
+  searchPacks: (text) => launcher.searchPacks(String(text)),
+  lookIntoPack: (id) => launcher.lookIntoPack(String(id)),
+  async choosePack() {
+    const file = await choosePack('Modpack');
+    return file && launcher.aboutPack(file);
+  },
   playToGame: (id) => launcher.addToGame(String(id)),
   ownGame: () => launcher.ownGame(),
   ownWorldForServer: (id) => launcher.ownWorldForServer(String(id)),

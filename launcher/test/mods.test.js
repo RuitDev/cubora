@@ -148,7 +148,7 @@ test('nothing of Cubora waits on a server with mods, and nothing of it can be sw
   const modded = launcher.adopt(launcher.store.add({ installed: true, root, loader: 'forge', paper: { loader: 'forge', version: '1.21.1', build: '52.0.4', launch: ['-jar', 'x.jar'], flags: [], javaMinimum: 21 }, memoryMb: 2048 }));
   fs.mkdirSync(path.join(root, 'server'), { recursive: true });
   assert.deepEqual([modded.snapshot().loader, modded.snapshot().plugin, modded.arguments().slice(-3)], [{ id: 'forge', name: 'Forge' }, null, ['-jar', 'x.jar', '--nogui']]);
-  for (const work of [() => modded.setBedrock(true), () => modded.setAntiCheat(true), () => modded.connectBot('x'), () => modded.setPasswordLogin(true), () => modded.updatePlugin()]) await assert.rejects(work(), /do not work on a server with mods/);
+  for (const work of [() => modded.setBedrock(true), () => modded.setAntiCheat(true), () => modded.setPasswordLogin(true), () => modded.updatePlugin()]) await assert.rejects(work(), /do not work on a server with mods/);
   assert.equal(modded.developerInfo().Forge, '52.0.4');
   assert.ok(modded.report().includes('Forge'));
 });

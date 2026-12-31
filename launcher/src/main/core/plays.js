@@ -14,15 +14,16 @@ const MOST = 30;
 const EVERY_MS = 60_000;
 
 /** One server as it stands in a link: the phone app reads the same, see phone-app/web/play.js. */
-const inLink = ({ address, name, bedrock }) => [address, name || '', bedrock || ''].map((part) => encodeURIComponent(part).replace(/~/g, '%7E')).join('~').replace(/~$/, '');
+const inLink = ({ address, name, bedrock, mods }) => [address, name || '', bedrock || '', mods || ''].map((part) => encodeURIComponent(part).replace(/~/g, '%7E')).join('~').replace(/~+$/, '');
 
 /** Opens the phone app or its page with these servers. What is behind the # is never sent to the website. */
 const linkTo = (servers) => `${sources.phoneApp}#play=${servers.map(inLink).join(',')}`;
 
 class Plays {
-  /** @param {{ store: object, changed: () => void, cameOn: (one: { name: string, who: string[], players: number }) => void, look?: (address: string) => Promise<object>, everyMs?: number }} options */
-  constructor({ store, changed, cameOn, look = ping.status, everyMs = EVERY_MS }) {
-    Object.assign(this, { store, changed, cameOn, look });
+  /** @param {{ store: object, changed: () => void, cameOn: (one: { name: string, who: string[], players: number }) => void,
+   *   looked?: (one: object, now: object) => void, watched?: (id: string) => boolean, look?: (address: string) => Promise<object>, everyMs?: number }} options */
+  constructor({ store, changed, cameOn, looked = () => {}, watched = () => false, look = ping.status, everyMs = EVERY_MS }) {
+    Object.assign(this, { store, changed, cameOn, looked, watched, look });
     this.seen = new Map(); // id -> what the server said last, or { off: true }
     this.clock = setInterval(() => this.round(true), everyMs);
     this.clock.unref();
@@ -63,13 +64,14 @@ class Plays {
 
   /** Asks all of them, or only those somebody wants to hear about. */
   async round(told = false) {
-    const asked = this.all.filter((one) => !told || one.tell);
+    const asked = this.all.filter((one) => !told || one.tell || this.watched(one.id));
     if (!asked.length) return;
     await Promise.all(asked.map(async (one) => {
       const before = this.seen.get(one.id);
       const now = await this.look(one.address).catch(() => ({ off: true }));
       if (!this.all.some((other) => other.id === one.id)) return; // taken off the list meanwhile
       this.seen.set(one.id, now);
+      this.looked(one, now);
       // Only from nobody to somebody, and not for what was so when the launcher opened.
       if (one.tell && before && !(before.players > 0) && now.players > 0) this.cameOn({ name: one.name, who: now.who, players: now.players });
     }));

@@ -75,7 +75,7 @@ async function api(token, path, { method = 'GET', body } = {}, tries = 0) {
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(30_000),
   });
-  if (response.ok) return response.json();
+  if (response.ok) return response.status === 204 ? null : response.json();
   const answer = await response.json().catch(() => ({}));
   if (response.status === 401) throw new UserError('Discord does not accept the saved token any more. Disconnect the bot and connect it with a new token.');
   if (response.status === 403 || response.status === 404) throw new UserError('The bot is not allowed to do this there. Invite it again, or give its role Administrator.');
@@ -191,4 +191,12 @@ async function dress(token, name) {
   return renamed?.name || name;
 }
 
-module.exports = { dress, PERMISSIONS, SMALLER, check, inviteUrl, servers, channels, sendTest, write, profile, pastedToken, picture, saveProfile };
+/** A text channel for the chat of the game: one that is there for it already, or a new one. */
+async function chatChannel(token, server) {
+  const there = (await channels(token, server)).find((one) => /minecraft/i.test(one.name));
+  if (there) return there;
+  const made = await api(token, `/guilds/${snowflake(server)}/channels`, { method: 'POST', body: { name: 'minecraft-chat', type: 0, topic: 'The chat of the Minecraft server.' } });
+  return { id: String(made.id), name: String(made.name) };
+}
+
+module.exports = { api, chatChannel, dress, PERMISSIONS, SMALLER, check, inviteUrl, servers, channels, sendTest, write, profile, pastedToken, picture, saveProfile };

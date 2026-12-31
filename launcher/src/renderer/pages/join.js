@@ -115,7 +115,7 @@ function friendsPanel() {
   return h('div.panel.friends', h('h2', 'Play with friends', tip(WHAT_IS_PLAYIT)),
     phase !== 'off' && address && copyable(address),
     friendsStatus(),
-    app.state.loader && h('p.hint', `They need ${app.state.loader.name} for Minecraft ${paper.version} and the same mods as the server.`),
+    app.state.loader && h('p.hint', `They need ${app.state.loader.name} for Minecraft ${paper.version} and the same mods as the server. In this launcher they press “Get the mods” on the Play page.`),
     address && phase !== 'off' && h('p.help', `Send it to them. In Minecraft ${paper.version} they choose Multiplayer, Add Server, and paste it.`),
     friends.shared && phase !== 'off' && h('p.help', 'Your servers share this address: it leads to the one that is on.'),
     phase !== 'off' && !problem?.limit && (settings['white-list'] === 'true'

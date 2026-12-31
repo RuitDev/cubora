@@ -4,6 +4,7 @@
 
 const dns = require('node:dns');
 const net = require('node:net');
+const iconNote = require('./icon-note');
 const { UserError } = require('./net');
 
 const PORT = 25565;
@@ -153,6 +154,8 @@ async function status(address) {
     const target = await resolve(parsed);
     answer = await ask(target, [handshake(parsed.host, target.port, STATUS), packet(0)]);
     const said = JSON.parse(answer.reader.string());
+    const picture = /^data:image\/png;base64,[A-Za-z0-9+/=\n]{1,60000}$/.test(said.favicon || '') ? said.favicon.replace(/\n/g, '') : null;
+    const note = picture && iconNote.read(Buffer.from(picture.slice(picture.indexOf(',') + 1), 'base64'));
     const count = (value) => (Number.isInteger(value) && value >= 0 ? value : null);
     return {
       address: parsed.text,
@@ -161,7 +164,10 @@ async function status(address) {
       protocol: Number.isInteger(said.version?.protocol) ? said.version.protocol : 0,
       players: count(said.players?.online), most: count(said.players?.max),
       who: (Array.isArray(said.players?.sample) ? said.players.sample : []).map((one) => words(one?.name, 20)).filter((name) => /^[\w.]{1,20}$/.test(name)).slice(0, 12),
-      picture: /^data:image\/png;base64,[A-Za-z0-9+/=\n]{1,60000}$/.test(said.favicon || '') ? said.favicon.replace(/\n/g, '') : null,
+      picture,
+      // Loaded here, because it needs what reads this file.
+      // eslint-disable-next-line global-require
+      mods: note ? require('./mods-note').read(note) : null, // what its launcher tells friends
       ms: answer.ms,
     };
   } catch (error) {

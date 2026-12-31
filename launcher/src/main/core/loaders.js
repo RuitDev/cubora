@@ -12,6 +12,7 @@ const sources = require('./sources');
 const { OLDEST, compareVersions } = require('./paper');
 const { UserError, download, getJson, request } = require('./net');
 const { run } = require('./run');
+const { withZip } = require('./zip');
 
 const INSTALL_MS = 20 * 60_000;
 const TRIES = 3;
@@ -137,6 +138,34 @@ function launchOf(id, minecraft, build, serverDir, windows = process.platform ==
 /** Whether what `installed` (the answer of install) names is still in the folder. */
 const isThere = (installed, serverDir) => Boolean(launchOf(installed.loader, installed.version, installed.build, serverDir));
 
+/** Lets an installer work. It gives up when one of its hundred files does not come. What did come stays, so the next try is short. */
+async function work(loader, java, args, { cwd, signal }) {
+  for (let left = TRIES; ; left--) {
+    try {
+      await run(java, args, { cwd, signal, timeout: INSTALL_MS });
+      return;
+    } catch (error) {
+      if (signal?.aborted) throw new UserError('Cancelled.');
+      if (left <= 1) throw new UserError(`${loader.name} could not be installed. Check your internet connection and the free disk space, then try again.`, { cause: error });
+    }
+  }
+}
+
+/** NeoForge or Forge for a player's own Minecraft in `folder`. Resolves with the name of the version it makes there. */
+async function installClient(id, minecraft, build, folder, { java, cache, signal, onProgress }) {
+  const loader = find(id);
+  const url = loader.installer(minecraft, build);
+  const jar = path.join(cache, path.basename(url));
+  await download(url, jar, { sha256: await checksumOf(url), signal, onProgress });
+  onProgress?.(0, 0);
+  const { version } = withZip(jar, (entry) => JSON.parse(entry('install_profile.json')));
+  const made = () => /^[\w.+-]+$/.test(version) && fs.existsSync(path.join(folder, 'versions', version, `${version}.json`));
+  // What an installer says it did is written where it stands.
+  if (!made()) await work(loader, java, ['-jar', jar, '--installClient', folder], { cwd: cache, signal });
+  if (!made()) throw new UserError(`${loader.name} could not be installed. Check your internet connection and the free disk space, then try again.`);
+  return version;
+}
+
 /** Downloads the installer and lets it work. `build` keeps to the one a server had. */
 async function install(id, minecraft, serverDir, { java, cache, build = null, signal, onProgress }) {
   const loader = find(id);
@@ -146,21 +175,11 @@ async function install(id, minecraft, serverDir, { java, cache, build = null, si
   const jar = path.join(cache, path.basename(url));
   await download(url, jar, { sha256: await checksumOf(url), signal, onProgress });
   onProgress?.(0, 0); // how far the installer is, nobody knows
-  const args = ['-jar', jar, ...loader.args(minecraft, wanted, serverDir)];
-  for (let left = TRIES; ; left--) {
-    try {
-      await run(java, args, { cwd: serverDir, signal, timeout: INSTALL_MS });
-      break;
-    } catch (error) {
-      if (signal?.aborted) throw new UserError('Cancelled.');
-      // It gives up when one of its hundred files does not come. What did come stays, so the next try is short.
-      if (left <= 1) throw new UserError(`${loader.name} could not be installed. Check your internet connection and the free disk space, then try again.`, { cause: error });
-    }
-  }
+  await work(loader, java, ['-jar', jar, ...loader.args(minecraft, wanted, serverDir)], { cwd: serverDir, signal });
   const launch = launchOf(id, minecraft, wanted, serverDir);
   if (!launch) throw new UserError(`${loader.name} could not be installed. Check your internet connection and the free disk space, then try again.`);
   await fs.promises.rm(path.join(serverDir, `${path.basename(url)}.log`), { force: true });
   return { loader: id, version: minecraft, build: wanted, launch, flags: [], javaMinimum: await javaMinimum(minecraft) };
 }
 
-module.exports = { find, install, isThere, javaMinimum, launchOf, list, listVersions, neoMinecraft, newestBuild };
+module.exports = { find, install, installClient, isThere, javaMinimum, launchOf, list, listVersions, neoMinecraft, newestBuild };

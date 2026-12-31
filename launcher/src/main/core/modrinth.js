@@ -4,6 +4,7 @@
 
 const path = require('node:path');
 const sources = require('./sources');
+const { OLDEST, compareVersions } = require('./paper');
 const { UserError, download, getJson } = require('./net');
 
 const PAPER = ['paper', 'spigot', 'bukkit'];
@@ -46,4 +47,61 @@ async function fetchPlugin(id, minecraft, folder, options, loader = null, seen =
   return [...needed, file];
 }
 
-module.exports = { fetchPlugin, newest, search };
+// ---- modpacks ------------------------------------------------------------------------------------------
+
+const PACK_LOADERS = ['fabric', 'neoforge', 'forge'];
+const runs = (minecraft) => /^\d+(\.\d+)+$/.test(minecraft) && compareVersions(minecraft, OLDEST) >= 0;
+
+/** Modpacks that also work on a server, for a Minecraft the launcher can run. */
+async function searchPacks(text) {
+  const facets = [['project_type:modpack'], PACK_LOADERS.map((one) => `categories:${one}`), ['server_side:required', 'server_side:optional', 'server_side:unknown']];
+  const { hits } = await getJson(`${sources.modrinth}/search?${query({ query: String(text).slice(0, 100), facets: JSON.stringify(facets), limit: 40 })}`);
+  return hits.filter((hit) => hit.server_side !== 'unsupported' && hit.versions.some(runs)).slice(0, 15).map((hit) => ({
+    id: hit.project_id, name: hit.title, text: hit.description, downloads: hit.downloads, minecraft: hit.versions.filter(runs).sort(compareVersions).at(-1),
+  }));
+}
+
+/** The file of one version, as `download` needs it. */
+function fileOf(version) {
+  const file = version.files.find((one) => one.primary) || version.files[0];
+  if (!file) throw new UserError('Modrinth has no file for this.');
+  return { file: path.basename(file.filename), url: file.url, sha1: file.hashes.sha1, sha512: file.hashes.sha512, size: file.size };
+}
+
+/** The newest version of a pack that the launcher can run: a finished one when there is one. */
+async function newestPack(id) {
+  if (!ID.test(id)) throw new UserError('Unknown modpack.');
+  const versions = (await getJson(`${sources.modrinth}/project/${id}/version?${query({ loaders: JSON.stringify(PACK_LOADERS) })}`)).filter((one) => one.game_versions.some(runs));
+  const version = versions.find((one) => one.version_type === 'release') || versions[0];
+  if (!version) throw new UserError('There is no version of this modpack that the launcher can run.');
+  return { version: version.id, ...fileOf(version) };
+}
+
+const some = (all, size = 100) => Array.from({ length: Math.ceil(all.length / size) }, (_, i) => all.slice(i * size, (i + 1) * size));
+
+/** Files by the ids of their versions. What is gone from Modrinth is left out. */
+async function byVersion(ids) {
+  const found = [];
+  for (const part of some(ids)) found.push(...await getJson(`${sources.modrinth}/versions?${query({ ids: JSON.stringify(part) })}`));
+  return found.map((one) => ({ version: one.id, project: one.project_id, ...fileOf(one) }));
+}
+
+/** Where projects work: id -> { client, server }, each required, optional, unsupported or unknown. */
+async function sides(ids) {
+  const found = new Map();
+  for (const part of some([...new Set(ids)])) for (const one of await getJson(`${sources.modrinth}/projects?${query({ ids: JSON.stringify(part) })}`)) found.set(one.id, { client: one.client_side, server: one.server_side });
+  return found;
+}
+
+/** Which of these files Modrinth knows: sha1 -> { version, project, url, sha1, sha512, size }. */
+async function byHash(hashes) {
+  const answer = await getJson(`${sources.modrinth}/version_files`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hashes, algorithm: 'sha1' }) });
+  return new Map(Object.entries(answer).flatMap(([hash, version]) => {
+    const file = version.files.find((one) => one.hashes.sha1 === hash);
+    // In a link only the version is named, so it has to be its main file.
+    const main = fileOf(version);
+    return file && main.sha1 === hash ? [[hash, { version: version.id, project: version.project_id, ...main }]] : [];
+  }));
+}
+
+module.exports = { byHash, byVersion, fetchPlugin, newest, newestPack, search, searchPacks, sides };
