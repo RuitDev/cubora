@@ -26,7 +26,7 @@ to everyone, whatever they may do.
 |---|---|---|
 | `cubora.achievements` | See achievements | `/achievements` |
 | `cubora.appeal` | Use /appeal | `/appeal` |
-| `cubora.arenas` | Play in arenas and duel other players | `/arena` `/duel` `/duels` |
+| `cubora.arenas` | Play in arenas and duel other players | `/arena` `/duel` `/duels` `/q` |
 | `cubora.auction` | Browse the auction house | `/ah` |
 | `cubora.auction.buy` | Buy and bid on the auction house |  |
 | `cubora.auction.sell` | List items on the auction house |  |
@@ -91,6 +91,7 @@ to everyone, whatever they may do.
 | `cubora.sheep` | Play hide among the sheep | `/sheep` |
 | `cubora.shop` | Open and buy from the server shop | `/shop` |
 | `cubora.shop.sell` | Sell items to the server shop | `/sell` |
+| `cubora.skin` | Choose and refresh your skin with /skin | `/skin` |
 | `cubora.skyblock` | Use /skyblock and /oneblock | `/skyblock` `/oneblock` |
 | `cubora.social.ignore` | Use /ignore | `/ignore` |
 | `cubora.social.msg` | Send private messages and use /reply and /msgtoggle | `/msg` `/reply` `/msgtoggle` |

@@ -2,11 +2,18 @@
 
 ## [Unreleased]
 
+## [1.0.0-beta.17] - 2026-12-31
+
+A page for players without a server, plain Minecraft in the setup, and moving a server you already have. Everything since beta 14 is in it. Still a **beta**: keep backups.
+
 ### Setting up
 - **Plain Minecraft** in the setup: a server without extras. Everything can be switched on later.
 - **All on** no longer switches on the panel at the side of the screen.
 - The bot step is one step: paste the token. A bot without a picture gives itself a name, picture, banner and description; one you dressed yourself stays as it is.
 - Discord: choose **Friends**, **Community** or **Larger server**, or pick the parts yourself. The Minecraft connection is always in.
+- On the last setup step, how many can play and the memory are no longer hidden under **More options**, and an empty Minecraft name stands out.
+- **All servers** is easier to find in the menu.
+- The phone code on the Home page can be hidden again.
 
 ### Discord
 - Whoever linked their account on one of your servers does not do it again on another one with the same bot. Where Minecraft checks accounts it happens by itself; elsewhere the bot asks in a private message.
@@ -37,15 +44,8 @@
 - Worlds from Minecraft 26 keep the items and progress of their players, and the setup asks for Microsoft accounts when the world was played with them.
 
 ### Phone app
+- The app and page say on their first screen that the server runs on a computer, and where to get the launcher.
 - It looks for updates by itself, and downloads and installs them in the app. Coming from an older app, download it in the browser one last time.
-
-## [1.0.0-beta.16] - 2026-12-30
-
-A few small things in the launcher. Still a **beta**: keep backups.
-
-- On the last setup step, how many can play and the memory are no longer hidden under **More options**, and an empty Minecraft name stands out.
-- **All servers** is easier to find in the menu.
-- The phone code on the Home page can be hidden again.
 
 ## [1.0.0-beta.15] - 2026-12-30
 
