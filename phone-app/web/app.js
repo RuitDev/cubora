@@ -187,10 +187,10 @@ function invitedToPlay(servers) {
   looking = servers;
   show(h('header', {}, logo(), h('h1', {}, servers.length === 1 ? 'Come and play' : 'Your servers')),
     ...servers.map((each) => playCard(each)),
+    h('button.primary', { id: 'keep', onclick: add }, servers.length === 1 ? 'Keep it, to see who is on' : 'Put them on this phone'),
     servers.length === 1 && h('section', {}, h('h2', {}, 'How to join'),
       h('p', {}, 'On a computer: in Minecraft choose Multiplayer, Add Server, and paste the address.'),
       h('p', {}, one.bedrock ? 'On a phone: press Open in Minecraft when it shows above. The server is then in Minecraft under Play, Servers.' : 'On a phone it works only if the server lets phones in. Then Open in Minecraft shows above.')),
-    h('button.primary', { id: 'keep', onclick: add }, servers.length === 1 ? 'Keep it, to see who is on' : 'Put them on this phone'),
     android && h('a.button', { id: 'in-app', href: `intent://play/${writePlays(servers)}#Intent;scheme=cubora;package=${APP};S.browser_fallback_url=${encodeURIComponent(APK)};end` }, 'I have the app: open in it'),
     h('button.quiet', { onclick: () => { looking = undefined; home(); } }, 'Not now'),
     h('p.small', {}, 'Made with Cubora, the free launcher for a server of your own. ', h('a', { href: PROJECT.split('#')[0], target: '_blank', rel: 'noopener' }, 'Have a look')));
