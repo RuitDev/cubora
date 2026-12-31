@@ -73,6 +73,16 @@ What you can do from there:
 
 The computer has to be on, with the launcher open.
 
+## Only playing? It is for you too
+
+- **See who is on** your friends' servers before you start Minecraft, in the launcher and on your phone, and get a message on the computer when somebody comes on.
+- **Join faster:** one press puts a server into Minecraft's list. A link shows your friends who is on and how to join.
+- **Keep your singleplayer worlds safe** with copies, and turn one into a server for friends when you like.
+
+## Already have a server?
+
+**Move my server here** in the launcher takes it from [Aternos](https://aternos.org), another hosting provider or your own computer, and says step by step what to do.
+
 ## Why Cubora
 
 - **No command line, no config files.** The launcher gets Java, Paper and the plugin, and runs the server.

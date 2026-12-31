@@ -75,6 +75,16 @@ Then the address is on the Home page under **How to join**. Press it to copy it,
 - **How friends join** has the switch to close the server to the internet again, and the ways without playit.gg: on the same Wi-Fi, or through your router.
 - playit.gg belongs to someone else and has its own terms. As a guest there you can lose the address, so make it an account.
 
+## Only playing
+
+You don't need a server for this. **I just want to play** on the first page, or **Play** in the menu:
+
+- **Servers I play on:** add the address of any Java server. You see who is on before you start Minecraft. With **Tell me when somebody comes on** you get a message when a server goes from nobody to somebody, while the launcher is open (it can stay in the tray). Some servers hide who plays; then you see only how many.
+- **Put it into Minecraft** adds the server to the list under Multiplayer. The list from before stays beside it as `servers.dat.before-cubora`.
+- **Invite a friend** copies a link that opens on any phone or computer and shows who is on and how to join. The owner of a server has the same on the Home page: **Copy a link for friends**.
+- **The same list on your phone** shows a code to scan. The phone asks [mcstatus.io](https://mcstatus.io) how the servers are, so this computer can be off.
+- **My singleplayer worlds:** **Save a copy** makes a zip in `Documents/Cubora world backups`, **Bring a copy back** puts one beside your worlds and replaces nothing, and **Play it with friends** starts a new server with a copy of the world. Leave the world in Minecraft first.
+
 ## Look at a server, and ask to help run it
 
 **Your servers**, **Look at a server**: type the address of any Minecraft server. You see what every player can see: its name, version, how many play and the ping from your computer.
@@ -119,7 +129,14 @@ Under **Server settings**, **Accounts and passwords**, you can switch online mod
 
 ## Bring in a server you have
 
-Turn the old server off, choose **Bring in a server you have** and point to its folder, the one with the file `server.properties` in it. **In one file** takes a `.zip` or `.tar.gz` instead, such as a backup you downloaded from a hosting provider.
+Choose **Move my server here** and say where it is now. The page shows what to do there first.
+
+- **Aternos:** stop the server, open **Worlds** there and press **Download**. Choose the `.zip` here. Aternos gives you the world, not the plugins, so it becomes the first world of a new server.
+- **Another hosting provider:** a backup or archive of the whole server as `.zip` or `.tar.gz`.
+- **This computer:** the folder of the server, the one with the file `server.properties` in it.
+- **A singleplayer world:** choose it from the list.
+
+With only a world, look at **Only Microsoft accounts can join** in the setup: the launcher sets it the way the world was played, because the items of the players hang on it. For a whole server:
 
 - You get a copy with the worlds, plugins, players and settings. The old folder is not changed.
 - The launcher finds out the Minecraft version and stays on it unless you choose a newer one. Worlds can't go back to an older version.
@@ -209,7 +226,7 @@ Your phone as a remote for your servers. The server still runs on the computer, 
 1. On the Home page press **Show the QR code** under **Control from your phone**. It is also in the menu under **Server**, **Phone control**. If Windows asks whether the launcher may use the network, allow it for private networks.
 2. To use it outside your home too, switch on **From anywhere** and wait for **Ready**.
 3. Scan the code (**Show the QR code** makes a new one) with the camera of the phone. Without From anywhere the phone has to be on the same Wi-Fi.
-4. In the menu of the browser choose **Add to Home Screen** (on an iPhone it is under Share). It then opens like an app. For Android there is also a real app: [download `Cubora-Phone.apk`](https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Phone.apk), open the file and allow your browser to install apps when Android asks (the page you reach with the code has the same button, **Get the Android app**). Then scan the code and tap **I have the app: open in it**. The app needs From anywhere. It does not update by itself: tap **Look for an update** on its first page. iPhones only allow apps from Apple's store, so there it is the home screen.
+4. In the menu of the browser choose **Add to Home Screen** (on an iPhone it is under Share). It then opens like an app. For Android there is also a real app: [download `Cubora-Phone.apk`](https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Phone.apk), open the file and allow your browser to install apps when Android asks (the page you reach with the code has the same button, **Get the Android app**). Then scan the code and tap **I have the app: open in it**. The app needs From anywhere. It looks for a newer version once a day and shows **Update** at the top: it downloads it, Android asks, and you tap Update (the first time you also allow Cubora to install apps). Apps up to 1.0.0-beta.16 can't do that yet: download the new one once more in the browser and open it. Your computers stay. iPhones only allow apps from Apple's store, so there it is the home screen.
 
 What is on the phone:
 

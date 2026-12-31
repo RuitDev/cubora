@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * The frame around the launcher's page: which computers this phone can control, connecting to a new one, and running
+ * The servers somebody plays on, and the frame around the launcher's page: which computers this phone can control, connecting to a new one, and running
  * the page of the chosen one in a sandbox. The keys stay here.
  */
 
@@ -12,6 +12,7 @@ const inApp = /CuboraApp\//.test(navigator.userAgent);
 const inLauncher = /CuboraLauncher\//.test(navigator.userAgent);
 const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const installed = inApp || inLauncher || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const PLAY_LINK = /#play=([^&]+)/;
 const INVITATION = /#pair=([\w-]{43})\.([\w-]{43})/;
 const APK = 'https://github.com/RuitDev/cubora/releases/latest/download/Cubora-Phone.apk';
 const PROJECT = 'https://github.com/RuitDev/cubora#download';
@@ -45,17 +46,21 @@ try { wear(localStorage.getItem('theme')); } catch { /* as above */ }
 /* ---- what is kept ---- */
 
 let computers = [];
+let plays = [];
 
 /* iPhones keep the storage of a page on the home screen apart from Safari's, so there the keys travel in its address. */
 function keep() {
   try { localStorage.setItem(KEPT, JSON.stringify(computers)); } catch { /* private window: works until it is closed */ }
-  const hash = apple && computers.length ? `#have=${computers.map((one) => [one.id, one.key, one.beacon, encodeURIComponent(one.name).replace(/\./g, '%2E')].join('.')).join(',')}` : '';
-  history.replaceState(null, '', location.pathname + hash);
+  try { localStorage.setItem(PLAYS_KEPT, JSON.stringify(plays)); } catch { /* as above */ }
+  const parts = apple ? [computers.length && `have=${computers.map((one) => [one.id, one.key, one.beacon, encodeURIComponent(one.name).replace(/\./g, '%2E')].join('.')).join(',')}`, plays.length && `mine=${writePlays(plays)}`].filter(Boolean) : [];
+  history.replaceState(null, '', location.pathname + (parts.length ? `#${parts.join('&')}` : ''));
 }
 
 function remember() {
   try { computers = JSON.parse(localStorage.getItem(KEPT)) || []; } catch { /* as above */ }
-  const have = /^#have=(.+)$/.exec(location.hash)?.[1];
+  try { plays = readPlays(writePlays(JSON.parse(localStorage.getItem(PLAYS_KEPT)) || [])); } catch { /* as above */ }
+  plays = joinPlays(plays, readPlays(/[#&]mine=([^&]+)/.exec(location.hash)?.[1]).filter((one) => !plays.some((other) => other.address === one.address)));
+  const have = /[#&]have=([^&]+)/.exec(location.hash)?.[1];
   for (const text of have ? have.split(',') : []) {
     const [id, key, beacon, name] = text.split('.');
     if (/^[0-9a-f]{12}$/.test(id) && /^[\w-]{43}$/.test(key) && /^[\w-]{43}$/.test(beacon) && !computers.some((one) => one.id === id)) computers.push({ id, key, beacon, name: decodeURIComponent(name || 'Computer') });
@@ -88,10 +93,117 @@ function home(problem) {
       computers.length ? h('button.primary', { onclick: () => run(computers[0]) }, 'Try again') : h('p', {}, 'Close this window, take the server off your list and ask for access again.'));
     return;
   }
+  // Somebody new says first what they want; afterwards the app opens on what it was used for last.
+  const part = problem ? 'control' : side.get() || (computers.length ? 'control' : plays.length ? 'play' : null);
+  const turn = (to) => { side.set(to); home(); };
+  if (!part) {
+    show(h('header', {}, logo(), h('h1', {}, 'What do you want to do?')),
+      h('button.way', { id: 'way-play', onclick: () => turn('play') }, h('strong', {}, 'I play on a server'), h('span', {}, 'See who is on, and join.')),
+      h('button.way', { id: 'way-control', onclick: () => turn('control') }, h('strong', {}, 'I have a Cubora server'), h('span', {}, 'Control it from this phone.')),
+      android && getApp(), !installed && installHint());
+    return;
+  }
+  const tab = (id, name) => h('button', { id: `tab-${id}`, role: 'tab', ariaSelected: String(part === id), onclick: () => part !== id && turn(id) }, name);
+  const tabs = h('div.tabs', { role: 'tablist' }, tab('play', 'Play'), tab('control', 'Control'));
+  show(tabs, part === 'play' ? playPart() : controlPart(problem),
+    h('p.small', {}, h('a', { href: PROJECT.split('#')[0], target: '_blank', rel: 'noopener' }, '★ Like Cubora? Star it on GitHub')),
+    android && getApp(), !installed && installHint(),
+    inApp && h('button', { id: 'update', onclick: () => lookForUpdate() }, 'Look for an update'));
+  if (part === 'play') lookAtAll();
+}
+
+const side = {
+  get: () => { try { return localStorage.getItem('side'); } catch { return null; } },
+  set: (value) => { try { localStorage.setItem('side', value); } catch { /* as above */ } },
+};
+
+/* ---- the servers somebody plays on ---- */
+
+const known = new Map(); // address -> what was said last
+
+function playPart() {
+  const address = h('input', { id: 'address', placeholder: 'play.example.com', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, inputMode: 'url', ariaLabel: 'Address of the server' });
+  const wrong = h('p.problem', { hidden: true });
+  return [
+    h('h1', {}, 'My servers'),
+    ...plays.map((one) => playCard(one, h('button.quiet', { onclick: () => { plays = plays.filter((other) => other !== one); keep(); home(); } }, 'Remove'))),
+    h('form', { onsubmit: (event) => {
+      event.preventDefault();
+      const clean = cleanAddress(address.value);
+      wrong.hidden = Boolean(clean);
+      wrong.textContent = 'This is not the address of a server. It looks like play.example.com.';
+      if (!clean) return;
+      plays = joinPlays(plays, plays.some((one) => one.address === clean) ? [] : [{ address: clean, name: clean, bedrock: '' }]);
+      keep();
+      home();
+    } }, h('h2', {}, plays.length ? 'Add another one' : 'Add a server you play on'), address, wrong, h('button.primary', { id: 'add' }, 'Add')),
+    h('p.small', {}, 'Who is on comes from mcstatus.io. It gets the address of the server, and like any website it sees your internet address.'),
+  ];
+}
+
+/** One server; what is known about it is filled in when it comes. */
+function playCard(one, ...more) {
+  const card = h('section.play', {}, h('strong', {}, one.name), h('p.now', {}, 'Looking…'), h('p.who', { hidden: true }), h('p.small', {}, one.name === one.address ? '' : one.address), h('div.row.join', {}), ...more);
+  card.dataset.address = one.address;
+  fillCard(card, one);
+  return card;
+}
+
+function fillCard(card, one) {
+  const now = known.get(one.address);
+  if (now === undefined) return;
+  card.classList.toggle('on', now?.on === true);
+  card.querySelector('.now').textContent = !now ? 'Could not look just now' : !now.on ? 'Off, or it does not answer'
+    : now.players === null ? 'On' : now.players ? `${now.players} of ${now.most ?? '?'} playing` : 'On, nobody is playing';
+  const who = card.querySelector('.who');
+  who.hidden = !now?.who.length;
+  who.textContent = now?.who.join(', ') || '';
+  const copy = h('button', { onclick: async () => {
+    try { await navigator.clipboard.writeText(one.address); copy.textContent = 'Copied'; } catch { copy.textContent = one.address; }
+  } }, 'Copy the address');
+  card.querySelector('.join').replaceChildren(...[now?.bedrock && h('a.button.primary', { href: openInMinecraft(one) }, 'Open in Minecraft'), copy].filter(Boolean));
+}
+
+async function lookAtAll(list = plays) {
+  const mine = shown;
+  await Promise.all(list.map(async (one) => {
+    const now = await statusOf(one);
+    known.set(one.address, now);
+    if (shown !== mine) return;
+    for (const card of document.querySelectorAll('.play')) if (card.dataset.address === one.address) fillCard(card, one);
+  }));
+}
+
+setInterval(() => { if (document.visibilityState === 'visible' && document.querySelector('.play')) lookAtAll(looking); }, 60_000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.querySelector('.play')) lookAtAll(looking); });
+let looking; // the servers of a link that is not in the list yet
+
+/** A link from the launcher: one server of a friend, or somebody's whole list for their phone. */
+function invitedToPlay(servers) {
+  const [one] = servers;
+  const isNew = servers.filter((other) => !plays.some((mine) => mine.address === other.address));
+  const add = () => { plays = joinPlays(plays, servers); looking = undefined; side.set('play'); keep(); home(); };
+  if (!isNew.length) { add(); return; }
+  looking = servers;
+  show(h('header', {}, logo(), h('h1', {}, servers.length === 1 ? 'Come and play' : 'Your servers')),
+    ...servers.map((each) => playCard(each)),
+    h('button.primary', { id: 'keep', onclick: add }, servers.length === 1 ? 'Keep it, to see who is on' : 'Put them on this phone'),
+    servers.length === 1 && h('section', {}, h('h2', {}, 'How to join'),
+      h('p', {}, 'On a computer: in Minecraft choose Multiplayer, Add Server, and paste the address.'),
+      h('p', {}, one.bedrock ? 'On a phone: press Open in Minecraft when it shows above. The server is then in Minecraft under Play, Servers.' : 'On a phone it works only if the server lets phones in. Then Open in Minecraft shows above.')),
+    android && h('a.button', { id: 'in-app', href: `intent://play/${writePlays(servers)}#Intent;scheme=cubora;package=${APP};S.browser_fallback_url=${encodeURIComponent(APK)};end` }, 'I have the app: open in it'),
+    h('button.quiet', { onclick: () => { looking = undefined; home(); } }, 'Not now'),
+    h('p.small', {}, 'Made with Cubora, the free launcher for a server of your own. ', h('a', { href: PROJECT.split('#')[0], target: '_blank', rel: 'noopener' }, 'Have a look')));
+  lookAtAll(servers);
+}
+
+/* ---- the computers this phone can control ---- */
+
+function controlPart(problem) {
   const paste = h('input', { id: 'invitation', placeholder: 'Paste an invitation link', autocomplete: 'off', autocapitalize: 'off', spellcheck: false });
   const wrong = h('p.problem', { hidden: !problem, textContent: problem || '' });
-  show(
-    h('header', {}, logo(), h('h1', {}, computers.length ? 'My computers' : 'Control a Cubora server')),
+  return [
+    h('h1', {}, computers.length ? 'My computers' : 'Control a Cubora server'),
     !computers.length && needsComputer(),
     computers.length > 0 && h('div.list', {}, computers.map((one) => h('div.computer', {},
       h('button.open', { onclick: () => run(one) }, h('strong', {}, one.name)),
@@ -101,15 +213,14 @@ function home(problem) {
       h('form', { onsubmit: (event) => {
         event.preventDefault();
         const found = INVITATION.exec(paste.value);
+        const servers = readPlays(PLAY_LINK.exec(paste.value)?.[1]);
         if (found) { invitation(found[1], found[2]); return; }
+        if (servers.length) { invitedToPlay(servers); return; }
         wrong.textContent = 'This is not a Cubora invitation. Copy the whole link.';
         wrong.hidden = false;
       } }, paste, h('button.primary', {}, 'Connect'))),
     wrong,
-    android && getApp(),
-    h('p.small', {}, h('a', { href: 'https://github.com/RuitDev/cubora', target: '_blank', rel: 'noopener' }, '★ Like Cubora? Star it on GitHub')),
-    !installed && installHint(),
-    inApp && h('button', { id: 'update', onclick: () => lookForUpdate() }, 'Look for an update'));
+  ];
 }
 
 /** People expect the app to host the server, and ask where to get an invitation link. */
@@ -146,34 +257,81 @@ function newer(a, b) {
   return false;
 }
 
+/** The newest version with an app, when it is newer than this one; null when there is none. */
+async function newestApp() {
+  const response = await fetch(LATEST, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw new Error('No answer');
+  const release = await response.json();
+  const latest = String(release.tag_name).replace(/^v/, '');
+  const numbered = /^\d+\.\d+\.\d+/.test(version);
+  return release.assets.some((one) => one.name === 'Cubora-Phone.apk') && (!numbered || newer(latest, version)) ? latest : null;
+}
+
+/** Android hands the app what happens while it fetches and installs the update, see Updater.java. */
+let heard = () => {};
+window.updateSaid = (what, number) => heard(what, number);
+
 /** The answer comes in a box in the middle. */
-async function lookForUpdate() {
+async function lookForUpdate(found = null) {
   const title = h('h2', {}, 'Looking for an update…');
   const text = h('p');
-  const download = h('a.button.primary', { href: APK, hidden: true }, 'Download the update');
-  const close = h('button', { onclick: () => box.remove() }, 'Close');
-  const box = h('dialog', {}, title, text, download, close);
+  const go = h('button.primary', { id: 'install', hidden: true, onclick: () => {
+    go.disabled = true;
+    title.textContent = 'Downloading…';
+    text.textContent = 'Stay in the app until Android asks.';
+    location.href = 'update'; // the app itself listens for this one
+  } }, 'Update now');
+  const browser = h('a.button', { href: APK, hidden: true }, 'Download it in the browser');
+  const close = h('button', { onclick: () => box.close() }, 'Close');
+  const box = h('dialog', {}, title, text, go, browser, close);
   document.body.append(box);
   box.showModal();
-  box.addEventListener('close', () => box.remove());
+  box.addEventListener('close', () => { heard = () => {}; box.remove(); });
+  const failed = (headline, words) => {
+    title.textContent = headline;
+    text.textContent = words;
+    go.disabled = false;
+    go.textContent = 'Try again';
+    browser.hidden = false;
+  };
+  heard = (what, number) => {
+    if (what === 'loading') title.textContent = `Downloading… ${number} %`;
+    else if (what === 'asking') { title.textContent = 'Almost done'; text.textContent = 'Tap Update when Android asks. The app then closes: open it again.'; go.disabled = false; go.textContent = 'Ask again'; }
+    else if (what === 'allow') { title.textContent = 'One switch first'; text.textContent = 'Allow Cubora to install apps on the page that opened, then come back here. It goes on by itself.'; go.disabled = false; }
+    else if (what === 'same') { title.textContent = 'You have the newest app'; text.textContent = 'Nothing to do.'; go.hidden = true; }
+    else if (what === 'stopped') failed('Not updated', 'It was cancelled. Your app works as before.');
+    else failed('The update did not work', 'Check that the phone is online and has free space. Your app works as before.');
+  };
   try {
-    const response = await fetch(LATEST, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
-    if (!response.ok) throw new Error();
-    const release = await response.json();
-    const latest = String(release.tag_name).replace(/^v/, '');
-    const known = /^\d+\.\d+\.\d+/.test(version);
-    if (!release.assets.some((one) => one.name === 'Cubora-Phone.apk') || (known && !newer(latest, version))) {
-      title.textContent = 'You have the newest app';
-      text.textContent = 'Nothing to do.';
-    } else {
-      title.textContent = 'A new version is ready';
-      text.textContent = `Version ${latest}${known ? `, you have ${version}` : ''}. Download it, open the file and tap Update. Your computers stay.`;
-      download.hidden = false;
-    }
+    const latest = found || await newestApp();
+    title.textContent = latest ? 'A new version is ready' : 'You have the newest app';
+    text.textContent = latest ? `Version ${latest}${version ? `, you have ${version}` : ''}. Your servers and computers stay.` : 'Nothing to do.';
+    go.hidden = !latest;
   } catch {
     title.textContent = 'Could not look just now';
     text.textContent = 'Check that the phone is online, and try again in a few minutes.';
   }
+}
+
+const LOOK_EVERY = 20 * 3_600_000;
+
+/** Whoever controls one computer never sees the app's first page, so an update is offered on top of every page. */
+async function offerUpdate() {
+  try {
+    // What was found stays on offer at every start, until it is installed or put off.
+    let latest = localStorage.getItem('update-found');
+    if (Date.now() - Number(localStorage.getItem('update-looked')) > LOOK_EVERY) {
+      latest = await newestApp();
+      localStorage.setItem('update-looked', String(Date.now()));
+      localStorage.setItem('update-found', latest || '');
+    }
+    if (!latest || (/^\d/.test(version) && !newer(latest, version))) return;
+    const bar = h('div', { id: 'update-bar' }, h('span', {}, 'A new version of the app is ready'),
+      h('button.primary', { onclick: () => { gone(); lookForUpdate(latest); } }, 'Update'), h('button.quiet', { onclick: () => { localStorage.setItem('update-found', ''); gone(); } }, 'Later'));
+    const gone = () => { bar.remove(); document.body.classList.remove('told'); };
+    document.body.append(bar);
+    document.body.classList.add('told');
+  } catch { /* offline: at the next start */ }
 }
 
 function installHint() {
@@ -242,6 +400,7 @@ async function pageOf(one, link) {
 }
 
 async function run(one) {
+  side.set('control');
   show(h('header', {}, logo(), h('h1', {}, one.name)), h('p', { id: 'doing' }, 'Looking for the launcher…'), !inLauncher && h('button', { onclick: () => home() }, computers.length > 1 ? 'My computers' : 'Back'));
   const mine = shown;
   const link = new Computer(one);
@@ -293,16 +452,18 @@ addEventListener('message', ({ source, data }) => {
 
 function start() {
   const found = INVITATION.exec(location.hash);
-  if (!found) remember();
-  else if (!computers.length) remember();
+  const toPlay = readPlays(PLAY_LINK.exec(location.hash)?.[1]);
+  if (!computers.length && !plays.length) remember();
   keep();
   if (found) invitation(found[1], found[2]);
-  else if (computers.length === 1) run(computers[0]);
+  else if (toPlay.length) invitedToPlay(toPlay);
+  else if (computers.length === 1 && side.get() !== 'play') run(computers[0]);
   else home();
 }
 
 // Not on iPhones: there the icon must keep the address with the keys, and a manifest replaces it.
 if (!apple && !inApp && !inLauncher) document.head.append(h('link', { rel: 'manifest', href: 'manifest.json' }));
 if (!inApp && !inLauncher && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('offline.js').catch(() => {});
-addEventListener('hashchange', () => { if (INVITATION.test(location.hash)) start(); });
+addEventListener('hashchange', () => { if (INVITATION.test(location.hash) || PLAY_LINK.test(location.hash)) start(); });
 start();
+if (inApp) offerUpdate();

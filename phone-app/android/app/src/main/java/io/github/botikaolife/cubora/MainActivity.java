@@ -18,6 +18,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.List;
@@ -29,11 +30,14 @@ public class MainActivity extends Activity {
     // Google keeps this name free for apps' own files; it is never looked up.
     private static final String HOST = "appassets.androidplatform.net";
     private static final String PAGE = "https://" + HOST + "/index.html";
+    private static final String UPDATE = "https://" + HOST + "/update";
     private static final Pattern INVITATION = Pattern.compile("[\\w-]{43}\\.[\\w-]{43}");
+    private static final Pattern SERVERS = Pattern.compile("/[\\w%.~,!*'()-]{1,8000}");
     private static final Map<String, String> TYPES = Map.of(
             "html", "text/html", "js", "text/javascript", "css", "text/css", "json", "application/json", "svg", "image/svg+xml", "png", "image/png");
 
     private WebView web;
+    private Updater updater;
 
     @Override
     @SuppressLint("SetJavaScriptEnabled") // only the app's own files run, and the launcher's page in a sandbox of theirs
@@ -48,6 +52,7 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(false);
         // The version, so that the page can look for a newer one.
         settings.setUserAgentString(settings.getUserAgentString() + " CuboraApp/" + version());
+        updater = new Updater(this, (what, number) -> runOnUiThread(() -> web.evaluateJavascript("updateSaid('" + what + "', " + number + ")", null)));
         web.setWebViewClient(new Files());
         web.setOnApplyWindowInsetsListener(this::besideBars);
         if (Build.VERSION.SDK_INT >= 28) { // else a black strip stays where the status bar was
@@ -76,6 +81,8 @@ public class MainActivity extends Activity {
     private String address(Intent intent) {
         Uri link = intent == null ? null : intent.getData();
         String invitation = link == null ? null : link.getLastPathSegment();
+        String servers = link != null && "play".equals(link.getHost()) ? link.getEncodedPath() : null;
+        if (servers != null && SERVERS.matcher(servers).matches()) return PAGE + "#play=" + servers.substring(1);
         return invitation != null && INVITATION.matcher(invitation).matches() ? PAGE + "#pair=" + invitation : PAGE;
     }
 
@@ -126,7 +133,14 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        updater.back();
+    }
+
+    @Override
     protected void onDestroy() {
+        updater.close();
         web.destroy();
         super.onDestroy();
     }
@@ -150,16 +164,28 @@ public class MainActivity extends Activity {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri url = request.getUrl();
+            // Only the app's own page may ask for these two, not what a launcher shows inside it.
+            if (request.isForMainFrame() && UPDATE.equals(url.toString())) {
+                updater.start();
+                return true;
+            }
+            if (request.isForMainFrame() && "minecraft".equals(url.getScheme())) {
+                open(url);
+                return true;
+            }
             if (HOST.equals(url.getHost())) return false;
             // A page for the browser, such as a guide. Anything but https is nothing we would open.
-            if ("https".equals(url.getScheme())) {
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, url));
-                } catch (ActivityNotFoundException none) {
-                    // a phone without a browser
-                }
-            }
+            if ("https".equals(url.getScheme())) open(url);
             return true;
+        }
+
+        private void open(Uri url) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, url));
+            } catch (ActivityNotFoundException none) {
+                // a phone without a browser, or without Minecraft
+                if ("minecraft".equals(url.getScheme())) Toast.makeText(MainActivity.this, "Minecraft is not on this phone", Toast.LENGTH_LONG).show();
+            }
         }
     }
 }

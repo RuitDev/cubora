@@ -13,7 +13,7 @@ const { UserError } = require('./net');
 /** What holds the map itself. Data packs stay behind: they can run commands on the server. */
 const MAP = ['region', 'entities', 'poi'];
 /** What comes along when it becomes the first world, besides the map. */
-const MAIN = [...MAP, 'level.dat', 'data', 'DIM-1', 'DIM1', 'dimensions', 'playerdata', 'stats', 'advancements', 'world.json'];
+const MAIN = [...MAP, 'level.dat', 'data', 'DIM-1', 'DIM1', 'dimensions', 'players', 'playerdata', 'stats', 'advancements', 'world.json'];
 const SIDES = [['_nether', 'DIM-1', 'the_nether'], ['_the_end', 'DIM1', 'the_end']];
 
 const exists = (...parts) => fs.existsSync(path.join(...parts));
@@ -41,7 +41,17 @@ async function inspect(chosen) {
   const [folder] = found;
   if (!exists(overworld(folder), 'region')) throw new UserError('This world has no land in it yet (no "region" folder). Play it once, then add it.');
   const size = (await sources(folder)).reduce((sum, file) => sum + file.size, 0);
-  return { folder, name: path.basename(folder).slice(0, 32), version: await importing.worldVersion(folder), size };
+  return { folder, name: path.basename(folder).slice(0, 32), version: await importing.worldVersion(folder), size, accounts: await accounts(folder) };
+}
+
+/**
+ * What the items of the players in this world hang on: 'microsoft' accounts, or only 'names' where the server did not
+ * check them. Null when nobody played, or both. With the wrong one everybody would start with empty pockets.
+ */
+async function accounts(world) {
+  const inside = await Promise.all(['playerdata', path.join('players', 'data')].map((one) => fs.promises.readdir(path.join(world, one)).catch(() => [])));
+  const kinds = new Set(inside.flat().map((name) => /^[0-9a-f]{8}-[0-9a-f]{4}-([34])[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}\.dat$/i.exec(name)?.[1]).filter(Boolean));
+  return kinds.size !== 1 ? null : kinds.has('4') ? 'microsoft' : 'names';
 }
 
 /** Every file that would come along as the first world, with where it goes, from the top of the world folder. */

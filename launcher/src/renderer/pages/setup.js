@@ -51,6 +51,21 @@ function startSetup(found = null) {
   go('setup');
 }
 
+/** With a world that was played elsewhere, as the first world of a new server. */
+function startWithWorld(world) {
+  startSetup();
+  draft.name = world.name.slice(0, NAME_MAX).trim() || draft.name;
+  useWorld(world);
+  render(true);
+}
+
+/** What players carry is kept under their account or under their name, so the server has to check them as before. */
+function useWorld(world) {
+  draft.world = world;
+  if (world?.accounts) draft.onlineMode = world.accounts === 'microsoft';
+  if (!possibleVersions().includes(draft.version)) draft.version = possibleVersions()[0] || null;
+}
+
 /** Newer versions that Paper has not finished: shown crossed out, so nobody wonders where they are. */
 function unfinishedVersions() {
   const possible = possibleVersions();
@@ -238,6 +253,8 @@ function shapeStep() {
     pickMode(made.id);
   };
   return h('div.form',
+    draft.world && h('p.hint', { id: 'world-comes' }, h('span', 'Your world comes along: '), raw(draft.world.name), h('span', '. Keep Survival chosen, that is where it goes.'),
+      draft.world.accounts === 'microsoft' && h('span', ' Everyone joins with their Microsoft account, so that they find their items.')),
     h('div.types.amount', { role: 'radiogroup', 'aria-label': 'How many worlds?' },
       amount(false, 'one-world', 'One world', 'Everyone plays in it.'), amount(true, 'more-worlds', 'Several worlds', 'Players choose in a lobby.'), vanilla),
     draft.vanilla && h('p.hint', 'No money, no server level, no vein miner, no menus: just Minecraft with your friends. You can switch anything on later, on the Features page.'),
@@ -552,8 +569,7 @@ function finishStep() {
       fresh && hasSurvival() && !draft.world && field('Seed', h('input', { id: 'seed', type: 'text', maxLength: 60, placeholder: 'Empty: a surprise', value: draft.seed, oninput: (e) => change({ seed: e.target.value }) })),
       fresh && hasSurvival() && h('div.field', h('span.label', 'Your own world'),
         worldPicker(draft.world, (world) => {
-          draft.world = world;
-          if (!possibleVersions().includes(draft.version)) draft.version = possibleVersions()[0] || null;
+          useWorld(world);
           render();
         }))),
     h('label.agree', h('input', { id: 'eula', type: 'checkbox', checked: draft.eula, onchange: (e) => change({ eula: e.target.checked }) }),

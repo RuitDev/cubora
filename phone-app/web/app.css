@@ -48,3 +48,23 @@ iframe { display: block; width: 100%; height: 100dvh; border: 0; }
 .recorder select { min-height: 48px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: 10px; font: inherit; color: inherit; background: var(--raised); }
 .recorder button.danger { background: var(--red); border-color: var(--red); color: #2a0b06; font-weight: 600; }
 .clock { color: var(--amber); font-variant-numeric: tabular-nums; }
+.tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--panel); }
+.tabs button { border: 0; background: none; min-height: 44px; color: var(--muted); font-weight: 600; }
+.tabs button[aria-selected=true] { background: var(--raised); color: var(--text); }
+.way { display: flex; flex-direction: column; gap: 4px; padding: 18px; text-align: left; }
+.way strong { font-size: 18px; }
+.way span { color: var(--muted); }
+.play { gap: 4px; padding: 14px; border-radius: 12px; border-left: 5px solid var(--edge); background: var(--panel); }
+.play.on { border-left-color: var(--grass); }
+.play > * { overflow-wrap: anywhere; }
+.play > strong { font-size: 18px; }
+.play.on .now { color: var(--grass); }
+.play .who { color: var(--text); }
+.play .join { margin-top: 8px; min-height: 48px; }
+.play .join > * { flex: 1; text-align: center; }
+main a:not(.button) { color: var(--grass); }
+#update-bar { position: fixed; z-index: 2; inset: 0 0 auto; height: 56px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--raised); border-bottom: 1px solid var(--edge); font-size: 14px; }
+#update-bar span { flex: 1; }
+#update-bar button { width: auto; min-height: 40px; }
+.told main { padding-top: 72px; }
+.told iframe { height: calc(100dvh - 56px); margin-top: 56px; }

@@ -14,6 +14,7 @@ const PAGES = {
   setup: { draw: setupPage },
   hosting: { draw: hostingPage },
   visit: { draw: visitPage },
+  play: { draw: playPage, name: 'Play', anywhere: true, open: openPlay },
   computer: { draw: computerPage, open: readComputer },
   home: { draw: homePage, name: 'Home', open: () => { app.values.homeCode = false; readStats(); readShared(); lookForUpdates(); checkAddress(); } },
   worlds: { draw: worldsPage, name: 'Worlds', group: 'game', open: () => { readWorlds(); readStats(); } },
@@ -53,7 +54,7 @@ function foldMenu(group, open = !unfolded.has(group)) {
 }
 
 /** Where someone without an open server belongs. */
-const startPage = () => (app.state.open ? 'home' : app.state.servers.length ? 'servers' : 'add');
+const startPage = () => (app.state.open ? 'home' : app.state.servers.length ? 'servers' : app.state.plays.length ? 'play' : 'add');
 
 function go(page) {
   clearProblems();
@@ -101,6 +102,7 @@ function drawNav() {
       h('span', h('strong', raw(name)), h('span.help', others ? `⇄ All servers · ${others} more on` : '⇄ All servers'))),
     item(['home', PAGES.home], '.top'),
     Object.entries(MENU_PARTS).map(part),
+    item(['play', PAGES.play], '.top'),
     item(['launcher', PAGES.launcher], '.top'),
     h('button.top.star', { id: 'nav-star', onclick: (event) => act(event, () => call('openLink', 'project')) }, h('span.name', '★ Star us on GitHub')),
     h('p.state', { className: `state ${stateClass(server)}` }, h('i.dot'), stateName(server)),
@@ -221,6 +223,8 @@ window.cubora.on('progress', (progress) => {
 window.cubora.on('notice', ({ kind, text }) => notice(kind, text));
 
 setInterval(() => { if (['home', 'worlds'].includes(app.page) && app.state?.server?.state === 'running') readStats(); }, 5000);
+
+setInterval(() => { if (app.page === 'play') lookAtPlays(); }, 60_000);
 
 setInterval(() => {
   if ($('uptime')) $('uptime').textContent = t(duration(Date.now() - app.state.server.startedAt));

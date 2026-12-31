@@ -1,7 +1,7 @@
 {
   "name": "Cubora",
   "short_name": "Cubora",
-  "description": "Control your Minecraft server from your phone.",
+  "description": "See who is on your Minecraft servers, and control your own.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

@@ -60,6 +60,25 @@ async function tryApp(apk, link) {
     await onScreen('Vibrate');
     shot('3-opened-again');
     console.log('The Android app connected, and was still connected after it was opened again');
+
+    // For players: a link with a server, asked over the internet.
+    adb('shell', 'am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', 'cubora://play/demo.mcstatus.io~Demo', 'io.github.botikaolife.cubora');
+    await onScreen('Copy the address');
+    const [kx, ky] = await onScreen('Keep it, to see who is on'); // only now, because the answer above moves it down
+    shot('4-play-link');
+    adb('shell', 'input', 'tap', String(kx), String(ky));
+    await onScreen('My servers');
+    shot('5-my-servers');
+    // The update: it is offered, asks for the switch, goes on by itself and reads the app from the releases.
+    const [ux, uy] = await onScreen('Update');
+    adb('shell', 'input', 'tap', String(ux), String(uy));
+    const [ix, iy] = await onScreen('Update now');
+    shot('6-update');
+    adb('shell', 'appops', 'set', 'io.github.botikaolife.cubora', 'REQUEST_INSTALL_PACKAGES', 'allow');
+    adb('shell', 'input', 'tap', String(ix), String(iy));
+    await onScreen('You have the newest app', 180); // this trial has a higher number than any release
+    shot('7-update-read');
+    console.log('The Android app showed a server to play on, and downloaded and read the newest release');
   } catch (error) {
     shot('failed');
     const lines = (...from) => adb('logcat', '-d', ...from).toString().split('\n');

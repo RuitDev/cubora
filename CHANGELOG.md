@@ -25,6 +25,20 @@
 - A **Star us on GitHub** button in the menu, and the same friendly ask in the game, in Discord and on the phone page.
 - Under the memory slider: how much this computer can spare.
 
+### For players without a server
+- New page **Play**: see who is on the servers you join, get a message when somebody comes on, put a server into Minecraft's list with one press, and invite a friend with a link.
+- Copies of your singleplayer worlds, and **Play it with friends** to go on in one on a server.
+- The phone app and page have the same list of servers, with **Open in Minecraft** where phones can join. This works without any computer.
+- **Copy a link for friends** on the Home page: it shows who is on and how to join.
+
+### Moving a server
+- **Move my server here** asks where the server is now (Aternos, another provider, this computer, singleplayer) and says what to do there.
+- A file or folder with only a world, as Aternos gives it, is taken too.
+- Worlds from Minecraft 26 keep the items and progress of their players, and the setup asks for Microsoft accounts when the world was played with them.
+
+### Phone app
+- It looks for updates by itself, and downloads and installs them in the app. Coming from an older app, download it in the browser one last time.
+
 ## [1.0.0-beta.16] - 2026-12-30
 
 A few small things in the launcher. Still a **beta**: keep backups.
