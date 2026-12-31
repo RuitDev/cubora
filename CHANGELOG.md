@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+### Friends
+- **Invite friends**, a button on Home and a page of its own: one press copies an invitation with the link, and the page behind the link also shows how to get Cubora and give it a star.
+- You choose what each friend may do: **Only play**, **Start and stop**, **Help** or **Everything**. The launcher checks every press, and you can change or take back a right at any time.
+- **Share** says plainly that whoever runs the server has all of its files. New: **Friends bring back only the world**. With it, operators, who may join, plugins and server settings on your computer stay as you have them.
+- Home and the invitation page say what to do when your computer is off: friends can take turns running the same server.
+
+### Phones and consoles
+- The launcher looks for the newest Geyser, Floodgate and ViaVersion when a server starts, because phones update Minecraft by themselves.
+- When a phone could not join because of its version, Home says so, with a button that updates and restarts.
+
+### Changed
+- Home is shorter: the console and the details for joining fold open.
+
+### Fixed
+- With old combat (1.8) on, a spear could jab without a pause, so **Lunge** carried players through the air. Spears now work as in today's Minecraft there too.
+
 ## [1.0.0-beta.18] - 2026-12-31
 
 Vanilla, Cubora or mods as the first choice, modpacks that friends get too, talking with whoever is near you, Lifesteal teams and your own recipes. Still a **beta**: keep backups.

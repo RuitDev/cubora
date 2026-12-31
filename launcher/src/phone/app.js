@@ -88,7 +88,7 @@ function drawNav() {
   if (nav.hidden) return;
   const here = PAGES[app.page].under || app.page;
   const count = app.state.server.players.length;
-  nav.replaceChildren(...Object.entries(TABS).map(([id, [picture, name]]) => h('button', { id: `nav-${id}`, 'aria-current': id === here ? 'page' : undefined, onclick: () => go(id) },
+  nav.replaceChildren(...Object.entries(TABS).filter(([id]) => !(onlyHost() && ['people', 'world'].includes(id))).map(([id, [picture, name]]) => h('button', { id: `nav-${id}`, 'aria-current': id === here ? 'page' : undefined, onclick: () => go(id) },
     h('span.icon', icon(picture), id === 'people' && count > 0 && h('b', String(count))), h('span', name))));
 }
 

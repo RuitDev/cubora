@@ -45,6 +45,7 @@ const DEFAULTS = {
   tunnel: null, // { id, address } at playit; the address stays the same
   bedrockTunnel: null, // the same for phones and consoles
   bedrockStale: false, // the settings copied from playit.gg belong to a Bedrock address that is gone
+  bedrockLooked: 0, // when a newer Geyser was last looked for
   pendingAntiCheat: null, // { on, files } the same for the anti-cheat plugin
   pendingBedrock: null, // { on, files } phones and consoles, switched while the server was on
   startMs: null, // how long it took until players could join, the last time

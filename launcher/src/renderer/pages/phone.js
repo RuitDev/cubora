@@ -5,7 +5,7 @@
 async function readPhone() {
   try {
     app.values.phone = await call('phone');
-    if (['phone', 'home'].includes(app.page)) render();
+    if (['phone', 'home', 'invite'].includes(app.page)) render();
   } catch { /* the switch then waits */ }
 }
 
@@ -28,7 +28,7 @@ function phoneCard() {
     h('span.phone-icon', { 'aria-hidden': 'true' }),
     h('div.grow', h('strong', 'Control from your phone')),
     h('div.row', h('button.link', { id: 'phone-settings', onclick: () => go('phone') }, 'Phone control'),
-      h('button.primary', { id: 'phone-code', onclick: async (event) => {
+      h('button', { id: 'phone-code', onclick: async (event) => {
         if (!(await showPhoneCode(event))) return;
         // Anything in the way (no network yet) is explained on the page itself.
         if (!app.values.phone?.pairing) return go('phone');
@@ -68,10 +68,11 @@ function phonePage() {
     info.problem && h('p.problem', { role: 'alert' }, info.problem)),
     info.on && !info.problem && [farPanel(info, change),
       info.address || info.far.state === 'on' ? pairPanel(info, change) : h('p.hint.warn', 'This computer is not on a network. Connect it to your Wi-Fi or router first.'),
-      info.far.state === 'on' && helpPanel(info, change)],
+      app.state.open && h('div.panel.line', { id: 'invite' }, h('div', h('strong', 'Friends who help'), h('p.help', 'Let a friend switch the server on and off, or help with it, from their own phone.')),
+        h('button', { id: 'to-invite', onclick: () => go('invite') }, 'Invite friends'))],
     info.phones.length > 0 && h('div.panel.lines', h('h2', 'Paired phones'),
       info.phones.map((one) => h('div.line', h('div', h('strong', raw(one.name)),
-        one.only && h('p.help', h('span', one.role === 'helper' ? 'Can help with: ' : 'Can do everything with: '), raw(one.only)),
+        one.only && h('p.help', h('span', `${rightsName(one.role)}: `), raw(one.only)),
         h('p.help', `Paired ${when(one.added)}. Last used around ${when(one.seen)}.`)),
       h('button.small', { id: `remove-phone-${one.id}`, onclick: async (event) => {
         const button = { currentTarget: event.currentTarget };
@@ -97,25 +98,6 @@ function farPanel({ far }, change) {
     h('p.help', total && name === 'download' ? `${size(done)} of ${size(total)}` : 'This usually takes less than a minute.')],
   far.on && far.state === 'on' && h('p.good', { id: 'far-state', role: 'status' }, 'Ready. Paired phones find this computer from everywhere.'),
   far.on && far.state === 'problem' && [h('p.problem', { role: 'alert' }, far.problem), h('p.help', { id: 'far-state' }, 'It is tried again by itself.')]);
-}
-
-function helpPanel(info, change) {
-  const { servers, invites } = info;
-  const chosen = (app.values.invite ||= { role: 'helper' });
-  if (!servers.some((one) => one.id === chosen.server)) chosen.server = servers.some((one) => one.id === app.state.open) ? app.state.open : servers[0]?.id;
-  if (!servers.length) return null;
-  return h('div.panel', { id: 'invite' }, h('h2', 'Invite a friend to help'),
-    h('p.help', 'Send the link only to that person. It works for one phone and for a day.'),
-    servers.length > 1 && field('Server', select({ id: 'invite-server', value: chosen.server, options: servers.map((one) => [one.id, one.name]), onchange: (e) => { chosen.server = e.target.value; } })),
-    h('div.line', h('span', 'What they may do'), segment('invite-role', 'What they may do', chosen.role, [['helper', 'Help'], ['all', 'Everything']], (role) => { chosen.role = role; render(); })),
-    chosen.role === 'all' ? h('p.hint.warn', 'They can also type commands, delete backups and add plugins, and a plugin can do anything on this computer. Only for someone you trust fully.')
-      : h('p.help', 'Start, stop, players, world and backup. No commands, operators, bans, plugins or settings.'),
-    h('div.row', h('button.primary', { id: 'invite-make', onclick: (event) => change(event, 'invitePhone', chosen.server, chosen.role) }, 'Make an invitation link')),
-    invites.map((one) => h('div.line', { className: 'line invitation' },
-      h('div', h('strong', raw(one.only)), h('p.help', h('span', one.role === 'helper' ? 'Help' : 'Everything'), h('span', `, until ${when(one.until)}`))),
-      h('div.row', h('button.small', { id: `copy-invite-${one.id}`, onclick: (event) => act(event, async () => { await call('copy', one.link); notice('ok', 'Copied. Send it to your friend.'); }) }, 'Copy link'),
-        h('button.small', { id: `show-invite-${one.id}`, onclick: () => showInvitation(one) }, 'Show code'),
-        h('button.small', { id: `drop-invite-${one.id}`, onclick: (event) => change(event, 'dropPhoneInvite', one.id) }, 'Take back')))));
 }
 
 function showInvitation({ code }) {

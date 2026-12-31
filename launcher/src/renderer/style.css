@@ -405,6 +405,11 @@ dialog p { max-height: 45vh; overflow-y: auto; overflow-wrap: anywhere; }
 .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; padding: 10px 0; }
 .way-box { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px; border-radius: 8px; background: var(--ground); }
 .grow { flex: 1; }
+.away-icon { flex: none; width: 24px; color: var(--grass); }
+.message { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border-left: 3px solid var(--grass); border-radius: 6px; background: var(--ground); overflow-wrap: anywhere; }
+#rights .types { grid-template-columns: 1fr 1fr; margin: 12px 0; }
+.join-card > .fold { grid-column: 1 / -1; }
+.join-card > .fold .join-side { justify-content: start; margin-top: 8px; }
 .phone-icon { flex: none; width: 24px; height: 40px; border: 3px solid var(--grass); border-radius: 6px; position: relative; }
 .phone-icon::after { content: ""; position: absolute; left: 6px; bottom: 3px; width: 6px; height: 2px; background: var(--grass); }
 #tour-offer { width: 100%; }

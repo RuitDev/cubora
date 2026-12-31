@@ -81,7 +81,7 @@ function requestsPanel() {
     const button = { currentTarget: event.currentTarget };
     if (role === 'all' && !(await confirmFirst({ title: `Let ${one.name} do everything?`, text: 'They can also type commands, delete backups and add plugins, and a plugin can do anything on this computer. Only for someone you trust fully.', yes: 'Allow everything', danger: true }))) return;
     const done = await act(button, async () => { await call('answerRequest', one.key, role); return true; });
-    if (done && role) notice('ok', `${one.name} has access now. You can take it back under Phone control.`);
+    if (done && role) notice('ok', `${one.name} has access now. You can change it on the Invite friends page.`);
   };
   return h('div.panel.lines', { id: 'requests', className: `panel lines ${requests.length ? 'warn' : ''}` },
     requests.length > 0 && [h('h2', 'They ask to help run this server'),
@@ -89,6 +89,7 @@ function requestsPanel() {
       requests.map((one) => h('div.line', h('div', h('strong', raw(one.name)), h('p.digits', raw(one.digits))),
         one.giving ? h('p.help', { role: 'status' }, 'Opening the way to this computer. The first time this takes a minute or two.')
           : h('div.row', h('button', { id: `no-${one.key}`, onclick: (event) => answer(event, one, null) }, 'Refuse'),
+            h('button', { id: `host-${one.key}`, title: RIGHTS.host[1], onclick: (event) => answer(event, one, 'host') }, 'Start and stop'),
             h('button', { id: `all-${one.key}`, onclick: (event) => answer(event, one, 'all') }, 'Everything'),
             h('button.primary', { id: `help-${one.key}`, title: 'Start, stop, players, world and backup. No commands, operators, bans, plugins or settings.', onclick: (event) => answer(event, one, 'helper') }, 'Let them help')))),
       h('p.help', '“Let them help” is start, stop, players, world and backup. To let someone run the server on their own computer, see ', h('button.link', { onclick: () => go('share') }, 'Share'), '.')],

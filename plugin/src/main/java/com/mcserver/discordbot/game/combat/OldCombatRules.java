@@ -22,6 +22,11 @@ final class OldCombatRules {
         return before.get(made) / (weapon.endsWith("_SWORD") ? NEW_SWORD : NEW_AXE).get(made);
     }
 
+    /** A spear works as it does today: without the wait between its jabs, Lunge would carry a player through the air for good. */
+    static boolean keepsPace(String weapon) {
+        return weapon.endsWith("_SPEAR");
+    }
+
     /** What 1.8 adds for Sharpness (1.25 a level) beyond what the server already added (0.5 a level and 0.5). */
     static double sharpness(int level) {
         return level <= 0 ? 0 : 1.25 * level - (0.5 * level + 0.5);
