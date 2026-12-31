@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **Only linked players may join** (off by default): switch on `accounts.require-link` under **Features**, Linked accounts. Others get a code to send to the Discord bot. Operators always get in.
+- **Web map** (off by default): a switch on the launcher's **Home** page. Anyone with the link can see the map while the server is on, without a domain or router settings.
+
 ## [1.0.0-beta.18] - 2026-12-31
 
 Vanilla, Cubora or mods as the first choice, modpacks that friends get too, talking with whoever is near you, Lifesteal teams and your own recipes. Still a **beta**: keep backups.

@@ -37,6 +37,7 @@ const releases = require('./releases');
 const resourcePack = require('./resource-pack');
 const setups = require('./setups');
 const sounds = require('./sounds');
+const webMap = require('./web-map');
 const stats = require('./stats');
 const world = require('./world');
 const worlds = require('./worlds');
@@ -208,6 +209,7 @@ class GameServer extends EventEmitter {
       if (state === 'stopping') this.ready = false;
       if (state === 'starting') this.expectedMs = this.guessStart();
       if (state === 'running') this.tellAddress();
+      this.followWebMap(state);
       // The bot can be online before the server is ready.
       if (state === 'running' && this.botOnline) this.firstDiscordBuild().catch((error) => this.complain(error));
       if (state === 'starting') this.soundsGiven = sounds.stamp(this.store.serverDir);
@@ -332,6 +334,7 @@ class GameServer extends EventEmitter {
       restartAt: data.restartAt,
       trouble: this.trouble,
       takesRequests: data.takesRequests,
+      webMap: this.webMapInfo(),
       requests: this.requests.snapshot(),
       bot: data.bot,
       discordBuildWaits: Boolean(data.pendingDiscordBuild),
@@ -1123,6 +1126,7 @@ class GameServer extends EventEmitter {
     }
     await this.applyImports().then(() => { this.importFailed = false; }, (error) => { this.importFailed = true; this.complain(error); });
     await this.applyAntiCheat().catch((error) => this.complain(error));
+    await this.applyWebMap().catch((error) => this.complain(error));
     await this.applyBedrock().catch((error) => this.complain(error)); // the others can still play
     this.borrowBedrock();
     if (this.loader) await this.tellFriendsMods().catch(() => {}); // they can still get the mods as a file
@@ -2263,6 +2267,62 @@ class GameServer extends EventEmitter {
     this.needOff();
     await this.addons.setOn(this.pluginDir(), this.store.data.paper.version, file, on === true);
     this.turns.touch();
+  }
+
+  // ---- the web map, see web-map.js -------------------------------------------------------------------
+
+  async setWebMap(on) {
+    this.needInstalled();
+    if (this.loader) throw new UserError('The web map needs a Paper server.');
+    if (!on) {
+      this.store.set({ webMap: false });
+      this.map?.stop();
+      if (this.server.state === 'stopped') await this.applyWebMap();
+      else this.changed();
+      return;
+    }
+    let found = this.mapPlugin();
+    if (!found) {
+      await this.installPlugin('bluemap');
+      found = this.mapPlugin();
+      if (!found) return; // said why already
+    } else if (!found.on) await this.togglePlugin(found.file, true);
+    this.store.set({ webMap: true, mapAdded: true });
+    webMap.configure(this.store.serverDir, this.port());
+    if (this.server.state !== 'stopped') this.notice('info', 'Restart the server to get the map.');
+    this.changed();
+  }
+
+  mapPlugin() {
+    return this.plugins().find((one) => one.name === webMap.PLUGIN) || null;
+  }
+
+  /** Before a start: the map's plugin is on exactly when the map is. A BlueMap the owner added themselves is left alone. */
+  async applyWebMap() {
+    const { webMap: wanted, mapAdded } = this.store.data;
+    this.mapLoaded = false;
+    if (this.loader || (!wanted && !mapAdded)) return;
+    const found = this.mapPlugin();
+    if (found && found.on !== Boolean(wanted)) await this.addons.setOn(this.pluginDir(), this.store.data.paper.version, found.file, Boolean(wanted));
+    if (!wanted || !found) return;
+    webMap.configure(this.store.serverDir, this.port());
+    this.mapLoaded = true;
+  }
+
+  /** The tunnel is open only while a server with the map runs. */
+  followWebMap(state) {
+    if (state === 'running' && this.mapLoaded && this.store.data.webMap) {
+      if (!this.map) {
+        this.map = webMap.tunnel(path.join(this.dataDir, 'web-map', this.id), path.join(this.dataDir, 'cloudflared'));
+        this.map.on('changed', () => this.changed());
+      }
+      this.map.start(webMap.mapPort(this.port()));
+    } else if (state !== 'running') this.map?.stop();
+  }
+
+  webMapInfo() {
+    const state = this.map?.state || 'off';
+    return { on: Boolean(this.store.data.webMap), restart: Boolean(this.store.data.webMap) && !this.mapLoaded && this.server.state === 'running', state, url: state === 'on' ? this.map.url : null, problem: this.map?.problem || null };
   }
 
   searchPlugins(text) {

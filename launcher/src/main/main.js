@@ -193,6 +193,7 @@ const forServer = {
   dropAddress: (server) => launcher.friends.turnOff(server),
   dropTrouble: (server) => server.dropTrouble(),
   setTakesRequests: (server, on) => server.setTakesRequests(on === true),
+  setWebMap: (server, on) => server.setWebMap(on === true),
   /** `role` is what they may do from now on; null is a no. */
   answerRequest: (server, key, role) => (role === null ? server.requests.answer(String(key), null) : phone.grant(server, String(key), String(role))),
   packWorld: (server, id, told) => packed(server.packWorld(String(id), told || {}, sendFolder())),
@@ -519,6 +520,7 @@ const actions = {
       : name === 'inviteSmaller' ? launcher.current.invite(true)
       : name === 'botPage' && /^\d+$/.test(bot || '') ? `https://discord.com/developers/applications/${bot}/bot`
         : name === 'playitClaim' ? launcher.friends.claim?.url
+          : name === 'webMap' ? launcher.current.webMapInfo().url
           : name === 'playitBedrock' ? bedrockPage()
           : name === 'playitSave' ? launcher.friends.loginLink()
             : Object.hasOwn(LINKS, name) ? LINKS[name] : null;

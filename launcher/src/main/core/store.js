@@ -26,6 +26,8 @@ const DEFAULTS = {
   sleepAfter: 0, // minutes without players until it sleeps; 0: never
   restartAt: '', // time of the daily restart, such as 04:30
   takesRequests: true, // people may ask the owner for access, see core/access.js
+  webMap: false, // a map in the browser for anybody with the link, see core/web-map.js
+  mapAdded: false, // the launcher put BlueMap there, so it switches it off too
   autoUpdate: false, // move to a newer Minecraft by itself at a start
   token: null, // encrypted by the operating system where it can
   bot: null, // { id, name }
