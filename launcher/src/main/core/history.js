@@ -175,8 +175,8 @@ const isHistoryLine = (text) => text.startsWith(HEAD) || text.startsWith(ENTRY);
 function fromCubora(lines) {
   return lines.filter((line) => line.startsWith(ENTRY)).flatMap((line) => {
     try {
-      const { at, who, what, target, detail } = JSON.parse(line.slice(ENTRY.length));
-      return [{ at: at * 1000, kind: 'staff', who, detail: [what, target, detail].filter(Boolean).join(' · ') }];
+      const { id, at, who, what, target, detail } = JSON.parse(line.slice(ENTRY.length));
+      return [{ id, at: at * 1000, kind: 'staff', who, detail: [what, target, detail].filter(Boolean).join(' · ') }];
     } catch {
       return [];
     }
@@ -188,7 +188,13 @@ function pick(events, { kind = 'all', text = '' } = {}) {
   const kinds = { joins: ['join', 'leave', 'refused'], staff: ['staff', 'launcher'], command: ['command', 'staff'] }[kind];
   const low = String(text).trim().toLowerCase();
   const fits = events.filter((one) => (!kinds || kinds.includes(one.kind)) && (!low || `${one.who} ${one.what || ''} ${one.detail || ''}`.toLowerCase().includes(low)))
-    .sort((a, b) => b.at - a.at);
+    .sort((a, b) => b.at - a.at)
+    .reduce((all, one) => { // the same thing again and again is one line
+      const last = all.at(-1);
+      if (last && one.detail && ['kind', 'who', 'what', 'detail'].every((key) => last[key] === one[key])) last.times = (last.times || 1) + 1;
+      else all.push({ ...one });
+      return all;
+    }, []);
   return { events: fits.slice(0, MAX_SHOWN), more: fits.length > MAX_SHOWN };
 }
 

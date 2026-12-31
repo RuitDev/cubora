@@ -53,13 +53,13 @@ public final class AuditCommand implements CommandExecutor {
         return true;
     }
 
-    /** The newest actions as JSON lines, for the launcher's history page (history.js). The first line says how many come. */
-    public static void sendAll(Plugin plugin, Database db, CommandSender to) {
-        Tasks.db(plugin, db, () -> new AuditLog(db).recent(null, AuditLog.MAX_ROWS), rows -> {
+    /** The newest actions after the one with this id, as JSON lines, for the launcher's history page (history.js). The first line says how many come. */
+    public static void sendAll(Plugin plugin, Database db, CommandSender to, long after) {
+        Tasks.db(plugin, db, () -> new AuditLog(db).recent(null, AuditLog.MAX_ROWS).stream().filter(e -> e.id() > after).toList(), rows -> {
             to.sendMessage("Cubora history: " + (rows == null ? 0 : rows.size()));
             if (rows == null) return;
             for (AuditLog.Entry e : rows) {
-                to.sendMessage("Cubora history entry: " + DataObject.empty().put("at", e.createdAt()).put("who", e.actor()).put("what", e.action())
+                to.sendMessage("Cubora history entry: " + DataObject.empty().put("id", e.id()).put("at", e.createdAt()).put("who", e.actor()).put("what", e.action())
                         .put("target", e.target()).put("detail", e.detail()));
             }
         });

@@ -1140,7 +1140,7 @@ public final class GameplayModule {
                 if (lagFinder == null) lagFinder = new LagFinder(plugin, worlds::displayName);
                 lagFinder.start(sender, args.length > 1 && args[1].equalsIgnoreCase("json"));
             } else if (args.length >= 1 && args[0].equalsIgnoreCase("history") && sender instanceof org.bukkit.command.ConsoleCommandSender) {
-                AuditCommand.sendAll(plugin, db, sender); // for the launcher; in the game it is /audit
+                AuditCommand.sendAll(plugin, db, sender, args.length > 1 && args[1].matches("\\d{1,18}") ? Long.parseLong(args[1]) : 0); // for the launcher; in the game it is /audit
             } else {
                 Msg.info(sender, "Usage: /cubora <reload|check|report|load|lag|about>");
             }

@@ -180,7 +180,7 @@ async function speak() {
 }
 
 window.cubora.on('state', (state) => {
-  const typing = document.activeElement?.closest?.('.settings, .setup') && ['text', 'number', 'password'].includes(document.activeElement.type);
+  const typing = document.activeElement?.closest?.('.settings, .setup, .file-page') && ['text', 'number', 'password'].includes(document.activeElement.type);
   const started = app.state?.server?.state !== 'running' && state.server?.state === 'running';
   const installing = app.state?.installing !== state.installing;
   const botCame = !app.state?.botOnline && state.botOnline;

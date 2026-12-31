@@ -12,6 +12,8 @@ const MAX_BYTES = 40 * 1024 * 1024; // of one log, unpacked
 const MAX_FOUND = 400;
 const DATED = /^(\d{4}-\d\d-\d\d)-\d+\.log(?:\.gz)?$/;
 const LEVEL = /^\[[^\]]*?\b(WARN|ERROR|FATAL)\]|^\[[^\]]+\] \[[^\]]+\/(WARN|ERROR|FATAL)\]/;
+/* What Cubora answers to the launcher. */
+const OURS = /\]: (?:\[Cubora\] )?Cubora (?:lag|load|load world|history|history entry): [{\d]/;
 const TRACE = /^\s+(?:at |\.\.\. \d+ more)|^Caused by: /;
 
 /** The logs, the newest first: { name, day, latest, changed, size }. */
@@ -55,7 +57,7 @@ async function search(serverDir, { text = '', only = 'all', log = null } = {}) {
     const all = await lines(serverDir, one);
     for (let at = all.length - 1; at >= 0; at--) {
       const line = all[at];
-      if (!line) continue;
+      if (!line || OURS.test(line)) continue;
       if (words.length) {
         const low = line.toLowerCase();
         if (!words.every((word) => low.includes(word))) continue;
@@ -90,7 +92,7 @@ async function problems(serverDir, files = 5) {
     for (let at = all.length - 1; at >= 0; at--) {
       if (!LEVEL.test(all[at])) continue;
       const key = alike(all[at]).slice(0, 200);
-      if (!key) continue;
+      if (!/\p{L}{3}/u.test(key)) continue; // only a line of stars
       const known = groups.get(key);
       if (known) known.count++;
       else groups.set(key, { text: all[at].slice(0, 500), level: level(all[at]), count: 1, log: one.name, line: at });

@@ -137,7 +137,7 @@ function filePage() {
     notice('ok', 'This is how it was. Press Save to go back to it.');
     render();
   };
-  return h(`section.settings${file.view === 'text' ? '.console' : ''}`,
+  return h(`section.file-page${file.view === 'text' ? '.console' : ''}`,
     h('div.head', h('div', h('button.link', { id: 'close-file', onclick: closeFile }, '← All files'), h('h1.file-name', raw(file.file.split('/').at(-1)))),
       h('div.row',
         isChanged() && h('span.help', 'Not saved yet'),

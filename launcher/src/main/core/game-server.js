@@ -2709,7 +2709,15 @@ class GameServer extends EventEmitter {
     this.needInstalled();
     const events = [...await history.fromLogs(this.store.serverDir), ...history.fromLauncher(this.store.data.root)];
     if (!this.loader && this.server.state === 'running') {
-      events.push(...history.fromCubora(await this.server.ask(['cubora history'], history.isHistoryLine, { idleMs: 300, firstMs: 3000 })));
+      // Only what is new, since every answer also goes into the log of the server.
+      const after = this.cuboraHistory?.at(-1)?.id || 0;
+      const fresh = history.fromCubora(await this.server.ask([`cubora history ${after}`], history.isHistoryLine, { idleMs: 300, firstMs: 3000 }));
+      const known = this.cuboraHistory || [];
+      const last = known.at(-1)?.id || 0; // two pages may have asked at once
+      this.cuboraHistory = [...known, ...fresh.filter((one) => one.id > last).sort((a, b) => a.id - b.id)];
+    }
+    if (this.cuboraHistory) {
+      events.push(...this.cuboraHistory.map(({ id, ...one }) => one));
     }
     return history.pick(events, wanted);
   }

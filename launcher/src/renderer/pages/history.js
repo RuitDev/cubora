@@ -30,7 +30,7 @@ function historyPage() {
     const who = one.kind === 'launcher' ? h('strong', one.who ? raw(one.who) : 'This computer') : h('strong', raw(one.who));
     const code = one.kind === 'staff' || one.kind === 'command';
     return [title, h('div.event', h('span.help', raw(clock(one.at))), one.kind === 'launcher' ? h('span.head-icon', { 'aria-hidden': 'true' }, '⚙') : playerHead(one.who),
-      h('div', who, ' ', h('span', one.kind === 'launcher' ? one.what : EVENT_WORDS[one.kind]), one.stayed > 0 && h('span.help', ` · was here for ${duration(one.stayed)}`),
+      h('div', who, ' ', h('span', one.kind === 'launcher' ? one.what : EVENT_WORDS[one.kind]), one.times > 1 && h('span.help', ` · ${one.times}×`), one.stayed > 0 && h('span.help', ` · was here for ${duration(one.stayed)}`),
         one.detail && (code ? h('code', raw(one.detail)) : h('p.help', raw(one.detail)))))];
   };
   return h('section', head('History', h('button', { id: 'history-refresh', onclick: readEvents }, 'Refresh')),

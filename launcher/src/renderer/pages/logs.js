@@ -17,7 +17,7 @@ async function helpMe(event) {
   const dialog = $('dialog');
   dialog.replaceChildren(h('h2', 'The report is copied'),
     h('p', 'Paste it on our Discord or on GitHub, or into an AI and ask what is wrong. Passwords, addresses and chat are left out. Player names are not, so read it first.'),
-    h('div.log.preview', { tabIndex: 0 }, raw(text)),
+    h('div.log.report-text', { tabIndex: 0 }, raw(text)),
     h('div.row.end', h('button', { onclick: () => act(null, () => call('saveReport')) }, 'Save as a file'), link('problems', 'Open GitHub'), link('community', 'Open Discord'),
       h('button.primary', { onclick: () => dialog.close() }, 'Done')));
   dialog.classList.add('wide');
@@ -87,7 +87,7 @@ function searchPanel() {
     found && (found.found.length ? h('div.log', { id: 'log-found', tabIndex: 0 }, found.found.map((one) => {
       const line = logLine(one.text);
       const key = `${one.log}:${one.line}`;
-      line.classList.add('found');
+      line.classList.add('hit');
       line.title = one.day || '';
       line.onclick = () => show(one);
       return [line, values.logPlace?.key === key && h('div.around', values.logPlace.lines.map(logLine))];
@@ -97,7 +97,7 @@ function searchPanel() {
 
 function logsPage() {
   const { problems } = app.values;
-  return h('section.settings', head('Problems and lag', h('button', { id: 'open-logs', onclick: (event) => act(event, () => call('openFolder', 'logs')) }, 'Open folder'),
+  return h('section', head('Problems and lag', h('button', { id: 'open-logs', onclick: (event) => act(event, () => call('openFolder', 'logs')) }, 'Open folder'),
     h('button.primary', { id: 'help-me', onclick: helpMe }, 'Report a problem')),
   !app.state.loader && lagPanel(),
   h('div.panel', h('h2', 'What went wrong lately', tip('Warnings and errors of the last five logs. The same ones are counted together.')),
