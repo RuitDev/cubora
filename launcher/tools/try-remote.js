@@ -68,9 +68,10 @@ async function lookForUpdate(answer) {
           console.log('The button works, but GitHub answers this address no more for now, so the update itself was not tried');
           return false;
         }
+        console.log(`GitHub answers this computer: ${status}`);
         await tap('Close');
       }
-      console.log(`Tapped at ${at}, and the answer did not come`);
+      console.log(`Tapped at ${at}, and the answer did not come`, adb('logcat', '-d').toString().split('\n').filter((line) => line.includes('No look for an update')).slice(-1)[0] || '');
       if (tries >= 3) throw error;
     }
   }

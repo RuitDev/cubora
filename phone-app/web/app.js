@@ -263,7 +263,7 @@ function newer(a, b) {
 /** The newest version with an app, when it is newer than this one; null when there is none. */
 async function newestApp() {
   const response = await fetch(LATEST, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
-  if (!response.ok) throw new Error('No answer');
+  if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
   const release = await response.json();
   const latest = String(release.tag_name).replace(/^v/, '');
   const numbered = /^\d+\.\d+\.\d+/.test(version);
@@ -310,7 +310,8 @@ async function lookForUpdate(found = null) {
     title.textContent = latest ? 'A new version is ready' : 'You have the newest app';
     text.textContent = latest ? `Version ${latest}${version ? `, you have ${version}` : ''}. Your servers and computers stay.` : 'Nothing to do.';
     go.hidden = !latest;
-  } catch {
+  } catch (error) {
+    console.warn(`No look for an update: ${error.message}`);
     title.textContent = 'Could not look just now';
     text.textContent = 'Check that the phone is online, and try again in a few minutes.';
   }
