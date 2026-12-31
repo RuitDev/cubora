@@ -50,6 +50,8 @@ public final class CrossWiring {
     public void start(GameplayModule gameplay, EventCommand events, LinkCommand link, String prefix,
                       java.util.function.Predicate<String> builtIn) {
         ctx.links.setPolicy(linkPolicy(ctx));
+        ctx.plugin.getServer().getPluginManager().registerEvents(new com.mcserver.discordbot.linking.LinkGate(ctx.links,
+                () -> ctx.running(CrossModules.ACCOUNTS) && ctx.game.settings().getBoolean("accounts.require-link"), ctx.jda), ctx.plugin);
         AccountStore accounts = new AccountStore(ctx.db);
         Cursors cursors = new Cursors(ctx.db);
 

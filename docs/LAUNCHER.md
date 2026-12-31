@@ -94,6 +94,15 @@ Then the address is on the Home page under **How to join**. Press it to copy it,
 - **How friends join** has the switch to close the server to the internet again, and the ways without playit.gg: on the same Wi-Fi, or through your router.
 - playit.gg belongs to someone else and has its own terms. As a guest there you can lose the address, so make it an account.
 
+## Web map
+
+Switch on **Web map** on the **Home** page and restart the server. A link appears there: whoever opens it sees your world as a map, with where the players are. It is off by default.
+
+- The map is drawn by [BlueMap](https://modrinth.com/plugin/bluemap), which downloads Minecraft's textures from Mojang (their EULA applies). Drawing takes some processor time and disk space.
+- The link goes through a Cloudflare quick tunnel: free, no account, no domain, no router settings. It is **a new link after every start**.
+- A world that you add later may not show up on the map by itself.
+- It needs a Paper server, so it is not there on a server with mods.
+
 ## Only playing
 
 You don't need a server for this. **I just want to play** on the first page, or **Play** in the menu:

@@ -306,6 +306,7 @@ class Launcher extends EventEmitter {
     this.friends.drop(server);
     server.store.set({ online: false, tunnel: null, bedrockTunnel: null, bedrockStale: server.store.data.bedrockStale || Boolean(server.store.data.bedrockTunnel) });
     this.servers.delete(server.id);
+    server.map?.stop();
     server.gameBot?.close().catch(() => {});
     server.gameBot = null;
   }
@@ -809,6 +810,7 @@ class Launcher extends EventEmitter {
     for (const server of this.servers.values()) {
       server.quitting = true;
       server.cancel();
+      server.map?.stop();
     }
     clearInterval(this.clock);
     this.visits.close();

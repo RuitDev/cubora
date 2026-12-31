@@ -24,6 +24,7 @@ function homePage() {
     waiting > waitingWorlds.length && features && server.state === 'stopped' && h('p.hint', `${waiting - waitingWorlds.length} ${waiting - waitingWorlds.length === 1 ? 'change is' : 'changes are'} waiting for the next start.`),
     homeTodo().map(([text, label, run]) => h('div.hint.line', h('span', text), h('button.small', { onclick: run }, label))),
     howToJoinPanel(),
+    webMapPanel(),
     statsPanel(),
     awayLine(),
     phoneCard(),
@@ -163,6 +164,30 @@ function howToJoinPanel() {
     !settled && h('div.join-status', friendsStatus()),
     h('div.line', h('span.help', allowed ? 'Only people you allow can join.' : 'Anyone who knows the address can join.'),
       h('button.link', { id: 'home-allow', onclick: () => go('players') }, allowed ? 'Allow a friend' : 'Let in only people you allow')));
+}
+
+/** A map of the world in the browser, see core/web-map.js. Off until switched on. */
+function webMapPanel() {
+  const { webMap, loader, server } = app.state;
+  if (loader || !webMap) return false;
+  const change = async (event) => {
+    const box = event.target;
+    const on = box.checked;
+    const yes = !on || await confirmFirst({
+      title: 'Switch the web map on?',
+      text: 'Anyone with the link can see the world and where the players are. The map is drawn by the free plugin BlueMap, which downloads Minecraft’s textures from Mojang (their EULA applies).',
+      yes: 'Switch it on',
+    });
+    if (!yes) box.checked = false;
+    else await act(null, () => call('setWebMap', on));
+  };
+  return h('div.panel', { id: 'web-map' },
+    h('label.line', h('span', h('strong', 'Web map'), tip('Your world as a map in any web browser. The link works while the server is on, and is a new one after every start.')),
+      toggle({ id: 'web-map-on', checked: webMap.on, label: 'Web map', disabled: Boolean(app.state.busy), onchange: change })),
+    webMap.restart && h('p.hint', 'Restart the server to get the map.'),
+    webMap.url && h('div.row', copyable(webMap.url), link('webMap', 'Open the map')),
+    webMap.on && !webMap.url && !webMap.restart && server.state === 'running' && h('p.hint', webMap.problem || 'Getting the link…'),
+    webMap.on && server.state !== 'running' && h('p.hint', 'The link appears when the server is on.'));
 }
 
 /** How the running server is doing, asked every few seconds while Home or Worlds shows. */
