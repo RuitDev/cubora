@@ -4,9 +4,9 @@ const zlib = require('node:zlib');
 
 const plain = (raw) => (raw[0] === 0x1f && raw[1] === 0x8b ? zlib.gunzipSync(raw) : raw);
 
-/** Reads Minecraft's NBT format, as in level.dat, into plain objects. 64-bit numbers become BigInt. */
-function read(raw) {
-  return walk(plain(raw), () => {});
+/** Reads Minecraft's NBT format, as in level.dat, into plain objects. 64-bit numbers become BigInt. `seen`: see walk(). */
+function read(raw, seen = () => {}) {
+  return walk(plain(raw), seen);
 }
 
 /** The same file without these entries of its "Data", such as the player of a singleplayer world. */

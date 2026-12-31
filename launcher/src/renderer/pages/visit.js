@@ -28,7 +28,7 @@ function visitPage() {
 
 function seenPanel(seen) {
   return h('div.panel', { id: 'seen' },
-    h('div.line', h('div.seen-name', seen.picture && h('img', { src: seen.picture, alt: '' }), h('div', h('h2', raw(seen.name)), h('p.help', raw(seen.address)))), copyable(seen.address)),
+    h('div.line', h('div.seen-name', seen.picture && h('img', { src: seen.picture, alt: '' }), h('div', h('h2', raw(seen.name)), h('p.help', raw(seen.address)))), h('div.row', !app.state.plays.some((one) => one.address === seen.address) && h('button', { id: 'seen-keep', onclick: (event) => act(event, async () => { await call('addPlay', seen.address); notice('ok', 'It is on your Play page now.'); }) }, 'Keep it on my Play page'), copyable(seen.address))),
     h('div.facts',
       h('span.help', 'Players'), h('span', seen.players === null ? 'Not shown' : `${seen.players} of ${seen.most ?? '?'}`),
       seen.who.length > 0 && [h('span.help', 'Playing now'), h('span', raw(seen.who.join(', ')))],

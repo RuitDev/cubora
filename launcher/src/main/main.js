@@ -25,7 +25,7 @@ const releases = require('./core/releases');
 const places = require('./core/places');
 const presence = require('./core/presence');
 const { Launcher } = require('./core/launcher');
-const { PhoneControl } = require('./core/phone');
+const { PhoneControl, picture } = require('./core/phone');
 const { VisitWindows } = require('./visit-window');
 const { Widget } = require('./widget-window');
 const { UserError } = network;
@@ -212,6 +212,8 @@ const forServer = {
 
 /** Where a world waits to be sent in: easy to find from a browser. */
 const sendFolder = () => path.join(app.getPath('downloads'), 'Cubora');
+/** Copies of singleplayer worlds. */
+const ownBackups = () => path.join(app.getPath('documents'), 'Cubora world backups');
 let lastPacked = null;
 async function packed(work) {
   const { file, name, size, small } = await work;
@@ -246,6 +248,36 @@ const actions = {
   requestAccess: (address, name) => launcher.visits.request(String(address), String(name)),
   openVisit: (id) => visitWindows.open(String(id)),
   forgetVisit: (id) => visitWindows.forget(String(id)),
+
+  addPlay: (address) => launcher.plays.add(String(address)),
+  removePlay: (id) => launcher.plays.remove(String(id)),
+  tellPlay: (id, on) => launcher.plays.setTell(String(id), on === true),
+  lookAtPlays: () => launcher.plays.round(),
+  copyPlay: (id) => clipboard.writeText(launcher.plays.link(String(id))),
+  playsForPhone: () => picture(launcher.plays.link()),
+  copyFriendsLink: () => clipboard.writeText(launcher.friendsLink(launcher.current)),
+  playToGame: (id) => launcher.addToGame(String(id)),
+  ownGame: () => launcher.ownGame(),
+  ownWorldForServer: (id) => launcher.ownWorldForServer(String(id)),
+  async backUpOwn(id) {
+    const { file, size } = await launcher.backUpOwn(String(id), ownBackups());
+    return { name: path.basename(file), size };
+  },
+  async openOwnBackups() {
+    fs.mkdirSync(ownBackups(), { recursive: true });
+    const problem = await shell.openPath(ownBackups());
+    if (problem) throw new UserError(problem);
+  },
+  async bringBackOwn() {
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: t('A copy of a world'), defaultPath: ownBackups(), properties: ['openFile'], filters: [{ name: 'World', extensions: ['zip', 'gz', 'tgz'] }] });
+    return canceled ? null : launcher.bringBackOwn(filePaths[0]);
+  },
+  async chooseGameFolder() {
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, { title: t('Folder of your Minecraft'), properties: ['openDirectory', 'showHiddenFiles'] });
+    if (canceled) return false;
+    launcher.setGameFolder(filePaths[0]);
+    return true;
+  },
 
   checkComputer: () => computer.check(),
   checkOtherComputer: (known) => computer.checkOther(known || {}),
@@ -540,6 +572,14 @@ function tellReady({ name }) {
   message.show();
 }
 
+/** Somebody came on a server the user plays on. */
+function tellCameOn({ name, who, players }) {
+  if (!Notification.isSupported()) return;
+  const message = new Notification({ title: name, body: who.length ? t(`${who.slice(0, 3).join(', ')} is playing.`) : t(players === 1 ? 'Somebody is playing.' : `${players} are playing.`) });
+  message.on('click', showWindow);
+  message.show();
+}
+
 /** The window frame, its own dialogs and the background follow the launcher's theme. */
 function applyTheme(id) {
   nativeTheme.themeSource = id === 'light' ? 'light' : 'dark';
@@ -581,6 +621,7 @@ function connect() {
     }
   });
   launcher.on('ready', tellReady);
+  launcher.on('came-on', tellCameOn);
   launcher.on('line', (line) => {
     if (!lines.length) setTimeout(() => { if (lines.length) send('lines', lines); lines = []; }, 80);
     lines.push(line);

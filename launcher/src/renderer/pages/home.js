@@ -138,6 +138,7 @@ function howToJoinPanel() {
       h('span', 'This computer'), copyable(`localhost${port}`)),
     !settled && h('div.join-status', friendsStatus()),
     h('div.line', h('span.help', allowed ? 'Only people you allow can join.' : 'Anyone who knows the address can join.'),
+      settled && copyLinkButton(),
       h('button.link', { id: 'home-allow', onclick: () => go('players') }, allowed ? 'Allow a friend' : 'Let in only people you allow')));
 }
 

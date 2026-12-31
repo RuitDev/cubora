@@ -3,7 +3,7 @@
 /* Before a server is open: the list to choose from, and the ways to get another one. */
 
 function serversPage() {
-  return h('section.servers', head('Your servers', h('button', { id: 'by-address', onclick: () => go('visit') }, 'Look at a server'), h('button.primary', { id: 'add', onclick: () => go('add') }, 'Add a server')),
+  return h('section.servers', head('Your servers', h('button', { id: 'to-play', onclick: () => go('play') }, 'Play'), h('button', { id: 'by-address', onclick: () => go('visit') }, 'Look at a server'), h('button.primary', { id: 'add', onclick: () => go('add') }, 'Add a server')),
     h('p.help', app.state.servers.length ? 'Choose the server you want to look after. Servers that are on keep running while you look at another one.' : 'There is no server in the list.'),
     // Those that are on come first.
     [...app.state.servers].sort((a, b) => (a.state === 'stopped' && !a.asleep) - (b.state === 'stopped' && !b.asleep)).map((one) => h('div.server-card', { className: `server-card ${stateClass(one)}` },
@@ -74,9 +74,10 @@ function addPage() {
   return h('section.welcome.start',
     h('img.start-banner', { src: 'banner.jpg', alt: '' }),
     h('h1', first ? 'Run your own Minecraft server with friends' : 'Add a server'),
+    h('button.choice.just-play', { id: 'choose-play', onclick: () => go('play') }, h('span.big-glyph', glyph('play')), h('span', h('strong', 'I just want to play'), h('span', 'See who is on your friends’ servers, and keep your own worlds safe. No server needed.'))),
     h('div.choices.two',
       way('choose-own', 'server', 'Run on my PC', 'A new server on this computer, free.', () => startSetup()),
-      way('choose-import', 'folder', 'I already have a server', 'Bring in its worlds and plugins.', () => go('bring')),
+      way('choose-import', 'folder', 'Move my server here', 'From Aternos, a hosting provider or this computer.', () => go('bring')),
       way('choose-friend', 'friends', 'From a friend', 'Copy their setup, or run one together.', () => go('friend')),
       way('choose-host', 'skyblock', 'Hosting provider', 'Your server runs somewhere else.', () => go('hosting'))),
     h('div.row', h('button.primary', { id: 'choose-computer', onclick: () => go('computer') }, 'Can my computer do it?'),

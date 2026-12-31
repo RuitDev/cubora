@@ -4,26 +4,47 @@
 
 const backToAdd = () => h('div.row', h('button', { id: 'back', onclick: () => go('add') }, 'Back'));
 
+/** Where servers come from: what to do there first, and what to choose here then. */
+const FROM = {
+  aternos: { name: 'Aternos', picture: 'worlds', text: 'You get the world, on a new server.', pick: 'file', steps: [
+    'Stop your server on aternos.org.',
+    'Open Worlds there, choose your world and press Download. You get a .zip file.',
+    'Choose that file here. Plugins are not in it: add them later on the Plugins page.',
+  ], note: 'If your Aternos server runs Paper or Spigot, the Nether and the End can be worlds of their own there. Download them too, unpack all of them into one folder, and choose that folder.' },
+  host: { name: 'Another hosting provider', picture: 'server', text: 'Worlds, plugins, players and settings.', pick: 'file', steps: [
+    'Stop the server in the panel of your provider.',
+    'Make a backup there and download it. Without backups, open the file manager, mark everything, choose Archive or Compress, and download that file.',
+    'Choose the file here.',
+  ] },
+  computer: { name: 'This computer', picture: 'folder', text: 'A server you started yourself.', pick: 'folder', steps: [
+    'Turn the old server off.',
+    'Choose its folder, the one with the file server.properties in it. It is copied, and the old one stays as it is.',
+  ] },
+  single: { name: 'A singleplayer world', picture: 'survival', text: 'Go on in it with friends.' },
+};
+
 function bringPage() {
   const { receiving } = app.state;
+  const from = FROM[app.values.bringFrom];
   const bring = (action) => async (event) => {
     const found = await act(event, () => call(action));
-    if (found) startSetup(found);
+    if (found?.world) startWithWorld(found.world);
+    else if (found) startSetup(found);
   };
-  return h('section.welcome',
-    h('h1', 'Where is your server?'),
-    h('div.choices',
-      h('button.choice', { id: 'bring-folder', disabled: receiving, onclick: bring('chooseServer') },
-        h('strong', 'In a folder'),
-        h('span', 'It is copied. The old one stays as it is.')),
-      h('button.choice', { id: 'bring-file', disabled: receiving, onclick: bring('chooseServerFile') },
-        h('strong', 'In one file'),
-        h('span', 'A .zip or .tar.gz, for example a backup.'))),
-    receiving ? h('div.row', h('span', 'Unpacking and looking at it…'), h('button', { id: 'cancel', onclick: () => call('cancel') }, 'Cancel')) : backToAdd(),
-    h('div.panel', h('h2', 'From a hosting provider'), h('ol.steps',
-      h('li', 'Stop the server in the panel of your provider.'),
-      h('li', 'Make a backup there and download it. Without backups, open the file manager, mark everything, choose Archive or Compress, and download that file.'),
-      h('li', 'Choose the file above. Worlds, plugins, players and settings come along.'))));
+  const button = (kind) => h(from.pick === kind ? 'button.primary.big' : 'button.big', { id: `bring-${kind}`, disabled: receiving, onclick: bring(kind === 'file' ? 'chooseServerFile' : 'chooseServer') }, kind === 'file' ? 'Choose the file' : 'Choose the folder');
+  return h('section.welcome.bring',
+    h('h1', 'Where is your server now?'),
+    h('div.choices', { role: 'radiogroup', 'aria-label': 'Where is your server now?' }, Object.entries(FROM).map(([id, one]) => h('button.choice', {
+      id: `from-${id}`, role: 'radio', 'aria-checked': String(one === from), disabled: receiving,
+      onclick: () => { app.values.bringFrom = id; render(); if (id === 'single') readOwnGame(); },
+    }, h('span.big-glyph', glyph(one.picture)), h('strong', one.name), h('span', one.text)))),
+    receiving && h('div.row', h('span', 'Unpacking and looking at it…'), h('button', { id: 'cancel', onclick: () => call('cancel') }, 'Cancel')),
+    from?.steps && h('div.panel', { id: 'bring-steps' }, h('ol.steps', from.steps.map((one) => h('li', one))),
+      from.note && h('p.help', from.note),
+      h('div.row', from.pick === 'file' ? [button('file'), button('folder')] : [button('folder'), button('file')]),
+      h('p.help', 'A file can be a .zip or .tar.gz. Your friends get a new address afterwards, under How friends join.')),
+    from === FROM.single && ownWorldsPanel(true),
+    backToAdd());
 }
 
 function friendPage() {

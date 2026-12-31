@@ -12,6 +12,7 @@ const drive = require('./drive');
 const gear = require('./gear');
 const hosts = require('./hosts');
 const importing = require('./importing');
+const ownGame = require('./own-game');
 const ownWorld = require('./own-world');
 const paper = require('./paper');
 const themes = require('./themes');
@@ -24,6 +25,7 @@ const setups = require('./setups');
 const turns = require('./turns');
 const worlds = require('./worlds');
 const { Friends } = require('./friends');
+const { Plays, linkTo } = require('./plays');
 const { Visits } = require('./visits');
 const { CLOCK_MS, GameServer, memoryLimits } = require('./game-server');
 const { Google } = require('./google');
@@ -44,6 +46,9 @@ const LIVE_KEYS = ['', 'F8', 'F9', 'CommandOrControl+Alt+L'];
 
 /** After this much time with friends the launcher asks, once, for a star. */
 const PLAYED_MS = 20 * 60_000;
+
+/** A world that lies loose in its file is called like the file. */
+const named = (world, folder, file) => (world.folder === folder ? { ...world, name: path.basename(file).replace(/\.(zip|tgz|tar\.gz|gz)$/i, '').slice(0, 32) || 'World' } : world);
 
 class Launcher extends EventEmitter {
   /**
@@ -70,6 +75,7 @@ class Launcher extends EventEmitter {
     this.visits = new Visits({
       store: this.store, protect: options.protect, reveal: options.reveal, changed: () => this.changed(), tell: (kind, text) => this.emit('notice', { kind, text }),
     });
+    this.plays = new Plays({ store: this.store, changed: () => this.changed(), cameOn: (one) => this.emit('came-on', one) });
     for (const record of this.store.records()) this.adopt(record);
     this.clock = setInterval(() => this.tick(), CLOCK_MS);
     this.clock.unref();
@@ -186,6 +192,7 @@ class Launcher extends EventEmitter {
       servers: this.installed().map((server) => server.summary()),
       removed: this.store.hidden().map((one) => ({ id: one.id, name: one.name, minecraft: one.paper?.version, root: one.root, there: fs.existsSync(one.root || '') })),
       visits: this.visits.snapshot(),
+      plays: this.plays.snapshot(),
       worldTypes: community.TYPES.map(({ id, name }) => ({ id, name })),
       thanks: Boolean(this.store.data.thanks?.open),
       installing: Boolean(this.installing),
@@ -364,9 +371,66 @@ class Launcher extends EventEmitter {
     return [...this.servers.values()].find((server) => server.store.data.root === root && !server.store.data.installed);
   }
 
-  inspect(folder) {
+  /** A whole server, or { world } when it is only a world: some hosts give nothing else. */
+  async inspect(folder) {
     if (this.installed().some((server) => [server.store.data.root, server.store.serverDir].includes(folder))) throw new UserError('This server is already in the launcher.');
+    if (typeof folder === 'string' && !(await archive.findServer(folder, 1).catch(() => null))) {
+      const world = await ownWorld.inspect(folder).catch(() => null);
+      if (world) return { world };
+    }
     return importing.inspect(folder);
+  }
+
+  // ---- the Minecraft somebody plays with -----------------------------------------------------------
+
+  get game() {
+    const { gameFolder } = this.store.data;
+    return gameFolder && ownGame.isGame(gameFolder) ? gameFolder : ownGame.usual();
+  }
+
+  /** Null for `worlds` when there is no Minecraft where it usually is. */
+  async ownGame() {
+    const { game } = this;
+    return { folder: game, worlds: ownGame.isGame(game) ? await ownGame.worlds(game) : null };
+  }
+
+  setGameFolder(folder) {
+    this.store.data.gameFolder = ownGame.check(folder);
+    this.store.save();
+  }
+
+  async backUpOwn(id, target) {
+    try {
+      return await ownGame.backUp(this.game, id, target, { onProgress: (done, total) => this.emit('progress', { step: 'copy', done, total }) });
+    } finally {
+      this.emit('progress', null);
+    }
+  }
+
+  async bringBackOwn(file) {
+    const { folder, name } = await this.unpackWorld(file);
+    return ownGame.putBack(this.game, folder, name);
+  }
+
+  async ownWorldForServer(id) {
+    const folder = await ownGame.worldFolder(this.game, id);
+    const { name } = (await ownGame.worlds(this.game)).find((one) => one.id === id) || {};
+    const world = await ownWorld.inspect(folder);
+    return { ...world, name: (name || world.name).slice(0, 32) };
+  }
+
+  addToGame(id) {
+    const one = this.plays.all.find((each) => each.id === id);
+    if (!one) throw new UserError('This server is not in the list any more.');
+    return ownGame.addServer(this.game, one);
+  }
+
+  /** A link that shows friends the open server, who is on and how to join. No secret is in it. */
+  friendsLink(server) {
+    const { address, bedrock } = this.friends.snapshot(server);
+    if (!address) throw new UserError('Get an address for your friends first.');
+    const phones = server.bedrock();
+    return linkTo([{ address, name: server.store.data.name, bedrock: phones.on && phones.online ? bedrock?.address : '' }]);
   }
 
   /** Unpacks a server that came as one file, from a hosting provider or another launcher, and looks at it. */
@@ -379,7 +443,14 @@ class Launcher extends EventEmitter {
       const folder = path.join(this.incoming, String(Date.now()));
       await archive.unpack(file, folder, { signal: this.receiving.signal, onProgress: (done, total) => this.emit('progress', { step: 'unpack', done, total }) });
       const from = await archive.findServer(folder);
-      if (!from) throw new UserError('There is no server in this file. It must have the file server.properties in it.');
+      if (!from) {
+        const world = await ownWorld.inspect(folder).catch((error) => { throw new UserError(`There is no whole server in this file (no server.properties), and no single world either. ${error.message}`); });
+        // Where unpacked worlds wait: the other place is emptied for the next server.
+        const place = path.join(this.options.dataDir, 'incoming-world');
+        await fs.promises.rm(place, { recursive: true, force: true });
+        await fs.promises.rename(folder, place);
+        return { world: { ...named(world, folder, file), folder: path.join(place, path.relative(folder, world.folder)) } };
+      }
       return { ...await importing.inspect(from), from };
     } catch (error) {
       await this.clearIncoming();
@@ -400,7 +471,7 @@ class Launcher extends EventEmitter {
       const incoming = path.join(this.options.dataDir, 'incoming-world');
       await fs.promises.rm(incoming, { recursive: true, force: true });
       await archive.unpack(file, incoming, { signal: this.receiving.signal, onProgress: (done, total) => this.emit('progress', { step: 'unpack', done, total }) });
-      return await ownWorld.inspect(incoming);
+      return named(await ownWorld.inspect(incoming), incoming, file);
     } finally {
       this.receiving = null;
       this.emit('progress', null);
@@ -618,6 +689,7 @@ class Launcher extends EventEmitter {
     }
     clearInterval(this.clock);
     this.visits.close();
+    this.plays.close();
     this.receiving?.abort();
     this.google.cancel();
     await Promise.all(this.running().map((server) => server.stop()));

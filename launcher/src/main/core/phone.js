@@ -540,7 +540,7 @@ class PhoneControl extends EventEmitter {
     const { opened } = this.launcher;
     const server = all.find((one) => one.id === id) || (all.length === 1 ? all[0] : id === undefined && all.includes(opened) ? opened : null);
     const everything = {
-      ...this.launcher.snapshot(server), canUpdate: false, google: null, visits: [], requests: [], thanks: false, computer: os.hostname(),
+      ...this.launcher.snapshot(server), canUpdate: false, google: null, visits: [], plays: [], requests: [], thanks: false, computer: os.hostname(),
       deckSteps: deck.STEPS.map((one) => ({ ...one, options: one.options && Object.entries(one.options) })), deckColours: deck.COLOURS, deckIcons: deck.ICONS, deckMax: deck.MAX_STEPS,
     };
     const helper = phone.role === 'helper';
@@ -650,4 +650,4 @@ function picture(text) {
   return `data:image/svg+xml;base64,${Buffer.from(code.createSvgTag({ cellSize: 4, margin: 16, scalable: true })).toString('base64')}`;
 }
 
-module.exports = { ALLOWED, HELPER, PhoneControl, isNear, open, seal };
+module.exports = { ALLOWED, HELPER, PhoneControl, isNear, open, picture, seal };

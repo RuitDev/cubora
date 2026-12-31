@@ -19,6 +19,7 @@ const TOUR = [
   ['backups', 'Make a copy of your worlds, or go back to an older one.'],
   ['settings', 'Name, players, memory, passwords and updates.'],
   ['developer', 'For people who build their own additions.'],
+  ['play', 'For playing elsewhere: who is on your friends’ servers, and copies of your own worlds.'],
   ['launcher', 'Language, theme and the colour of the buttons and icons.'],
   ['phone', 'Scan a code with your phone, then look after the server from the sofa. That is all!'],
 ];

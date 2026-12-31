@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Only for updating itself, see Updater.java. Android asks before anything is installed. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- No backup: the keys of the paired computers stay on this phone. -->
     <application
         android:label="Cubora"
@@ -26,7 +28,9 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="cubora" android:host="pair" />
+                <data android:scheme="cubora" android:host="play" />
             </intent-filter>
         </activity>
+        <receiver android:name=".Updater$Answer" android:exported="false" />
     </application>
 </manifest>
