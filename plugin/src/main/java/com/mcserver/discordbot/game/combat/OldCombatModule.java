@@ -31,6 +31,7 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
@@ -123,6 +124,10 @@ public final class OldCombatModule implements Listener {
 
     /** Also again and again: a player who respawns has a new body, and a world can be switched at any time. */
     private void arm(Player p) {
+        arm(p, p.getInventory().getItemInMainHand());
+    }
+
+    private void arm(Player p, ItemStack held) {
         if (!active.test(p)) {
             usual(p);
             return;
@@ -130,7 +135,12 @@ public final class OldCombatModule implements Listener {
         armed.add(p.getUniqueId());
         if (settings.getBoolean("oldcombat.no-offhand")) emptyOffhand(p);
         AttributeInstance speed = speed(p);
-        if (speed == null || speed.getValue() >= FASTER) return;
+        if (speed == null) return;
+        if (OldCombatRules.keepsPace(held == null ? "" : held.getType().name())) {
+            ServerCompat.removeModifier(speed, KEY);
+            return;
+        }
+        if (speed.getValue() >= FASTER) return;
         ServerCompat.removeModifier(speed, KEY);
         speed.addTransientModifier(ServerCompat.addition(KEY, ID, FASTER));
     }
@@ -173,6 +183,11 @@ public final class OldCombatModule implements Listener {
         arm(e.getPlayer());
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onHold(PlayerItemHeldEvent e) {
+        if (active.test(e.getPlayer())) arm(e.getPlayer(), e.getPlayer().getInventory().getItem(e.getNewSlot()));
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         usual(e.getPlayer());
@@ -199,7 +214,7 @@ public final class OldCombatModule implements Listener {
                     e.setDamage(e.getDamage() * OldCombatRules.times(weapon.getType().name()) + OldCombatRules.sharpness(level));
                 }
                 // Today a sprinting player never gets a critical hit; then they did.
-                if (p.isSprinting() && settings.getBoolean("oldcombat.crits") && falling(p)) e.setDamage(e.getDamage() * 1.5);
+                if (p.isSprinting() && settings.getBoolean("oldcombat.crits") && falling(p) && !OldCombatRules.keepsPace(weapon.getType().name())) e.setDamage(e.getDamage() * 1.5);
             }
         }
         if (e.getEntity() instanceof Player victim && on(victim, "sword-blocking") && blocking(victim)) e.setDamage(OldCombatRules.blocked(e.getDamage()));
@@ -219,7 +234,7 @@ public final class OldCombatModule implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onKnock(EntityDamageByEntityEvent e) {
         if (e.getCause() != EntityDamageEvent.DamageCause.ENTITY_ATTACK || !(e.getDamager() instanceof Player p) || !(e.getEntity() instanceof Player v)) return;
-        if (!on(p, "knockback") || v.getNoDamageTicks() > v.getMaximumNoDamageTicks() / 2) return;
+        if (!on(p, "knockback") || OldCombatRules.keepsPace(p.getInventory().getItemInMainHand().getType().name()) || v.getNoDamageTicks() > v.getMaximumNoDamageTicks() / 2) return;
         Enchantment knockback = Enchantment.getByKey(NamespacedKey.minecraft("knockback"));
         int extra = (knockback == null ? 0 : p.getInventory().getItemInMainHand().getEnchantmentLevel(knockback)) + (p.isSprinting() ? 1 : 0);
         Attribute resist = ServerCompat.attribute("knockback_resistance");

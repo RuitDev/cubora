@@ -13,7 +13,8 @@ async function press(event, ...request) {
 }
 
 /** What the owner of the server lets this phone do. The launcher checks it again. */
-const helper = () => app.state.phone.role === 'helper';
+const helper = () => app.state.phone.role !== 'all';
+const onlyHost = () => app.state.phone.role === 'host';
 
 /** A button of the grid. */
 function tile({ id, picture, name, note, colour = 'grey', disabled, onclick }) {
@@ -31,6 +32,7 @@ function deckTab() {
     disabled: !editing && !running() && !(server.state === 'stopped' && one.onServer),
     onclick: (event) => (editing ? editButton(one) : press(event, 'pressButton', one.id)),
   });
+  if (onlyHost()) return h('section', statusCard(), h('p.hint', 'You can switch this server on and off. Its owner can give you more rights.'));
   return h('section',
     statusCard(),
     h('div.head', h('h2', 'Actions'), !helper() && h('button.small', { id: 'edit-deck', 'aria-pressed': String(Boolean(editing)), onclick: () => { app.values.editing = !editing; render(); } }, icon(editing ? 'arrow-left' : 'pencil'), h('span', editing ? 'Done' : 'Edit'))),

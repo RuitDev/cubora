@@ -7,6 +7,7 @@
  * website of playit.gg, so the user copies the settings from there once.
  */
 
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const modrinth = require('./modrinth');
@@ -19,6 +20,8 @@ const PORT = 19132;
 /** Where playit.gg sends the game itself on this computer. Geyser wants another port than its Bedrock one. */
 const MEDIA_PORT = 19133;
 const NAMES = ['Geyser-Spigot', 'floodgate'];
+/** On modrinth.com, and what they call themselves. */
+const VIA = [['viaversion', 'ViaVersion'], ['viabackwards', 'ViaBackwards']];
 const CONFIG = path.join('plugins', 'Geyser-Spigot', 'config.yml');
 const ENDPOINT = /^https:\/\/([a-z0-9-]+\.)*playit\.gg\/?$/;
 
@@ -150,6 +153,15 @@ function configure(serverDir, online = null) {
   fs.renameSync(`${file}.tmp`, file);
 }
 
+/** Its lines in the console, which the launcher reads. Players still get their own language. */
+function speakEnglish(serverDir) {
+  const file = path.join(serverDir, CONFIG);
+  const text = readConfig(serverDir);
+  if (get(text, ['default-locale']) === 'en_us') return;
+  fs.writeFileSync(`${file}.tmp`, set(text, ['default-locale'], 'en_us'), { mode: 0o600 });
+  fs.renameSync(`${file}.tmp`, file);
+}
+
 /** The settings without the token, for a copy of the server that leaves this computer. */
 function withoutToken(text) {
   if (!get(text, ['bedrock', 'signaling', 'nxs', 'token'])) return null;
@@ -158,13 +170,11 @@ function withoutToken(text) {
 
 // ---- the programs --------------------------------------------------------------------------------------
 
-/** Downloads Geyser, Floodgate and, when Geyser speaks another Minecraft than the server, what bridges that. */
-async function fetchAll(minecraft, folder, options) {
+/** The newest Geyser and Floodgate, and when Geyser speaks another Minecraft than the server, what bridges that. */
+async function newest(minecraft) {
   const [geyser] = await getJson(`${sources.modrinth}/project/geyser/version?loaders=${encodeURIComponent('["paper"]')}`);
   const file = geyser?.files.find((one) => one.primary) || geyser?.files[0];
   if (!file) throw new UserError('Geyser can not be downloaded right now. Try again later.');
-  const geyserFile = path.join(folder, 'Geyser-Spigot.jar');
-  await download(file.url, geyserFile, { sha512: file.hashes.sha512, size: file.size, ...options });
 
   const floodgate = `${sources.geyser}/floodgate/versions`;
   const latest = await getJson(`${floodgate}/latest/builds/latest`);
@@ -172,16 +182,52 @@ async function fetchAll(minecraft, folder, options) {
   if (!spigot?.sha256 || !/^[\d.]+(-SNAPSHOT)?$/.test(latest.version) || !Number.isInteger(latest.build)) {
     throw new UserError('Floodgate can not be downloaded right now. Try again later.');
   }
-  const floodgateFile = path.join(folder, 'floodgate-spigot.jar');
-  await download(`${floodgate}/${latest.version}/builds/${latest.build}/downloads/spigot`, floodgateFile, { sha256: spigot.sha256, ...options });
 
   const speaks = geyser.game_versions.filter((one) => /^\d+(\.\d+)+$/.test(one)).sort(paper.compareVersions).at(-1);
   const gap = speaks ? paper.compareVersions(minecraft, speaks) : 0;
   const bridges = [];
-  for (const id of gap < 0 ? ['viaversion'] : gap > 0 ? ['viaversion', 'viabackwards'] : []) {
-    for (const one of await modrinth.fetchPlugin(id, minecraft, folder, options)) if (!bridges.includes(one)) bridges.push(one);
+  for (const [id, plugin] of gap < 0 ? [VIA[0]] : gap > 0 ? VIA : []) {
+    const found = await modrinth.newest(id, minecraft);
+    if (!found) throw new UserError(`There is no version of ${plugin} for Minecraft ${minecraft}.`);
+    bridges.push({ ...found, plugin });
   }
-  return [geyserFile, floodgateFile, ...bridges];
+  return [
+    { plugin: NAMES[0], file: 'Geyser-Spigot.jar', url: file.url, sha512: file.hashes.sha512, size: file.size },
+    { plugin: NAMES[1], file: 'floodgate-spigot.jar', url: `${floodgate}/${latest.version}/builds/${latest.build}/downloads/spigot`, sha256: spigot.sha256 },
+    ...bridges,
+  ];
 }
 
-module.exports = { CONFIG, MEDIA_PORT, NAMES, PORT, configure, fetchAll, get, isPasted, online, parsePasted, set, state, withoutToken };
+async function fetch(all, folder, options) {
+  const files = [];
+  for (const { file, url, sha512, sha256, size } of all) {
+    const target = path.join(folder, file);
+    await download(url, target, { ...(sha512 ? { sha512 } : { sha256 }), size, ...options });
+    files.push(target);
+  }
+  return files;
+}
+
+const fetchAll = async (minecraft, folder, options) => fetch(await newest(minecraft), folder, options);
+
+const hashOf = async (file, kind) => crypto.hash(kind, await fs.promises.readFile(file), 'hex');
+const number = (version) => /^\d+(\.\d+)*/.exec(version || '')?.[0] || '0';
+
+/** Downloads only those that are not the newest here. What bridges versions is never replaced by an older one. */
+async function fetchNewer(serverDir, minecraft, folder, options) {
+  const there = plugins.list(path.join(serverDir, 'plugins'), minecraft).filter((one) => one.on);
+  const wanted = [];
+  for (const one of await newest(minecraft)) {
+    const here = there.find((each) => each.name === one.plugin);
+    if (here && one.version) {
+      if (paper.compareVersions(number(one.version), number(here.version)) <= 0) continue;
+    } else if (here) {
+      const kind = one.sha512 ? 'sha512' : 'sha256';
+      if (await hashOf(path.join(serverDir, 'plugins', here.file), kind) === one[kind]) continue;
+    }
+    wanted.push(one);
+  }
+  return fetch(wanted, folder, options);
+}
+
+module.exports = { CONFIG, MEDIA_PORT, NAMES, PORT, configure, fetchAll, fetchNewer, get, isPasted, online, parsePasted, set, speakEnglish, state, withoutToken };

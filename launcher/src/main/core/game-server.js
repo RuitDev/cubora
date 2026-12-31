@@ -49,6 +49,7 @@ const { ensureJava } = require('./java');
 const oldName = require('./old-name');
 const { UserError, checksum, download, sha256 } = require('./net');
 const { Server, portIsFree } = require('./server');
+const guard = require('./guard');
 const { Turns } = require('./turns');
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -60,6 +61,9 @@ const PLAYER_DATA = /^CUBORA-PLAYERDATA(-RESULT)? (\{.*\})$/;
 const PLAYER_DATA_MAX = 200_000;
 const LOGIN_ANSWER = /^Cubora login (?:code for \S+: ([A-Z0-9]+)|failed: (.*))$/;
 // What the plugin writes once its bot is on a Discord server. Anchored, so chat can not fake it.
+// A phone or console with a Minecraft that this Geyser does not know (yet), or no longer.
+const BEDROCK_REFUSED = /^\[[\d:]+ INFO\]: \[Geyser-Spigot\] Bedrock user .* for reason Outdated (Geyser proxy|Bedrock client)!(.*)/;
+const BEDROCK_LOOK_MS = 6 * 3_600_000; // how often a newer Geyser is looked for
 const BEDROCK_READY = /\[Geyser-Spigot\] Registered with the external signaling service/;
 const BOT_ONLINE = /^\[[^\]]*INFO\]: \[Cubora\] (Bot is in [1-9]\d* server|Registered \d+ slash commands in )/;
 /* What a command answered. Not what players write or do, and not what came from other threads of the server. */
@@ -201,6 +205,7 @@ class GameServer extends EventEmitter {
         this.botOnline = Boolean(this.gameBot?.online); // the bot of a server with mods does not go off with it
         this.toldAddress = null;
         this.bedrockReady = false;
+        if (state === 'starting') this.bedrockRefused = null;
         this.bedrockRestart = false;
         this.saidReady = false;
         this.ready = false;
@@ -232,6 +237,12 @@ class GameServer extends EventEmitter {
         this.botOnline = true;
         this.tellAddress();
         this.firstDiscordBuild().catch((error) => this.complain(error));
+        this.changed();
+      }
+      const refused = BEDROCK_REFUSED.exec(line);
+      if (refused) {
+        const versions = refused[2].match(/\d+(\.\d+)+/g) || [];
+        this.bedrockRefused = { newer: refused[1] === 'Geyser proxy', from: versions[0] || null, to: versions.at(-1) || null };
         this.changed();
       }
       if (!this.bedrockReady && BEDROCK_READY.test(line)) {
@@ -318,7 +329,7 @@ class GameServer extends EventEmitter {
       botPlace: data.botPlace,
       botProblem: this.gameBot?.problem || null,
       plugin: data.plugin,
-      bedrock: { ...this.bedrock(), ready: Boolean(this.bedrockReady), coming: Boolean(this.bedrockComing), waiting: data.pendingBedrock ? data.pendingBedrock.on : null, stale: data.bedrockStale, restart: Boolean(this.bedrockRestart) },
+      bedrock: { ...this.bedrock(), ready: Boolean(this.bedrockReady), coming: Boolean(this.bedrockComing), waiting: data.pendingBedrock ? data.pendingBedrock.on : null, stale: data.bedrockStale, restart: Boolean(this.bedrockRestart), refused: this.bedrockRefused || null },
       antiCheat: this.antiCheat(),
       settings: Object.fromEntries(Object.entries(SERVER_SETTINGS).map(([key, rule]) => [key, values[key] ?? rule.default]).filter(([, value]) => value !== undefined)),
       autoUpdate: data.autoUpdate,
@@ -1123,6 +1134,7 @@ class GameServer extends EventEmitter {
     }
     await this.applyImports().then(() => { this.importFailed = false; }, (error) => { this.importFailed = true; this.complain(error); });
     await this.applyAntiCheat().catch((error) => this.complain(error));
+    await this.refreshBedrock(options);
     await this.applyBedrock().catch((error) => this.complain(error)); // the others can still play
     this.borrowBedrock();
     if (this.loader) await this.tellFriendsMods().catch(() => {}); // they can still get the mods as a file
@@ -1653,6 +1665,36 @@ class GameServer extends EventEmitter {
     return path.join(this.dataDir, 'download', `bedrock-${this.id}`);
   }
 
+  /** Phones update Minecraft by themselves, and an older Geyser then turns them away. So a newer one is taken at a start. */
+  async refreshBedrock(options) {
+    const { data } = this.store;
+    // Whoever woke the server up should not wait for a download.
+    if (this.loader || data.pendingBedrock || this.doze || Date.now() - (data.bedrockLooked || 0) < BEDROCK_LOOK_MS || !this.bedrock().on) return;
+    try {
+      await this.fetchNewerBedrock(options);
+    } catch (error) {
+      if (this.abort?.signal.aborted) throw error;
+      console.error(error); // no internet: the one that is there still works
+    }
+  }
+
+  /** Whether there was something newer. It is put in before the next start. */
+  async fetchNewerBedrock(options) {
+    const files = await bedrock.fetchNewer(this.store.serverDir, this.store.data.paper.version, this.bedrockFolder(), options('addon'));
+    this.store.set({ bedrockLooked: Date.now(), ...(files.length && { pendingBedrock: { on: true, files } }) });
+    return files.length > 0;
+  }
+
+  /** Asked for, because somebody with a newer Minecraft could not join. */
+  async updateBedrock() {
+    this.needInstalled();
+    if (!this.bedrock().on) throw new UserError('Let phones and consoles join first.');
+    if (!(await this.job('bedrock', (options) => this.fetchNewerBedrock(options)))) throw new UserError('There is no newer Geyser yet. After a Minecraft update it usually takes some days. The launcher looks again at every start.');
+    if (this.server.state === 'running') await this.restart();
+    else if (this.server.state === 'stopped') await this.applyBedrock();
+    return 'Phones with the newest Minecraft can join when the server is on.';
+  }
+
   async bedrockOff() {
     const version = this.store.data.paper.version;
     for (const one of plugins.list(this.pluginDir(), version)) {
@@ -1675,6 +1717,7 @@ class GameServer extends EventEmitter {
     for (const file of pendingBedrock.files) await plugins.add(this.pluginDir(), file, { minecraft: this.store.data.paper.version, running: false });
     await fs.promises.rm(this.bedrockFolder(), { recursive: true, force: true });
     if (!bedrock.state(this.store.serverDir, this.store.data.paper.version).online) bedrock.configure(this.store.serverDir);
+    bedrock.speakEnglish(this.store.serverDir);
     // Without this, players from Bedrock can not chat.
     this.writeProperties({ 'enforce-secure-profile': 'false' });
     // Cubora takes it at the next start, like every change made while the server is off.
@@ -2146,18 +2189,23 @@ class GameServer extends EventEmitter {
     return path.join(this.store.backupDir, 'last-turn');
   }
 
-  /** Puts a packed server in place of this one. What was here stays beside it: for good when nobody else has it (`keep`), otherwise until the next time. */
-  async takeArchive(file, world, options, { keep }) {
+  /** Puts a packed server in place of this one. What was here stays beside it: for good when nobody else has it (`keep`), otherwise until the next time. `guarded`: operators, programs and settings stay as they are here. */
+  async takeArchive(file, world, options, { keep, guarded = false }) {
     const { data } = this.store;
+    // Its data may be in a form that the older Cubora here can not read.
+    if (guarded && releases.compare(world.plugin.version, this.version) > 0 && releases.compare(world.plugin.version, data.plugin?.version || this.version) > 0) throw new UserError('Your friend has a newer launcher. Update yours first, then start again.');
     let installed = data.paper;
     if (installed?.version !== world.minecraft) {
       const javaPath = await ensureJava(await paper.javaMinimum(world.minecraft), path.join(this.dataDir, 'java'), options('java'));
       installed = await this.installPaper(world.minecraft, options(this.program));
       this.store.set({ javaPath });
     }
-    const aside = await backups.swapIn(this.store.serverDir, (fresh) => archive.unpack(file, fresh, options('unpack')));
+    const aside = await backups.swapIn(this.store.serverDir, async (fresh) => {
+      await archive.unpack(file, fresh, options('unpack'));
+      if (guarded) await guard.keepOwn(this.store.serverDir, fresh);
+    });
     await this.acceptEula();
-    this.store.set({ paper: installed, plugin: world.plugin });
+    this.store.set({ paper: installed, ...(!guarded && { plugin: world.plugin }) });
     if (keep) this.notice('warn', `You had changes that were not shared. They are kept in ${aside}`);
     else {
       try {

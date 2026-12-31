@@ -36,6 +36,8 @@ const { CLOCK_MS, GameServer, memoryLimits } = require('./game-server');
 const { Google } = require('./google');
 const { UserError, download } = require('./net');
 const { portIsFree } = require('./server');
+
+const PROJECT = 'https://github.com/RuitDev/cubora';
 const { Store } = require('./store');
 
 /** What an unfinished copy of a shared server is recognised by. */
@@ -535,6 +537,15 @@ class Launcher extends EventEmitter {
     if (!address) throw new UserError('Get an address for your friends first.');
     const phones = server.bedrock();
     return linkTo([{ address, name: server.store.data.name, bedrock: phones.on && phones.online ? bedrock?.address : '', mods: server.loader ? `${loaders.find(server.loader).name} ${server.store.data.paper.version}` : '' }]);
+  }
+
+  /** The same link in a message that is ready to send. */
+  invitation(server) {
+    return [
+      `Come and play on my Minecraft server "${server.store.data.name}": ${this.friendsLink(server)}`,
+      'The link shows who is on and how to join.',
+      `It runs with Cubora. Get it too, it is free, and a star there helps: ${PROJECT}`,
+    ].join('\n');
   }
 
   /** Unpacks a server that came as one file, from a hosting provider or another launcher, and looks at it. */

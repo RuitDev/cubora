@@ -12,6 +12,7 @@ const TOUR = [
   ['plugins', 'Add other plugins to the server, or switch them off.'],
   ['sounds', 'Be the pig: record the sounds of the game with your friends.'],
   ['discord', 'Optional: your own bot joins the game chat with Discord and can build your Discord server.'],
+  ['invite', 'Send friends one link to play, and choose who may switch the server on or help you.'],
   ['players', 'Who may join, who is an operator, and who is banned.'],
   ['join', 'Play together: get an address that works from anywhere.'],
   ['share', 'Let friends run the same server when you are away.'],
