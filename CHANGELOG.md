@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [1.0.0-beta.19] - 2027-01-01
+
+A fix for new worlds, on top of beta 18. Still a **beta**: keep backups.
+
+### Fixed
+- Making a new world could stop the server, most of all on a slower computer: looking for a nice place to start took minutes when that kind of land was far away. It takes seconds now, and gives up in time.
+
 ## [1.0.0-beta.18] - 2026-12-31
 
 Vanilla, Cubora or mods as the first choice, modpacks that friends get too, talking with whoever is near you, Lifesteal teams and your own recipes. Still a **beta**: keep backups.

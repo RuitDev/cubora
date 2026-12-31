@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Finds a new world a good place to begin: open, even ground in one of several kinds of land, by chance, and plains
@@ -30,7 +31,13 @@ public final class GoodStart {
     private static final int[][] WAYS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
     /** Villages stand at most one in 34 by 34 chunks, and the search counts such squares. */
     private static final int VILLAGE_SEARCH = 6;
-    private static final int PLAINS_SEARCH = 3000;
+    private static final int LAND_SEARCH = 3000;
+    private static final int LAND_STEP = 64;
+    /** Above the caves, which have biomes of their own. */
+    private static final int LAND_HEIGHT = 80;
+    /** The server stands still meanwhile, and stops itself after a minute. */
+    private static final long LAND_NANOS = TimeUnit.SECONDS.toNanos(3);
+    private static final long ALL_NANOS = TimeUnit.SECONDS.toNanos(12);
     /** From the middle of a village: outside its houses, but with them in sight. */
     private static final int BESIDE = 48;
     private static final int NEAR = 112;
@@ -85,22 +92,23 @@ public final class GoodStart {
 
     /** @param far whether the start may move to another part of the map */
     static void find(World w, boolean far) {
+        long until = System.nanoTime() + ALL_NANOS;
         Location start = w.getSpawnLocation();
         Location at = null;
         if (far) {
             Land land = any();
-            Location there = land.village() != null ? village(w, start, land.village()) : biome(w, start, biome(land.biome()));
-            if (there != null) at = even(w, there, land.village() != null ? BESIDE : 0, NEAR);
+            Location there = land.village() != null ? village(w, start, land.village()) : land(w, start, biome(land.biome()));
+            if (there != null) at = even(w, there, land.village() != null ? BESIDE : 0, NEAR, until);
         }
-        if (at == null && far) {
+        if (at == null && far && System.nanoTime() < until) {
             Location village = village(w, start, Structure.VILLAGE_PLAINS);
-            if (village != null) at = even(w, village, BESIDE, NEAR);
+            if (village != null) at = even(w, village, BESIDE, NEAR, until);
         }
-        if (at == null && far) {
-            Location plains = biome(w, start, Biome.PLAINS);
-            if (plains != null) at = even(w, plains, 0, OPEN_SEARCH);
+        if (at == null && far && System.nanoTime() < until) {
+            Location plains = land(w, start, Biome.PLAINS);
+            if (plains != null) at = even(w, plains, 0, OPEN_SEARCH, until);
         }
-        if (at == null) at = even(w, start, 0, OPEN_SEARCH);
+        if (at == null) at = even(w, start, 0, OPEN_SEARCH, until);
         if (at != null) w.setSpawnLocation(at);
     }
 
@@ -113,32 +121,33 @@ public final class GoodStart {
         }
     }
 
-    private static Location biome(World w, Location from, Biome kind) {
-        try {
-            return w.locateNearestBiome(from, kind, PLAINS_SEARCH);
-        } catch (LinkageError e) {
-            return newer(w, from, kind); // this way of asking is gone from newer versions
-        } catch (RuntimeException e) {
-            return null;
+    /**
+     * The nearest land of a kind. The server's own search looks at every eighth block at every height, which takes minutes
+     * for a rare land; this one looks at the surface, in rings, and gives up in time.
+     */
+    private static Location land(World w, Location from, Object kind) {
+        long until = System.nanoTime() + LAND_NANOS;
+        for (int far = 0; far <= LAND_SEARCH; far += LAND_STEP) {
+            for (int side = -far; side <= far; side += LAND_STEP) {
+                int[][] ring = {{side, -far}, {side, far}, {-far, side}, {far, side}};
+                for (int[] way : ring) {
+                    int x = from.getBlockX() + way[0];
+                    int z = from.getBlockZ() + way[1];
+                    if (kind.equals(w.getComputedBiome(x, LAND_HEIGHT, z))) return new Location(w, x, LAND_HEIGHT, z);
+                }
+                if (System.nanoTime() > until) return null;
+            }
         }
+        return null;
     }
 
-    /** The same question for Minecraft 1.21 and later, which the oldest version we build for does not know. */
-    private static Location newer(World w, Location from, Biome kind) {
-        try {
-            Object found = World.class.getMethod("locateNearestBiome", Location.class, int.class, Biome[].class).invoke(w, from, PLAINS_SEARCH, new Biome[] {kind});
-            return found == null ? null : (Location) Class.forName("org.bukkit.util.BiomeSearchResult").getMethod("getLocation").invoke(found);
-        } catch (ReflectiveOperationException | LinkageError e) {
-            return null;
-        }
-    }
-
-    /** The most even place between two distances of a point, the nearer the better; null when there is only sea. */
-    private static Location even(World w, Location at, int from, int to) {
+    /** The most even place between two distances of a point, the nearer the better; null when there is only sea or no time left. */
+    private static Location even(World w, Location at, int from, int to, long until) {
         Location best = null;
         int least = Integer.MAX_VALUE;
         for (int far = from; far <= to && least > EVEN; far += far < 60 ? 12 : 30) {
             for (int[] way : WAYS) {
+                if (System.nanoTime() > until) return best;
                 Location there = ground(w, at.getBlockX() + way[0] * far, at.getBlockZ() + way[1] * far);
                 int rough = there == null ? Integer.MAX_VALUE : rough(w, there);
                 if (rough >= least) continue;
