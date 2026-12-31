@@ -38,13 +38,13 @@ async function checkForUpdates(event) {
   if (!done) return;
   app.state = await call('state');
   const { updates } = app.state;
-  const news = [updates.launcher && `the launcher ${updates.launcher.version}`, updates.plugin && `Cubora ${updates.plugin}`, updates.build && `Paper build ${updates.build}`].filter(Boolean);
+  const news = [updates.launcher && `the launcher ${updates.launcher.version}`, updates.plugin && `Cubora ${updates.plugin}`, updates.build && `${app.state.loader?.name || 'Paper'} build ${updates.build}`].filter(Boolean);
   tell(news.length ? `New: ${news.join(', ')}.` : 'Everything is up to date.');
   render();
 }
 
 function updatesPanels() {
-  const { updates, paper, plugin, version, server, busy, autoUpdate, canUpdate } = app.state;
+  const { updates, paper, plugin, version, server, busy, autoUpdate, canUpdate, loader } = app.state;
   const off = server.state === 'stopped' && !busy;
   const update = (text, question, action, ...args) => h('button.primary', {
     disabled: !off, title: off ? '' : 'Stop the server first',
@@ -57,14 +57,14 @@ function updatesPanels() {
   const chosen = newer.includes(app.values.upgrade) ? app.values.upgrade : newer[0];
   return [h('header.head', h('h2', 'Updates'), h('button', { id: 'check', disabled: Boolean(busy), onclick: checkForUpdates }, 'Check now')),
     !off && h('p.hint', 'Stop the server to install updates.'),
-    h('div.panel.line', h('div', h('h2', 'Cubora'), h('p.help', `Installed: ${plugin.version}`)),
+    !loader && h('div.panel.line', h('div', h('h2', 'Cubora'), h('p.help', `Installed: ${plugin.version}`)),
       updates && (updates.plugin ? update(`Update to ${updates.plugin}`, null, 'updatePlugin') : h('span.good', 'Up to date'))),
-    h('div.panel.line', h('div', h('h2', `Paper for Minecraft ${paper.version}`), h('p.help', `Installed: build ${paper.build}`)),
+    h('div.panel.line', h('div', h('h2', `${loader?.name || 'Paper'} for Minecraft ${paper.version}`), h('p.help', `Installed: build ${paper.build}`)),
       updates && (updates.build ? update(`Update to build ${updates.build}`, null, 'updatePaper', paper.version) : h('span.good', 'Up to date'))),
     newer.length > 0 && h('div.panel.line', h('div', h('h2', 'Newer Minecraft version'), h('p.help', 'The world can not go back, except from a backup.')),
       h('div.row', select({ id: 'upgrade', value: chosen, options: newer, onchange: (e) => { app.values.upgrade = e.target.value; render(); } }),
         update('Upgrade', { title: `Upgrade to Minecraft ${chosen}?`, text: 'A backup is made first. After the upgrade everyone needs the new version to join, and your other plugins must support it.', yes: 'Upgrade' }, 'updatePaper', chosen))),
-    h('div.panel.line', h('div', h('h2', 'Update Minecraft by itself', tip('A newer Minecraft is installed at the next start, after a backup. Everyone then needs the new version to join, and your other plugins must support it.')),
+    !loader && h('div.panel.line', h('div', h('h2', 'Update Minecraft by itself', tip('A newer Minecraft is installed at the next start, after a backup. Everyone then needs the new version to join, and your other plugins must support it.')),
       h('p.help', 'The world can not go back, except from a backup.')),
       toggle({ id: 'auto-update', checked: autoUpdate, label: 'Update Minecraft by itself', onchange: (e) => act(null, () => call('saveSettings', { autoUpdate: e.target.checked })) })),
     !app.phone && h('div.panel.line', h('div', h('h2', 'This launcher'), h('p.help', `Installed: ${version}`)),

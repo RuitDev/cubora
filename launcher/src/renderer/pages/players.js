@@ -89,6 +89,7 @@ function savedKitsPanel(names) {
 
 function playersPage() {
   const { server, whitelist, operators, banned, everyone, settings } = app.state;
+  const { loader } = app.state;
   const closed = settings['white-list'] === 'true';
   const has = (list, name) => list.some((one) => one.toLowerCase() === name.toLowerCase());
   const run = async (event, action, name) => {
@@ -140,7 +141,7 @@ function playersPage() {
     });
   };
   const ordered = [...everyone].sort((a, b) => online.has(b.toLowerCase()) - online.has(a.toLowerCase()));
-  return h('section', head('Players', !app.phone && server.state === 'running' && server.players.length > 0 && h('button', { id: 'open-shout', onclick: () => { go('sounds'); $('live')?.scrollIntoView({ block: 'center' }); } }, 'Say something to them')),
+  return h('section', head('Players', !app.phone && !loader && server.state === 'running' && server.players.length > 0 && h('button', { id: 'open-shout', onclick: () => { go('sounds'); $('live')?.scrollIntoView({ block: 'center' }); } }, 'Say something to them')),
     !app.phone && app.state.requests.length > 0 && requestsPanel(),
     h('div.panel', h('div.line', h('div', h('h2', 'Only people I allow can join', tip('Operators can always join.')), !closed && h('p.help.bad', 'Anyone who knows the address can join now.')),
       toggle({ id: 'whitelist-on', checked: closed, label: 'Only allowed people can join',
@@ -149,6 +150,6 @@ function playersPage() {
     passwords && h('p.hint', 'Operators need a password code for their first login. So does anyone who forgot their password.', server.state !== 'running' && ' Start the server to make one.'),
     h('div.panel', ordered.length ? h('ul.people', ordered.map(row)) : h('p.help', 'Nobody yet.')),
     trollPanel(),
-    !app.phone && savedKitsPanel(ordered),
-    !app.phone && !app.state.requests.length && requestsPanel());
+    !app.phone && !loader && savedKitsPanel(ordered),
+    !app.phone && !loader && !app.state.requests.length && requestsPanel());
 }

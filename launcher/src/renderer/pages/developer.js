@@ -15,7 +15,7 @@ function problemLines() {
   return app.lines.filter((line) => ['warn', 'error'].includes(logLine(line).className)).slice(-60);
 }
 
-const VERSIONS = ['Minecraft', 'Paper build', 'Java', 'Cubora plugin', 'Launcher'];
+const VERSIONS = ['Minecraft', 'Paper build', 'Fabric', 'NeoForge', 'Forge', 'Java', 'Cubora plugin', 'Launcher'];
 
 const facts = (entries) => h('div.facts', entries.flatMap(([name, value]) => [h('span.help', name), h('code', value)]));
 
@@ -37,7 +37,7 @@ function developerPage() {
       h('p.help', 'Player names stay in the report, so read it before you post it.'),
       h('div.row', h('button.primary', { id: 'copy-report', onclick: copyReport }, 'Copy a problem report'), link('problems', 'Report a problem on GitHub'), link('community', 'Ask on our Discord'))),
     h('div.panel', h('h2', 'Folders', tip('Change files while the server is off, or restart it afterwards.')),
-      h('div.row', folder('server', 'Server folder'), folder('plugins', 'Plugins folder'), folder('logs', 'Logs'), folder('cubora', 'Cubora settings (config.yml)'))),
+      h('div.row', folder('server', 'Server folder'), folder('plugins', withMods() ? 'Mods folder' : 'Plugins folder'), folder('logs', 'Logs'), !withMods() && folder('cubora', 'Cubora settings (config.yml)'))),
     pluginDrop(),
     h('div.panel', h('h2', 'Warnings and errors'),
       problems.length ? h('div.log', { tabIndex: 0 }, problems.map(logLine)) : h('p.help', 'None since the server was last started.')),

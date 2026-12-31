@@ -18,8 +18,10 @@ const heads = require('./heads');
 const report = require('./report');
 const importing = require('./importing');
 const load = require('./load');
+const loaders = require('./loaders');
 const memoryTable = require('./memory-table');
 const kit = require('./kit');
+const mods = require('./mods');
 const modrinth = require('./modrinth');
 const ownWorld = require('./own-world');
 const paper = require('./paper');
@@ -236,6 +238,22 @@ class GameServer extends EventEmitter {
     return this.store.data.id;
   }
 
+  /** Fabric, NeoForge or Forge, or null: then it is Paper with Cubora. */
+  get loader() {
+    return this.store.data.loader;
+  }
+
+  /** What the progress calls downloading it. */
+  get program() {
+    return this.loader ? 'loader' : 'paper';
+  }
+
+  /** For everything that Cubora or another plugin does. */
+  needCubora() {
+    this.needInstalled();
+    if (this.loader) throw new UserError('Cubora features do not work on a server with mods.');
+  }
+
   // ---- what the window sees ------------------------------------------------------------------------
 
   changed() {
@@ -254,7 +272,7 @@ class GameServer extends EventEmitter {
   summary() {
     const { data } = this.store;
     return {
-      id: data.id, name: data.name, root: data.root, minecraft: data.paper?.version, state: this.server.state, asleep: this.asleep,
+      id: data.id, name: data.name, root: data.root, minecraft: data.paper?.version, loader: data.loader ? loaders.find(data.loader).name : null, state: this.server.state, asleep: this.asleep,
       ready: Boolean(this.ready), players: this.server.players.size, busy: this.busy,
     };
   }
@@ -275,12 +293,13 @@ class GameServer extends EventEmitter {
         stuck: this.server.stuck,
         ready: Boolean(this.ready), // players can really join
         expectedMs: this.expectedMs || null, // from the start until then
-        first: !data.features,
+        first: data.loader ? !data.startMs : !data.features,
         startedAt: this.server.startedAt,
         players: [...this.server.players.values()],
       },
       updates: this.updates,
       paper: { version: data.paper.version, build: data.paper.build, java: data.paper.javaMinimum },
+      loader: data.loader ? { id: data.loader, name: loaders.find(data.loader).name } : null,
       plugin: data.plugin,
       bedrock: { ...this.bedrock(), ready: Boolean(this.bedrockReady), coming: Boolean(this.bedrockComing), waiting: data.pendingBedrock ? data.pendingBedrock.on : null, stale: data.bedrockStale, restart: Boolean(this.bedrockRestart) },
       antiCheat: this.antiCheat(),
@@ -570,7 +589,7 @@ class GameServer extends EventEmitter {
 
   /** Makes a world now, or at the next start when the server is off. The first one brings the lobby. */
   async createWorld(kind, name, twists, features, from = null) {
-    this.needInstalled();
+    this.needCubora();
     // A world of one's own takes the place of an ordinary one that Cubora makes first.
     const wanted = worlds.check({ kind: from ? 'survival' : kind, name, twists, features });
     const taken = [...worlds.RESERVED, ...this.store.data.pendingWorlds.map((one) => one.id), ...(this.store.data.worlds?.list || []).map((one) => one.id)];
@@ -875,12 +894,18 @@ class GameServer extends EventEmitter {
   // ---- setup ---------------------------------------------------------------------------------------
 
   /** Checks what the setup asked for, before anything is written. */
-  plan({ root, version, name, worlds: wanted, features: chosen, memoryMb, maxPlayers, difficulty, whitelist, owner, eula, from, setup, moderation, closeMain, noLobby, mainName, language, onlineMode, passwordLogin, bedrock: phones, antiCheat, world, rules, plotLimit, seed }) {
+  plan({ root, version, name, worlds: wanted, features: chosen, memoryMb, maxPlayers, difficulty, whitelist, owner, eula, from, setup, moderation, closeMain, noLobby, mainName, language, onlineMode, passwordLogin, bedrock: phones, antiCheat, world, rules, plotLimit, seed, loader, mods: modFiles }) {
     if (eula !== true) throw new UserError('Minecraft servers can only run once you agree to the Minecraft EULA.');
     if (typeof root !== 'string' || !path.isAbsolute(root)) throw new UserError('Choose a folder for the server.');
     const player = String(owner || '').trim();
     if (player && !PLAYER.test(player)) throw new UserError('That is not a Minecraft name.');
     const label = cleanLabel(name) || 'Minecraft server';
+    // Nothing of Cubora runs there, so nothing of it may wait for the first start.
+    if (loader) {
+      loaders.find(loader);
+      if (from || setup) throw new UserError('Set this server up without mods.');
+      [wanted, chosen, moderation, closeMain, language, passwordLogin, phones, antiCheat, rules] = [];
+    }
     // A server that is brought in keeps its own settings.
     const theirs = setup && !from ? setups.check(setup) : null;
     const settings = from ? {} : this.checkSettings({ ...theirs?.server, motd: label, 'max-players': maxPlayers, difficulty, 'white-list': whitelist });
@@ -908,14 +933,14 @@ class GameServer extends EventEmitter {
     if (pendingWorlds.some((one) => one.kind === 'plots') && Number.isInteger(plotLimit) && plotLimit >= 0 && plotLimit <= 10_000) pending.pendingSettings['plots.limit'] = String(plotLimit);
     if (!from && !theirs && !world && worlds.cleanSeed(seed)) settings['level-seed'] = worlds.cleanSeed(seed);
     // Whoever makes the server is shown as its owner where ranks are on.
-    if (player) pending.pendingSettings['groups.owner'] = player;
+    if (player && !loader) pending.pendingSettings['groups.owner'] = player;
     // Without Survival the first world is closed, once there is another world to arrive in.
     pending.pendingCloseMain = !theirs && !from && closeMain === true && pendingWorlds.length > 0;
     pending.pendingNoLobby = pending.pendingCloseMain && noLobby === true && pendingWorlds.length === 1 && !pending.pendingGames;
     pending.pendingMainName = !theirs && !from && !pending.pendingCloseMain && pendingWorlds.length && String(mainName || '').trim() ? worlds.cleanName(mainName) : null;
     if (from && version && !/^\d+(\.\d+)+$/.test(version)) throw new UserError('Choose a Minecraft version.');
     return {
-      root, version, from: from || null, name: label, settings, memoryMb: this.checkMemory(memoryMb), ...pending,
+      root, version, loader: loader || null, mods: loader ? (modFiles || []).map(String) : [], from: from || null, name: label, settings, memoryMb: this.checkMemory(memoryMb), ...pending,
       owner: player || null, bedrock: phones === true && !from, antiCheat: antiCheat === true && !from, world: world || null,
       pendingCommands: player ? [`whitelist add ${player}`, `op ${player}`] : [],
     };
@@ -935,20 +960,21 @@ class GameServer extends EventEmitter {
         throw new UserError(`This server was last used with Minecraft ${found.version}. Its worlds can not go back to an older version.`);
       }
       try {
-        await fs.promises.mkdir(path.join(serverDir, 'plugins'), { recursive: true });
+        await fs.promises.mkdir(path.join(serverDir, plan.loader ? 'mods' : 'plugins'), { recursive: true });
       } catch (error) {
         throw new UserError('The launcher may not write to this folder. Choose another one.', { cause: error });
       }
-      this.store.set({ root, from, name: plan.name });
+      this.store.set({ root, from, name: plan.name, loader: plan.loader });
       const own = plan.world ? await ownWorld.inspect(plan.world) : null;
       if (own) this.checkWorldVersion(own.version, version);
       if (found) await importing.copy(from, serverDir, options('copy'));
       if (own) await ownWorld.copy(own.folder, path.join(serverDir, 'world'), options('copy'));
-      const minimum = await paper.javaMinimum(version);
+      const minimum = await this.javaMinimum(version);
       const javaPath = await ensureJava(minimum, path.join(this.dataDir, 'java'), options('java'));
-      const installed = await this.installPaper(version, options('paper'), serverDir);
-      this.emit('progress', { step: 'plugin', done: 0, total: 0 });
-      const plugin = await this.placeBundledPlugin();
+      this.store.set({ javaPath });
+      const installed = await this.installPaper(version, options(this.program));
+      this.emit('progress', { step: plan.loader ? 'mods' : 'plugin', done: 0, total: 0 });
+      const plugin = plan.loader ? null : await this.placeBundledPlugin();
       // The address and port a hosting provider gave do not exist on this computer.
       properties.write(this.file('server.properties'), found ? { 'server-ip': '', 'server-port': '25565' } : settings);
       await this.acceptEula();
@@ -957,9 +983,10 @@ class GameServer extends EventEmitter {
       this.store.set({
         installed: true, paper: installed, plugin, javaPath, memoryMb: plan.memoryMb, owner: plan.owner,
         // Cubora's own choices stay when the server already had it.
-        pendingProfile: found?.hasCubora ? null : VANILLA,
+        pendingProfile: found?.hasCubora || plan.loader ? null : VANILLA,
         pendingSettings: plan.pendingSettings, pendingWorlds: plan.pendingWorlds, pendingInWorlds: plan.pendingInWorlds, pendingCommands: plan.pendingCommands, pendingGames: plan.pendingGames, pendingArenas: plan.pendingArenas || '', pendingCloseMain: plan.pendingCloseMain, pendingNoLobby: plan.pendingNoLobby, pendingMainName: plan.pendingMainName,
       });
+      if (plan.loader) await this.placePlugins(plan.mods);
       if (plan.antiCheat) await this.addAntiCheat(version, options('anticheat'));
       if (plan.bedrock) {
         // The server is installed either way; phones can be switched on later on the Home page.
@@ -987,8 +1014,14 @@ class GameServer extends EventEmitter {
     }
   }
 
-  /** Paper from the launcher's own store of downloads, which all servers share. */
-  installPaper(version, options, serverDir = this.store.serverDir) {
+  javaMinimum(version) {
+    return this.loader ? loaders.javaMinimum(version) : paper.javaMinimum(version);
+  }
+
+  /** The program that runs Minecraft: Paper, or what this server has for its mods. From the launcher's own store of downloads, which all servers share. `build` is for mods, which can depend on it. */
+  installPaper(version, options, build = null) {
+    const { serverDir } = this.store;
+    if (this.loader) return loaders.install(this.loader, version, serverDir, { ...options, build, java: this.store.data.javaPath, cache: path.join(this.dataDir, 'cache', 'loaders') });
     return paper.installPaper(version, serverDir, { ...options, cache: path.join(this.dataDir, 'cache', 'paper') });
   }
 
@@ -1050,14 +1083,16 @@ class GameServer extends EventEmitter {
 
   async launch(update, options) {
     const { data } = this.store;
-    if (update && data.autoUpdate) await this.autoUpdate(options);
+    if (update && data.autoUpdate && !this.loader) await this.autoUpdate(options);
     // Both are quick when nothing is missing, and repair the server when something was deleted.
     const javaPath = await ensureJava(this.store.data.paper.javaMinimum, path.join(this.dataDir, 'java'), options('java'));
     if (javaPath !== data.javaPath) this.store.set({ javaPath });
-    if (!fs.existsSync(this.file(data.paper.jar))) this.store.set({ paper: await this.installPaper(data.paper.version, options('paper')) });
-    if (!fs.existsSync(this.file('plugins', 'cubora.jar')) || fs.existsSync(this.file(oldName.JAR))) this.store.set({ plugin: await this.placeBundledPlugin() });
+    if (this.loader) {
+      if (!loaders.isThere(data.paper, this.store.serverDir)) this.store.set({ paper: await this.installPaper(data.paper.version, options(this.program), data.paper.build) });
+    } else if (!fs.existsSync(this.file(data.paper.jar))) this.store.set({ paper: await this.installPaper(data.paper.version, options(this.program)) });
+    if (!this.loader && (!fs.existsSync(this.file('plugins', 'cubora.jar')) || fs.existsSync(this.file(oldName.JAR)))) this.store.set({ plugin: await this.placeBundledPlugin() });
     // A newer launcher brings a newer Cubora. Worlds, settings and players stay; a copy is made first all the same.
-    if (releases.compare(this.version, this.store.data.plugin.version) > 0) await this.bringPluginAlong().catch((error) => this.complain(error));
+    if (!this.loader && releases.compare(this.version, this.store.data.plugin.version) > 0) await this.bringPluginAlong().catch((error) => this.complain(error));
     if (data.dailyBackup && this.hasWorld() && !this.doze) { // whoever waits at the door should not wait for a backup
       const last = backups.list(this.store.backupDir).find((one) => one.kind === 'automatic');
       if (!last || Date.now() - last.created > DAY) {
@@ -1085,7 +1120,7 @@ class GameServer extends EventEmitter {
     return [
       `-Xms${Math.min(1024, memoryMb)}M`, `-Xmx${memoryMb}M`, ...paper.safeFlags(installed.flags),
       '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dterminal.jline=false', '-Dterminal.ansi=false',
-      '-jar', installed.jar, '--nogui',
+      ...(installed.launch || ['-jar', installed.jar]), '--nogui',
     ];
   }
 
@@ -1108,6 +1143,7 @@ class GameServer extends EventEmitter {
 
   /** Why this server can not sleep, or null. Nobody may be locked out by it. */
   whyNoSleep() {
+    if (this.loader) return 'mods'; // their games ask the server for its mods while joining
     if (this.store.data.shared) return 'shared';
     if (this.store.data.installed && this.bedrock().on) return 'bedrock'; // they come another way, which only the server itself can answer
     return null;
@@ -1226,6 +1262,11 @@ class GameServer extends EventEmitter {
   async afterStart() {
     const { data } = this.store;
     const { pendingProfile, pendingSettings, pendingCommands } = data;
+    if (this.loader) {
+      for (const command of pendingCommands) this.server.command(command);
+      this.store.set({ pendingCommands: [] });
+      return;
+    }
     if (data.takesRequests) this.openForRequests();
     if (pendingProfile) {
       // The first line only shows the plan; Cubora applies what it showed last.
@@ -1257,6 +1298,10 @@ class GameServer extends EventEmitter {
   /** How long until players can join, from the last time or else a guess. */
   guessStart() {
     const { startMs, features: known, pendingWorlds, pendingGames } = this.store.data;
+    if (this.loader) {
+      this.plainStart = true;
+      return startMs || FIRST_START_MS;
+    }
     this.plainStart = Boolean(known) && !pendingWorlds.length && !pendingGames;
     return (startMs || (known ? START_MS : FIRST_START_MS)) + (pendingWorlds.length + (pendingGames ? 1 : 0)) * WORLD_MS;
   }
@@ -1274,6 +1319,7 @@ class GameServer extends EventEmitter {
     const { startedAt } = this.server;
     const same = () => this.server.state === 'running' && this.server.startedAt === startedAt;
     if (!same()) return;
+    if (this.loader) this.saidReady = true; // there is nobody to say it
     if (!this.saidReady) {
       await new Promise((resolve) => {
         const timer = setTimeout(finish, this.readyWait ?? (this.store.data.plugin?.version === this.version ? READY_WAIT.ours : READY_WAIT.other));
@@ -1293,7 +1339,7 @@ class GameServer extends EventEmitter {
     this.readyAt = Date.now();
     if (this.doze) this.endSleep();
     // What Paper unpacked and patched for this version saves the next server that work.
-    paper.keepPrepared(this.store.serverDir, path.join(this.dataDir, 'cache', 'paper'), this.store.data.paper.jar).catch(() => {});
+    if (!this.loader) paper.keepPrepared(this.store.serverDir, path.join(this.dataDir, 'cache', 'paper'), this.store.data.paper.jar).catch(() => {});
     // One that made worlds or waited for the line in vain says nothing about the next start.
     if (this.plainStart && this.saidReady) this.store.set({ startMs: Date.now() - startedAt });
     this.notice('ok', 'The server is ready. Players can join now.');
@@ -1502,7 +1548,7 @@ class GameServer extends EventEmitter {
 
   /** A server that is on holds its plugins, so then the download is done now and the rest at the next start. */
   async setAntiCheat(on) {
-    this.needInstalled();
+    this.needCubora();
     const { version } = this.store.data.paper;
     if (on === this.antiCheat().on) { // taken back before the restart
       this.store.set({ pendingAntiCheat: null });
@@ -1552,7 +1598,7 @@ class GameServer extends EventEmitter {
    * that is on holds its plugins, so then the download is done now and the rest at the next start.
    */
   async setBedrock(on) {
-    this.needInstalled();
+    this.needCubora();
     if (on === this.bedrock().on) { // taken back before the restart
       if (this.store.data.pendingBedrock) this.store.set({ pendingBedrock: null });
       this.changed();
@@ -1693,7 +1739,7 @@ class GameServer extends EventEmitter {
 
   /** Switches password login. Also before the first start, when Cubora has not said yet what it can do. */
   async setPasswordLogin(on) {
-    this.needInstalled();
+    this.needCubora();
     const key = 'login.enabled';
     if (this.store.data.features) {
       if (!features.find(this.store.data.features, key)) throw new UserError('The Cubora of this server is too old for password login. Update it on the Updates page and start the server once.');
@@ -1864,6 +1910,7 @@ class GameServer extends EventEmitter {
   }
 
   async connectBot(token) {
+    this.needCubora();
     const result = await discord.check(token);
     result.bot.name = await discord.dress(result.token, result.bot.name);
     this.keepToken(result);
@@ -1965,7 +2012,7 @@ class GameServer extends EventEmitter {
 
   /** The setup alone, for someone who wants the same server from the start. */
   setup() {
-    this.needInstalled();
+    this.needCubora();
     const names = plugins.list(this.pluginDir(), this.store.data.paper.version).filter((one) => !one.cubora).map((one) => one.name);
     return setups.make(this.store.data, properties.read(this.file('server.properties')), names);
   }
@@ -1979,7 +2026,7 @@ class GameServer extends EventEmitter {
 
   /** From now on friends run this server in turns, through this place. */
   async share(place, me) {
-    this.needInstalled();
+    this.needCubora();
     if (['starting', 'stopping'].includes(this.server.state)) throw new UserError('Wait until the server has started or stopped.');
     const live = this.server.state === 'running';
     await this.job('share', async (options) => {
@@ -2078,7 +2125,7 @@ class GameServer extends EventEmitter {
     let installed = data.paper;
     if (installed?.version !== world.minecraft) {
       const javaPath = await ensureJava(await paper.javaMinimum(world.minecraft), path.join(this.dataDir, 'java'), options('java'));
-      installed = await this.installPaper(world.minecraft, options('paper'));
+      installed = await this.installPaper(world.minecraft, options(this.program));
       this.store.set({ javaPath });
     }
     const aside = await backups.swapIn(this.store.serverDir, (fresh) => archive.unpack(file, fresh, options('unpack')));
@@ -2120,7 +2167,7 @@ class GameServer extends EventEmitter {
       // Fetched first: without it the old world would have no server to run on.
       const { data } = this.store;
       const before = data.paper.version;
-      const installed = chosen.paper === before ? data.paper : await this.installPaper(chosen.paper, options('paper'));
+      const installed = chosen.paper === before ? data.paper : await this.installPaper(chosen.paper, options(this.program));
       const aside = await backups.restore(this.store.serverDir, this.store.backupDir, id);
       this.store.set({ paper: installed, plugin: chosen.plugin || data.plugin });
       this.turns.touch();
@@ -2142,12 +2189,17 @@ class GameServer extends EventEmitter {
   // ---- plugins -------------------------------------------------------------------------------------
 
   pluginDir() {
-    return this.file('plugins');
+    return this.file(this.loader ? 'mods' : 'plugins');
+  }
+
+  /** What works on that folder. */
+  get addons() {
+    return this.loader ? mods.folderFor(this.loader) : plugins;
   }
 
   plugins() {
     this.needInstalled();
-    return plugins.list(this.pluginDir(), this.store.data.paper.version);
+    return this.addons.list(this.pluginDir(), this.store.data.paper.version);
   }
 
   /** Files the user chose or dropped on the window. Each one that fails says why; the others are still added. */
@@ -2161,7 +2213,7 @@ class GameServer extends EventEmitter {
     const added = [];
     for (const file of files) {
       try {
-        const one = await plugins.add(this.pluginDir(), String(file), { minecraft: this.store.data.paper.version, running: this.server.state !== 'stopped' });
+        const one = await this.addons.add(this.pluginDir(), String(file), { minecraft: this.store.data.paper.version, running: this.server.state !== 'stopped' });
         added.push(one.name);
         if (one.warning) this.notice('warn', one.warning);
       } catch (error) {
@@ -2175,20 +2227,20 @@ class GameServer extends EventEmitter {
   async removePlugin(file) {
     this.needInstalled();
     this.needOff();
-    await plugins.remove(this.pluginDir(), this.store.data.paper.version, file);
+    await this.addons.remove(this.pluginDir(), this.store.data.paper.version, file);
     this.turns.touch();
   }
 
   async togglePlugin(file, on) {
     this.needInstalled();
     this.needOff();
-    await plugins.setOn(this.pluginDir(), this.store.data.paper.version, file, on === true);
+    await this.addons.setOn(this.pluginDir(), this.store.data.paper.version, file, on === true);
     this.turns.touch();
   }
 
   searchPlugins(text) {
     this.needInstalled();
-    return modrinth.search(text, this.store.data.paper.version);
+    return modrinth.search(text, this.store.data.paper.version, this.loader);
   }
 
   /** From Modrinth, together with the plugins it can not run without. What is installed already is left alone. */
@@ -2199,9 +2251,9 @@ class GameServer extends EventEmitter {
       const folder = path.join(this.dataDir, 'download', `plugins-${this.id}`);
       try {
         const version = this.store.data.paper.version;
-        const files = await modrinth.fetchPlugin(String(id), version, folder, options('addon'));
-        const there = new Set(plugins.list(this.pluginDir(), version).map((one) => one.name.toLowerCase()));
-        const wanted = files.filter((file, i) => i === files.length - 1 || !there.has(plugins.inspect(file).name.toLowerCase()));
+        const files = await modrinth.fetchPlugin(String(id), version, folder, options('addon'), this.loader);
+        const there = new Set(this.addons.list(this.pluginDir(), version).map((one) => one.key));
+        const wanted = files.filter((file, i) => i === files.length - 1 || !there.has(this.loader ? mods.inspect(file, this.loader).key : plugins.inspect(file).name.toLowerCase()));
         return await this.placePlugins(wanted);
       } finally {
         await fs.promises.rm(folder, { recursive: true, force: true });
@@ -2248,7 +2300,7 @@ class GameServer extends EventEmitter {
 
   /** Keeps a recording. The first one also switches the feature on. */
   async keepSound(id, samples, voice) {
-    this.needInstalled();
+    this.needCubora();
     const { name } = sounds.find(id);
     if (this.store.data.features && !this.soundsModule()) throw new UserError('The Cubora of this server is too old for own sounds. Update it under Server settings, Updates and start the server once.');
     await sounds.add(this.store.serverDir, id, samples, voice);
@@ -2342,7 +2394,7 @@ class GameServer extends EventEmitter {
     const now = used && { ...used, pid, at: Date.now() };
     this.lastUsage = now;
     let tps = null;
-    if (this.server.state === 'running') {
+    if (this.server.state === 'running' && !this.loader) {
       const [line] = await this.server.ask(['tps'], (text) => stats.TPS.test(text), { idleMs: 50, firstMs: 3000 });
       if (line) tps = Math.min(20, Number(stats.TPS.exec(line)[1]));
     }
@@ -2351,7 +2403,7 @@ class GameServer extends EventEmitter {
 
   /** What each world of a running server holds, or null. */
   async worldLoad() {
-    if (this.server.state !== 'running') return null;
+    if (this.server.state !== 'running' || this.loader) return null;
     return load.parse(await this.server.ask(['cubora load'], load.isLoadLine, { idleMs: 100, firstMs: 3000 }));
   }
 
@@ -2361,8 +2413,8 @@ class GameServer extends EventEmitter {
     const { data } = this.store;
     return {
       Minecraft: data.paper.version,
-      'Paper build': String(data.paper.build),
-      'Cubora plugin': `${data.plugin.version} (sha256 ${data.plugin.sha256.slice(0, 12)})`,
+      ...(this.loader ? { [loaders.find(this.loader).name]: String(data.paper.build) }
+        : { 'Paper build': String(data.paper.build), 'Cubora plugin': `${data.plugin.version} (sha256 ${data.plugin.sha256.slice(0, 12)})` }),
       Launcher: this.version,
       Java: data.javaPath ? report.javaVersion(data.javaPath) || 'unknown' : 'not downloaded yet',
       'Java needed': String(data.paper.javaMinimum),
@@ -2396,6 +2448,14 @@ class GameServer extends EventEmitter {
   async checkUpdates() {
     this.needInstalled();
     const { data } = this.store;
+    if (this.loader) {
+      const [build, release] = await Promise.all([loaders.newestBuild(this.loader, data.paper.version), releases.latest()]);
+      this.updates = {
+        checkedAt: Date.now(), build: build === data.paper.build ? null : build, minecraft: [], early: [], recommended: null, plugin: null, launcher: this.newerLauncher(release),
+      };
+      this.changed();
+      return;
+    }
     const [build, versions, release] = await Promise.all([paper.latestBuild(data.paper.version), paper.listVersions(), releases.latest()]);
     const newerRelease = release && releases.compare(release.version, data.plugin.version) > 0;
     this.updates = {
@@ -2406,9 +2466,13 @@ class GameServer extends EventEmitter {
       recommended: versions.recommended,
       plugin: newerRelease && release.jar ? release.version
         : releases.compare(this.version, data.plugin.version) > 0 ? this.version : null,
-      launcher: release && releases.compare(release.version, this.version) > 0 ? { version: release.version, page: release.page } : null,
+      launcher: this.newerLauncher(release),
     };
     this.changed();
+  }
+
+  newerLauncher(release) {
+    return release && releases.compare(release.version, this.version) > 0 ? { version: release.version, page: release.page } : null;
   }
 
   /** Newest Paper for the same or a newer Minecraft. A backup comes first, because worlds can't go back. */
@@ -2417,6 +2481,7 @@ class GameServer extends EventEmitter {
     this.needOff();
     const { data } = this.store;
     if (paper.compareVersions(version, data.paper.version) < 0) throw new UserError('A world can not go back to an older Minecraft. Restore a backup instead.');
+    if (this.loader && version !== data.paper.version) throw new UserError('Mods are made for one Minecraft version. Set up a new server for another one.');
     await this.job('update', (options) => this.installVersion(version, options));
     await this.checkUpdates();
   }
@@ -2425,11 +2490,11 @@ class GameServer extends EventEmitter {
   async installVersion(version, options) {
     await this.backupBeforeUpdate();
     const old = this.store.data.paper.jar;
-    const minimum = await paper.javaMinimum(version);
+    const minimum = await this.javaMinimum(version);
     const javaPath = await ensureJava(minimum, path.join(this.dataDir, 'java'), options('java'));
-    const installed = await this.installPaper(version, options('paper'));
+    const installed = await this.installPaper(version, options(this.program));
     this.store.set({ paper: installed, javaPath });
-    if (old !== installed.jar) await fs.promises.rm(this.file(old), { force: true });
+    if (old && old !== installed.jar) await fs.promises.rm(this.file(old), { force: true });
     this.turns.touch();
   }
 
@@ -2453,7 +2518,7 @@ class GameServer extends EventEmitter {
   }
 
   async updatePlugin() {
-    this.needInstalled();
+    this.needCubora();
     this.needOff();
     await this.job('update', async (options) => {
       const release = await releases.latest();

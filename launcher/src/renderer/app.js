@@ -17,16 +17,16 @@ const PAGES = {
   play: { draw: playPage, name: 'Play', anywhere: true, open: openPlay },
   computer: { draw: computerPage, open: readComputer },
   home: { draw: homePage, name: 'Home', open: () => { app.values.homeCode = false; readStats(); readShared(); lookForUpdates(); checkAddress(); } },
-  worlds: { draw: worldsPage, name: 'Worlds', group: 'game', open: () => { readWorlds(); readStats(); } },
-  features: { draw: featuresPage, name: 'Features', group: 'game', open: readSettings },
-  plugins: { draw: pluginsPage, name: 'Plugins', group: 'game', open: readPlugins },
+  worlds: { draw: worldsPage, name: 'Worlds', group: 'game', cubora: true, open: () => { readWorlds(); readStats(); } },
+  features: { draw: featuresPage, name: 'Features', group: 'game', cubora: true, open: readSettings },
+  plugins: { draw: pluginsPage, name: 'Plugins', moddedName: 'Mods', group: 'game', open: readPlugins },
   // Not in the menu: each is opened from the page named under "under".
   kit: { draw: kitPage, name: 'Starter kit', under: 'features', open: readKit },
   players: { draw: playersPage, name: 'Players', group: 'friends' },
   join: { draw: joinPage, name: 'How friends join', group: 'friends', open: () => { checkAddress(); readTunnels(); } },
-  share: { draw: sharePage, name: 'Share', group: 'friends', open: () => { readShared(); readPeople(); readSyncedFolders(); } },
-  sounds: { draw: soundsPage, name: 'Own sounds', group: 'game' },
-  discord: { draw: discordPage, name: 'Discord bot', group: 'game', open: openDiscordPage },
+  share: { draw: sharePage, name: 'Share', group: 'friends', cubora: true, open: () => { readShared(); readPeople(); readSyncedFolders(); } },
+  sounds: { draw: soundsPage, name: 'Own sounds', group: 'game', cubora: true },
+  discord: { draw: discordPage, name: 'Discord bot', group: 'game', cubora: true, open: openDiscordPage },
   console: { draw: consolePage, name: 'Console', group: 'server' },
   backups: { draw: backupsPage, name: 'Backups', group: 'server' },
   settings: { draw: settingsPage, name: 'Server settings', group: 'server', open: () => !app.state.updates && !app.state.busy && act(null, () => call('checkUpdates')) },
@@ -35,6 +35,10 @@ const PAGES = {
   // Also there without an open server.
   launcher: { draw: launcherPage, name: 'Launcher', anywhere: true, open: () => { readAutostart(); readWidget(); } },
 };
+
+/** What is not there on a server with mods has `cubora`. */
+const hasPage = (id) => !(PAGES[id].cubora && app.state.loader);
+const pageName = (id) => (app.state.loader && PAGES[id].moddedName) || PAGES[id].name;
 
 /** The folding parts of the menu, in this order. */
 const MENU_PARTS = { game: 'Game', friends: 'Friends', server: 'Server' };
@@ -83,10 +87,10 @@ function drawNav() {
   const here = PAGES[app.page].under || app.page;
   const count = () => server.players.length > 0 && h('span.count', String(server.players.length));
   const stop = tourStop();
-  const item = ([id, page], kind = '') => h(`button${kind}${id === stop ? '.tour-here' : ''}`, {
+  const item = ([id], kind = '') => h(`button${kind}${id === stop ? '.tour-here' : ''}`, {
     id: `nav-${id}`, 'aria-current': id === here ? 'page' : undefined, onclick: () => go(id),
-  }, glyph(id), h('span.name', page.name), id === 'players' && count());
-  const listed = Object.entries(PAGES).filter(([, page]) => page.name && !page.under);
+  }, glyph(id), h('span.name', pageName(id)), id === 'players' && count());
+  const listed = Object.entries(PAGES).filter(([id, page]) => page.name && !page.under && hasPage(id));
   const part = ([group, title]) => {
     const open = unfolded.has(group);
     // A closed part still shows that the page, or the tour's next stop, is inside it.

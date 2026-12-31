@@ -73,7 +73,7 @@ function accountsPanel() {
   };
   const setChecked = async (on) => {
     let choice = null;
-    if (!on) {
+    if (!on && !withMods()) {
       choice = await askWhich({
         title: 'Switch online mode off?',
         text: 'Minecraft then no longer checks who somebody is. Anyone can join under anyone’s name, also under yours. We recommend password login: everyone chooses a password when they first join, and types it each time after that.',
@@ -87,12 +87,13 @@ function accountsPanel() {
     }
     render();
   };
-  return h('div.panel.form', { id: 'accounts' }, h('h2', 'Accounts and passwords'),
+  return h('div.panel.form', { id: 'accounts' }, h('h2', withMods() ? 'Accounts' : 'Accounts and passwords'),
     h('label.line', h('span', 'Only Microsoft accounts can join (online mode)', tip(MICROSOFT_HELP)),
       toggle({ id: 'online-mode', checked, label: 'Only Microsoft accounts', onchange: (e) => setChecked(e.target.checked) })),
-    !checked && !passwords && h('p.hint.warn', 'Anyone can join under anyone’s name, also under an operator’s, and use their things. ',
+    withMods() && !checked && h('p.hint.warn', 'Anyone can join under your name, and password login does not work with mods. Let in only people you allow.'),
+    !withMods() && !checked && !passwords && h('p.hint.warn', 'Anyone can join under anyone’s name, also under an operator’s, and use their things. ',
       h('button.link', { id: 'use-passwords', onclick: () => setPasswords(true) }, 'Switch on password login')),
-    h('label.line', h('span', 'Password login', tip('Everyone types their own password when they join. Until then they can do nothing.')),
+    !withMods() && h('label.line', h('span', 'Password login', tip('Everyone types their own password when they join. Until then they can do nothing.')),
     toggle({ id: 'password-login', checked: passwords, label: 'Password login', onchange: async (e) => {
       const on = e.target.checked;
       if (!on && !checked && !(await confirmFirst({ title: 'Switch password login off?', text: 'Anyone can then join under anyone’s name. The passwords are kept for when you switch it on again.', yes: 'Switch off', danger: true }))) { render(); return; }
@@ -119,6 +120,7 @@ function antiCheatPanel() {
 const SLEEP_WORDS = (minutes) => (minutes === 0 ? 'Never' : minutes === 60 ? 'After an hour' : `After ${minutes} minutes`);
 const NO_SLEEP = {
   bedrock: 'Not while phones and consoles can join: they could not wake it up.',
+  mods: 'Not on a server with mods.',
   shared: 'Not while friends run this server in turns.',
 };
 
@@ -167,7 +169,7 @@ function settingsPage() {
     title === 'The game' && worlds && h('div.line', h('span', 'Difficulty and rules of each world'), h('button', { onclick: () => go('worlds') }, 'Worlds')),
     title === 'Speed' && memoryField(edits.memoryMb ?? memoryMb, (value) => { edits.memoryMb = value; $('save').disabled = false; }, edits['max-players'] ?? settings['max-players']))),
   accountsPanel(),
-  antiCheatPanel(),
+  !withMods() && antiCheatPanel(),
   resourcePackPanel(),
   restPanel(),
   h('div.panel.line', h('div', h('strong', 'Start again after a crash'), tip('At most twice in 15 minutes.')),
@@ -176,7 +178,7 @@ function settingsPage() {
   !app.phone && h('header.head', h('h2', 'This server on your computer')),
   !app.phone && h('div.panel', h('strong', 'Files'), h('p.path', raw(root)),
     h('div.row', h('button', { onclick: (event) => act(event, () => call('openFolder', 'server')) }, 'Open server folder'),
-      h('button', { onclick: (event) => act(event, () => call('openFolder', 'plugins')) }, 'Open plugins folder'))),
+      h('button', { onclick: (event) => act(event, () => call('openFolder', 'plugins')) }, withMods() ? 'Open mods folder' : 'Open plugins folder'))),
   !app.phone && h('div.panel.line', h('strong', 'Remove this server'),
     h('button', { id: 'forget', disabled: server.state !== 'stopped' || Boolean(busy), title: server.state === 'stopped' ? '' : 'Stop the server first', onclick: (event) => removeServer({ id, name }, event) }, 'Remove…')));
 }

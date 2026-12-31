@@ -43,7 +43,7 @@ function worldTab() {
     h('h2', 'Rules'),
     h('div.panel.rules', world ? world.rules.filter((one) => one.type === 'switch').map((one) => rule(`rule-${one.id}`, one.name, one.value === 'on', 'setInWorld', world.id, one.id)).concat(world.rules.filter((one) => one.type === 'choice' && !['difficulty', 'twist'].includes(one.id)).map(choice))
       : Object.entries(RULES).filter(([id]) => id in rules).map(([id, name]) => rule(`rule-${id}`, name, rules[id], 'setRule', id))),
-    !helper() && row({ id: 'more-worlds', picture: icon('map'), name: 'All worlds', note: 'Add one, start one over, more rules', onclick: () => go('worlds') }));
+    !helper() && !app.state.loader && row({ id: 'more-worlds', picture: icon('map'), name: 'All worlds', note: 'Add one, start one over, more rules', onclick: () => go('worlds') }));
 }
 
 function peopleTab() {
@@ -127,7 +127,7 @@ function moreTab() {
   };
   return h('section', h('h1', 'More'),
     helper() ? h('p.hint', `You help with this server. Whoever runs it on ${computer} can give you more rights.`)
-      : h('div.group', MORE.map(([id, picture, name, note]) => row({ id: `more-${id}`, picture: icon(picture), name, note, onclick: () => open(id) }))),
+      : h('div.group', MORE.filter(([id]) => !(app.state.loader && ['features', 'worlds', 'kit', 'discord'].includes(id))).map(([id, picture, name, note]) => row({ id: `more-${id}`, picture: icon(picture), name: app.state.loader && id === 'plugins' ? 'Mods' : name, note, onclick: () => open(id) }))),
     h('div.group',
       servers.length > 1 && row({ id: 'more-servers', picture: icon('server'), name: 'Another server', onclick: () => go('servers') }),
       phoneLink.leave && row({ id: 'leave', picture: icon('laptop'), name: 'My computers', note: 'Other launchers you can control', onclick: () => phoneLink.leave() }),

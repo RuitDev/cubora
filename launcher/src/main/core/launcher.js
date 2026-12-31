@@ -19,6 +19,7 @@ const themes = require('./themes');
 
 const ACCENT = /^#[0-9a-f]{6}$/;
 const languages = require('./languages');
+const loaders = require('./loaders');
 const remove = require('./remove');
 const places = require('./places');
 const setups = require('./setups');
@@ -183,6 +184,7 @@ class Launcher extends EventEmitter {
       memory: memoryLimits(),
       lastOwner: this.installed().map((one) => one.store.data.owner).find(Boolean) || '',
       hosts,
+      loaders: loaders.list,
       categories: categories.list,
       modeCategories: worlds.CATEGORIES,
       worldKinds: worlds.KINDS.filter((one) => !one.retired),
@@ -348,8 +350,9 @@ class Launcher extends EventEmitter {
 
   // ---- setting up ----------------------------------------------------------------------------------
 
-  versions() {
-    return paper.listVersions();
+  /** For mods, `loader` is what will run them. */
+  versions(loader = null) {
+    return loader ? loaders.listVersions(loader) : paper.listVersions();
   }
 
   /** A folder of its own for each server, with a name every system and Java can handle. */

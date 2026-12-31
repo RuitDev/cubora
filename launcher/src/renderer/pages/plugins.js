@@ -1,6 +1,8 @@
 'use strict';
 
-/* The plugins of this server: what is installed, adding your own, and finding more on Modrinth. */
+/* The plugins of this server, or its mods: what is installed, adding your own, and finding more on Modrinth. */
+
+const withMods = () => Boolean(app.state.loader);
 
 async function readPlugins() {
   const id = app.state.open;
@@ -17,11 +19,15 @@ async function addPlugins(files) {
   await readPlugins();
 }
 
-const trusted = () => confirmFirst({
+const trusted = () => (withMods() || app.page === 'setup' ? confirmFirst({
+  title: 'Add these mods?',
+  text: 'A mod can do anything the server can, also with files on this computer. Only add mods you trust.',
+  yes: 'Add them',
+}) : confirmFirst({
   title: 'Add this plugin?',
   text: 'A plugin can do anything the server can, also with files on this computer. Only add plugins you trust.',
   yes: 'Add it',
-});
+}));
 
 async function searchPlugins(event) {
   const text = (app.values.query || '').trim();
@@ -44,12 +50,12 @@ function pluginDrop() {
       e.currentTarget.classList.remove('over');
       add([...e.dataTransfer.files].map((file) => window.cubora.pathOf(file)).filter(Boolean));
     },
-  }, h('h2', 'Add your own plugin'),
-    h('div.row', h('button.primary.big', { id: 'plugin-add', disabled: Boolean(app.state.busy), onclick: async (event) => add(await act(event, () => call('choosePlugins'))) }, 'Choose a plugin file'), h('span.help', 'or drop a .jar file here')));
+  }, h('h2', withMods() ? 'Add your own mods' : 'Add your own plugin'),
+    h('div.row', h('button.primary.big', { id: 'plugin-add', disabled: Boolean(app.state.busy), onclick: async (event) => add(await act(event, () => call('choosePlugins', withMods()))) }, withMods() ? 'Choose mod files' : 'Choose a plugin file'), h('span.help', 'or drop a .jar file here')));
 }
 
 function pluginsPage() {
-  const { server, busy } = app.state;
+  const { server, busy, loader, paper } = app.state;
   const off = server.state === 'stopped' && !busy;
   const list = app.values.plugins;
   const voice = list?.some((one) => one.on && /^voicechat$/i.test(one.name));
@@ -63,15 +69,16 @@ function pluginsPage() {
     one.cubora ? h('span.help', 'Part of Cubora') : h('div.row',
       h('button.small', { id: `remove-${one.file}`, disabled: !off, title: off ? '' : 'Stop the server first', onclick: async (event) => {
         const target = event.currentTarget;
-        if (await confirmFirst({ title: `Remove ${one.name}?`, text: 'Its file is deleted. Its settings and data stay in the plugins folder.', yes: 'Remove', danger: true })) change({ currentTarget: target }, 'removePlugin', one.file);
+        if (await confirmFirst({ title: `Remove ${one.name}?`, text: loader ? 'Its file is deleted. What it added to the world disappears at the next start, so make a backup first.' : 'Its file is deleted. Its settings and data stay in the plugins folder.', yes: 'Remove', danger: true })) change({ currentTarget: target }, 'removePlugin', one.file);
       } }, 'Remove'),
       toggle({ id: `plugin-${one.file}`, checked: one.on, label: one.name, disabled: !off, onchange: (e) => change(null, 'togglePlugin', one.file, e.target.checked) })));
-  return h('section', head('Plugins', !app.phone && h('button', { id: 'plugins-folder', onclick: (event) => act(event, () => call('openFolder', 'plugins')) }, 'Open folder')),
-  server.state !== 'stopped' && h('p.hint', 'Stop the server to remove or switch off a plugin. New ones are loaded after a restart.'),
-  h('div.panel', h('h2', 'On your server'), !list ? h('p.help', 'Reading the plugins folder…') : list.length ? h('ul.people', list.map(row)) : h('p.help', 'Nothing yet.')),
+  return h('section', head(loader ? 'Mods' : 'Plugins', !app.phone && h('button', { id: 'plugins-folder', onclick: (event) => act(event, () => call('openFolder', 'plugins')) }, 'Open folder')),
+  loader && h('p.hint', `Everyone who plays needs ${loader.name} for Minecraft ${paper.version} and these mods in their own game. Only mods that work on the server alone are not needed there.`),
+  server.state !== 'stopped' && h('p.hint', loader ? 'Stop the server to remove or switch off a mod. New ones are loaded after a restart.' : 'Stop the server to remove or switch off a plugin. New ones are loaded after a restart.'),
+  h('div.panel', h('h2', 'On your server'), !list ? h('p.help', loader ? 'Reading the mods folder…' : 'Reading the plugins folder…') : list.length ? h('ul.people', list.map(row)) : h('p.help', 'Nothing yet.')),
   voice && h('p.hint', 'Simple Voice Chat: everyone who wants to talk also needs its mod in their own Minecraft, and UDP port 24454 has to reach this computer.'),
   !app.phone && pluginDrop(),
-  h('div.panel', h('div.line', h('h2', 'Find more on Modrinth', tip('A free library. Only plugins for your Minecraft version are shown. What you type is sent to modrinth.com.')), link('modrinth', 'Open the website')),
+  h('div.panel', h('div.line', h('h2', 'Find more on Modrinth', tip(loader ? 'A free library. Only mods for your server are shown, and what they need comes along. What you type is sent to modrinth.com.' : 'A free library. Only plugins for your Minecraft version are shown. What you type is sent to modrinth.com.')), link(loader ? 'modrinthMods' : 'modrinth', 'Open the website')),
     h('form.row', { onsubmit: (e) => { e.preventDefault(); searchPlugins(null); } },
       h('input', { id: 'query', type: 'search', placeholder: 'For example: voice chat', value: app.values.query || '', oninput: (e) => { app.values.query = e.target.value; } }),
       h('button', { id: 'query-go', type: 'submit' }, 'Search')),
@@ -84,6 +91,6 @@ function pluginsPage() {
         if (added?.length) notice('ok', `Added ${added.join(', ')}.${app.state.server.state === 'running' ? ' Restart the server to load it.' : ''}`);
         readPlugins();
       } }, 'Add')))),
-    !app.values.found && h('div.row', h('button', { id: 'query-popular', onclick: (event) => { app.values.query = ''; searchPlugins(event); } }, 'Show popular plugins')),
+    !app.values.found && h('div.row', h('button', { id: 'query-popular', onclick: (event) => { app.values.query = ''; searchPlugins(event); } }, loader ? 'Show popular mods' : 'Show popular plugins')),
     app.values.found && !app.values.found.length && h('p.help', 'Nothing found for your Minecraft version.')));
 }

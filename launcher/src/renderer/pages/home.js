@@ -3,7 +3,7 @@
 /* The first page of a server: is it on, who plays, what next. */
 
 function homePage() {
-  const { server, paper, waitingWorlds, waiting, features } = app.state;
+  const { server, paper, waitingWorlds, waiting, features, loader } = app.state;
   const on = server.state === 'running';
   return h('section.home',
     tourOffer(),
@@ -12,6 +12,7 @@ function homePage() {
         h('div.badges',
           h('p.badge.state', h('i.dot'), stateName(server)),
           h('p.badge', `Minecraft ${paper.version}`),
+          loader && h('p.badge', `${loader.name} mods`),
           on && server.ready && h('p.badge', 'On for ', h('span', { id: 'uptime' }, duration(Date.now() - server.startedAt))))),
       h('div.row', powerButtons()),
       startingPanel()),
@@ -63,7 +64,7 @@ function tourOffer() {
 function startingPanel() {
   const { server, waitingWorlds } = app.state;
   if (server.state !== 'starting' && (server.state !== 'running' || server.ready)) return null;
-  const building = server.first || waitingWorlds.length > 0;
+  const building = (server.first && !app.state.loader) || waitingWorlds.length > 0;
   return h('div.coming', { id: 'coming', role: 'status' },
     h('div.line', h('span.runner', { 'aria-hidden': 'true' }, h('i.head-of'), h('i.body-of'), h('i.leg'), h('i.leg')),
       h('p', h('strong', building ? 'Getting ready. Your worlds are being built.' : 'Getting ready.'))),
@@ -113,14 +114,15 @@ function homeTodo() {
   return [
     asking && [`${asking.name} asks to help run this server.`, 'Answer', to('players')],
     typeof tps === 'number' && tps < 15 && Date.now() - server.startedAt > SETTLING && ['The server is lagging. A shorter view distance helps most.', 'Server settings', to('settings')],
-    settings['online-mode'] === 'false' && !passwordLoginOn() && ['Anyone can join under any name. Switch on password login.', 'Fix', to('settings')],
+    settings['online-mode'] === 'false' && app.state.loader && settings['white-list'] !== 'true' && ['Anyone can join under any name. Let in only people you allow.', 'Fix', to('players')],
+    settings['online-mode'] === 'false' && !app.state.loader && !passwordLoginOn() && ['Anyone can join under any name. Switch on password login.', 'Fix', to('settings')],
     updates?.launcher && [`A newer launcher is out: ${updates.launcher.version}.`, canUpdate ? 'Update' : 'Download', to('settings')],
   ].filter(Boolean);
 }
 
 /** Everything somebody needs to type to join: the address large, the rest beside it. */
 function howToJoinPanel() {
-  const { addresses, friends, bedrock, paper, settings } = app.state;
+  const { addresses, friends, bedrock, paper, settings, loader } = app.state;
   const port = addresses.port === 25565 ? '' : `:${addresses.port}`;
   const lan = addresses.lan[0];
   const settled = ['on', 'waiting'].includes(friends.phase) && friends.address;
@@ -133,7 +135,7 @@ function howToJoinPanel() {
       h('span.help', settled ? 'Friends join with this from anywhere.' : lan ? 'Works on your Wi-Fi.' : 'Works on this computer.')),
     h('div.join-side',
       h('span', 'Version'), h('span', { id: 'home-version' }, copyable(paper.version)),
-      h('span', 'Bedrock'), h('span', { id: 'home-bedrock' }, pocket ? copyable(pocket) : getBedrockButton(true)),
+      loader ? [h('span', 'Mods'), h('span', `${loader.name} ${paper.build}`)] : [h('span', 'Bedrock'), h('span', { id: 'home-bedrock' }, pocket ? copyable(pocket) : getBedrockButton(true))],
       pocket && [h('span', 'Bedrock port'), copyable(String(bedrock.port))],
       h('span', 'This computer'), copyable(`localhost${port}`)),
     !settled && h('div.join-status', friendsStatus()),
@@ -199,7 +201,7 @@ function statsPanel() {
   const names = server.players.map((one) => one.name).join(', ');
   return h('div.tiles', { id: 'stats' },
     tile('Players', `${server.players.length} of ${max ?? '?'}`, names ? raw(names) : '', max ? server.players.length / max : 0),
-    tile('Speed', speed || '…', speed ? `${tps.toFixed(1)} of 20 ticks` : '', speed ? tps / 20 : 0, tone),
+    !app.state.loader && tile('Speed', speed || '…', speed ? `${tps.toFixed(1)} of 20 ticks` : '', speed ? tps / 20 : 0, tone),
     tile('Memory', memory ? size(memory) : '…', `of ${gigabytes(memoryMb)}`, memory ? memory / allowed : 0, memory > allowed * 1.2 ? 'slow' : ''),
     tile('Processor', known(processor) ? `${processor}%` : '…', 'of this computer', known(processor) ? processor / 100 : 0, processor >= 90 ? 'slow' : ''));
 }

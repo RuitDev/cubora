@@ -15,7 +15,7 @@ function tour() {
   const unfolded = new Set();
   const app = { page: 'home', state: { open: 'a' } };
   const context = vm.createContext({
-    app, unfolded, PAGES: {},
+    app, unfolded, PAGES: {}, hasPage: (id) => !(app.state.loader && ['worlds', 'discord'].includes(id)), pageName: (id) => id,
     localStorage: { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) },
     foldMenu: (group, open) => (open ? unfolded.add(group) : unfolded.delete(group)),
     go: (page) => { app.page = page; },
@@ -68,4 +68,11 @@ test('a part somebody had open stays open, and the tour is only offered once', (
   offerTour();
   assert.equal(tourState().status, 'over');
   assert.equal(tourBar(), null);
+});
+
+test('on a server with mods the tour leaves out what is not there', () => {
+  const { TOUR, showStop, tourStop, app } = tour();
+  app.state.loader = { id: 'fabric', name: 'Fabric' };
+  const seen = TOUR.slice(0, -2).map((_, at) => { showStop(at); return tourStop(); });
+  assert.ok(!seen.includes('worlds') && !seen.includes('discord') && seen.includes('plugins'));
 });

@@ -24,6 +24,9 @@ const TOUR = [
   ['phone', 'Scan a code with your phone, then look after the server from the sofa. That is all!'],
 ];
 
+/** A server with mods has fewer pages. */
+const tourStops = () => TOUR.filter(([id]) => hasPage(id)).map(([id, text]) => (id === 'plugins' && app.state.loader ? [id, 'Add mods to the server, or switch them off.'] : [id, text]));
+
 /** { status: 'offered' | 'on' | 'over', at, opened: the part of the menu the tour has unfolded } */
 function tourState() {
   try {
@@ -38,7 +41,7 @@ const saveTour = (state) => localStorage.setItem('tour', JSON.stringify(state));
 /** The menu entry the tour is at, or null. */
 function tourStop() {
   const { status, at } = tourState();
-  return status === 'on' ? TOUR[at]?.[0] ?? null : null;
+  return status === 'on' ? tourStops()[at]?.[0] ?? null : null;
 }
 
 /** Asks once whether someone wants the tour; the question stays on Home until it is answered. */
@@ -48,7 +51,7 @@ function offerTour() {
 
 /** Shows one stop: its page, with its part of the menu unfolded. The part opened for the stop before closes again. */
 function showStop(at) {
-  const [page] = TOUR[at];
+  const [page] = tourStops()[at];
   const { group } = PAGES[page];
   let { opened } = tourState();
   if (opened && opened !== group) {
@@ -81,14 +84,14 @@ function tourBar() {
     return bar('Shall we show you around?', 'A walk through every page in the menu, one short stop each.',
       h('button', { id: 'tour-skip', onclick: endTour }, 'No thanks'), h('button.primary', { id: 'tour-start', onclick: startTour }, 'Show me around'));
   }
-  if (status !== 'on' || !TOUR[at]) return null;
-  const [page, text] = TOUR[at];
-  const where = `${at + 1} of ${TOUR.length}`;
+  if (status !== 'on' || !tourStops()[at]) return null;
+  const [page, text] = tourStops()[at];
+  const where = `${at + 1} of ${tourStops().length}`;
   if (app.page !== page) {
     return app.page === 'home' ? bar('The tour is waiting', `Next is ${where}.`, skip(), h('button.primary', { id: 'tour-resume', onclick: () => showStop(at) }, 'Go on')) : null;
   }
-  const last = at === TOUR.length - 1;
-  return bar(`${where}: ${PAGES[page].name}`, text, skip(),
+  const last = at === tourStops().length - 1;
+  return bar(`${where}: ${pageName(page)}`, text, skip(),
     h('button', { id: 'tour-back', disabled: at === 0, onclick: () => showStop(at - 1) }, 'Back'),
     h('button.primary', { id: 'tour-next', onclick: () => (last ? endTour() : showStop(at + 1)) }, last ? 'Done' : 'Next'));
 }

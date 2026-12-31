@@ -8,14 +8,14 @@ function consolePage() {
   log.classList.toggle('discord', onlyDiscord);
   for (const line of app.lines) log.append(logLine(line));
   return h('section.console', head('Console', powerButtons()),
-    h('label.line.setting', h('span', 'Only what happens on Discord'), toggle({ id: 'only-discord', checked: onlyDiscord, label: 'Only what happens on Discord', onchange: (e) => { app.values.onlyDiscord = e.target.checked; render(); } })), log,
+    !app.state.loader && h('label.line.setting', h('span', 'Only what happens on Discord'), toggle({ id: 'only-discord', checked: onlyDiscord, label: 'Only what happens on Discord', onchange: (e) => { app.values.onlyDiscord = e.target.checked; render(); } })), log,
     commandForm(), consoleTools());
 }
 
 /** Commands staff need now and then; the answer comes in the console. */
 const CONSOLE_TOOLS = [['check', 'Check for problems'], ['report', 'Write a support report'], ['reload', 'Read the settings files again']];
 
-const consoleTools = () => app.state.server.state === 'running' && h('div.row', CONSOLE_TOOLS.map(([word, text]) => h('button.small', { id: `tool-${word}`, onclick: (event) => act(event, () => call('command', `cubora ${word}`)) }, text)));
+const consoleTools = () => app.state.server.state === 'running' && !app.state.loader && h('div.row', CONSOLE_TOOLS.map(([word, text]) => h('button.small', { id: `tool-${word}`, onclick: (event) => act(event, () => call('command', `cubora ${word}`)) }, text)));
 
 /** The line for typing a command, on the Console page and on Home. */
 function commandForm() {
@@ -44,6 +44,6 @@ function commandForm() {
 }
 
 function logLine(line) {
-  const kind = /^\[[\d:]+ (WARN|ERROR|FATAL)/.exec(line)?.[1] || (/^\s+at |^Caused by|^\S+(Exception|Error)\b/.test(line) ? 'ERROR' : '');
+  const kind = /^\[[\d:]+ (WARN|ERROR|FATAL)/.exec(line)?.[1] || /^\[[^\]]+\] \[[^\]]+\/(WARN|ERROR|FATAL)\]/.exec(line)?.[1] || (/^\s+at |^Caused by|^\S+(Exception|Error)\b/.test(line) ? 'ERROR' : '');
   return h('div', { className: `${line.includes('[Discord]') ? 'discord ' : ''}${kind === 'WARN' ? 'warn' : kind ? 'error' : ''}` }, raw(line));
 }

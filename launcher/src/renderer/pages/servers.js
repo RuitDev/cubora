@@ -9,7 +9,7 @@ function serversPage() {
     [...app.state.servers].sort((a, b) => (a.state === 'stopped' && !a.asleep) - (b.state === 'stopped' && !b.asleep)).map((one) => h('div.server-card', { className: `server-card ${stateClass(one)}` },
       h('span', h('strong', raw(one.name)),
         h('span.state', { className: `state ${stateClass(one)}` }, h('i.dot'), stateName(one), one.state === 'running' && ` · ${one.players === 1 ? '1 player' : `${one.players} players`}`),
-        h('span.help', `Minecraft ${one.minecraft}`), h('span.small', raw(one.root))),
+        h('span.help', one.loader ? `Minecraft ${one.minecraft} with ${one.loader} mods` : `Minecraft ${one.minecraft}`), h('span.small', raw(one.root))),
       h('div.row', h('button.primary', { id: `server-${one.id}`, onclick: (event) => openServer(one.id, event) }, 'Open'),
         h('button', { id: `remove-${one.id}`, disabled: Boolean(one.busy), onclick: (event) => removeServer(one, event) }, 'Remove')))),
     visitsPanel(),
