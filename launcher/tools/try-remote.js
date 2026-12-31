@@ -43,18 +43,34 @@ async function onScreen(text, seconds = 90) {
   throw new Error(`Not on the screen: ${text}. There was: ${[...seen.matchAll(/text="([^"]+)"/g)].map(([, one]) => one).join(' | ')}`);
 }
 
-/** Opens the box of the last button on the page, which may be half below the screen, or move when an answer comes in. */
+async function tap(text) {
+  const [x, y] = await onScreen(text);
+  adb('shell', 'input', 'tap', String(x), String(y));
+  return `${x}, ${y}`;
+}
+
+/**
+ * Opens the box of the last button on the page, which may be half below the screen, or move when an answer comes in.
+ * False when GitHub answers nobody on this address just now: it allows 60 questions an hour, and GitHub's own computers share addresses.
+ */
 async function lookForUpdate(answer) {
   for (let tries = 1; ; tries++) {
     adb('shell', 'input', 'swipe', '160', '400', '160', '150', '200');
     await sleep(1500);
-    const [x, y] = await onScreen('Look for an update');
-    adb('shell', 'input', 'tap', String(x), String(y));
+    const at = await tap('Look for an update');
     try {
       await onScreen(answer, 20);
-      return;
+      return true;
     } catch (error) {
-      console.log(`Tapped at ${x}, ${y}, and no answer came`);
+      if (await onScreen('Could not look just now', 1).catch(() => null)) {
+        const { status } = await fetch('https://api.github.com/repos/RuitDev/cubora/releases/latest');
+        if (status === 403 || status === 429) {
+          console.log('The button works, but GitHub answers this address no more for now, so the update itself was not tried');
+          return false;
+        }
+        await tap('Close');
+      }
+      console.log(`Tapped at ${at}, and the answer did not come`);
       if (tries >= 3) throw error;
     }
   }
@@ -89,14 +105,13 @@ async function tryApp(apk, link) {
     shot('5-my-servers');
     if (/^\d/.test(process.env.VERSION || '')) {
       // The app of a release is newer than every release that is out, so nothing is offered.
-      await lookForUpdate('You have the newest app');
+      if (!await lookForUpdate('You have the newest app')) return;
       shot('6-newest');
       console.log('The Android app showed a server to play on, and knows that it is the newest');
       return;
     }
-    await lookForUpdate('A new version is ready');
-    const [cx, cy] = await onScreen('Close');
-    adb('shell', 'input', 'tap', String(cx), String(cy));
+    if (!await lookForUpdate('A new version is ready')) return;
+    await tap('Close');
     // The update: it is offered, asks for the switch, goes on by itself and reads the app from the releases.
     const [ux, uy] = await onScreen('Update');
     adb('shell', 'input', 'tap', String(ux), String(uy));
