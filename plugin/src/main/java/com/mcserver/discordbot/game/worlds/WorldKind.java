@@ -8,7 +8,7 @@ import java.util.Set;
 /** The kinds of world the worlds module can make, and what each starts with. Pure. */
 public enum WorldKind {
     SURVIVAL("Survival", "An ordinary Minecraft world with its own Nether and End", "villager", "GRASS_BLOCK", null, false, true, Usual.OFF, Map.of()),
-    LIFESTEAL("Lifesteal", "Survival where every kill takes a heart", "vindicator", "GOLDEN_APPLE", "hearts", false, true, Usual.and("claims", "backpacks"), Map.of("pvp", "on")),
+    LIFESTEAL("Lifesteal", "Survival where every kill takes a heart", "vindicator", "GOLDEN_APPLE", "hearts", false, true, Usual.and("claims", "backpacks"), Map.of("pvp", "on"), List.of("clans")),
     HARDCORE("Hardcore", "Survival with only a few lives", "wither_skeleton", "WITHER_SKELETON_SKULL", "hardcore", false, true,
             Usual.and("homes", "rtp", "backpacks"), Map.of("difficulty", "hard")),
     CRYSTAL("Crystal SMP", "Fight with crystals, trade, and grow rich", "evoker", "END_CRYSTAL", null, false, true, Usual.and("claims", "sheep", "unlocks", "gearlimits"), Map.of("pvp", "on"),
@@ -102,6 +102,11 @@ public enum WorldKind {
     /** Plots and islands live in one world each, which their module owns. */
     boolean many() {
         return this != PLOTS && this != SKYBLOCK;
+    }
+
+    /** The endless parkour is a part of Parkour: it has a world of its own, but nobody is asked about it. */
+    boolean partOfAnother() {
+        return this == ENDLESS;
     }
 
     /** Built by Cubora, block for block: nobody changes anything there and there is no land to look for. */

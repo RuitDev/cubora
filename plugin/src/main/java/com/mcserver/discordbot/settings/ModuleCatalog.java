@@ -138,6 +138,7 @@ public final class ModuleCatalog {
         gameplay(r, "backpacks", "Double ender chest", "An ender chest with twice the room: /enderchest.", false);
         r.define(SettingDefinition.bool("backpacks.ender-chest-block", "backpacks", true, null, "Clicking an ender chest block opens the double one too."));
         gameplay(r, "workstations", "Workstation commands", "Craft, smith and repair anywhere: /craft, /anvil, /smithing and more.", false);
+        gameplay(r, "recipes", "Custom recipes", "Crafting recipes of your own, made by clicking: /recipes.", false);
         gameplay(r, "panel", "On-screen panel", "A small panel at the side of the screen with a title and lines of your choice: /panel.", false);
         for (String[] line : new String[][] {{"name", "The player's name."}, {"rank", "Their rank or group."}, {"level", "Their server level and its rank."}, {"money", "Their money, in worlds where money is used."},
                 {"world", "Which world they are in, when there are several."}, {"online", "How many are playing."}, {"ping", "Their connection speed (ping)."}}) {

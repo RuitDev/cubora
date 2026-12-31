@@ -474,6 +474,10 @@ public final class GameplayModule {
             else share(name, "workstations", "cubora.workstations", workstations, adminUtils, args -> false);
         }
 
+        com.mcserver.discordbot.game.recipes.RecipesModule recipes = new com.mcserver.discordbot.game.recipes.RecipesModule(plugin);
+        modules.bind("recipes", listenerModule("recipes", recipes, recipes::start, recipes::stop));
+        bind("recipes", "recipes", recipes);
+
         com.mcserver.discordbot.game.combat.CombatLogModule combatlog = new com.mcserver.discordbot.game.combat.CombatLogModule(settings);
         modules.bind("combatlog", listenerModule("combatlog", combatlog, () -> { }, combatlog::stop));
 
@@ -665,6 +669,7 @@ public final class GameplayModule {
         modules.bind("clans", listenerModule("clans", clans.listeners(), clans::start, clans::stop));
         bind("team", "clans", clans);
         chat.clanTag(clans::chatTag);
+        hearts.teams(u -> running("clans") ? clans.clanOf(u) : null, () -> running("clans") ? clans.all() : List.of());
 
         // ---- arenas, minigames and server events. Both work alone and ship switched off. ---------------
         com.mcserver.discordbot.game.arena.PlayRewards playRewards = new com.mcserver.discordbot.game.arena.PlayRewards(
@@ -787,12 +792,13 @@ public final class GameplayModule {
         }, 20, 1);
         bind("kiteditor", null, kitEditor);
         bind("playerdata", null, new com.mcserver.discordbot.game.loadout.PlayerDataCommand(plugin, db, saves, prefs, directory, audit));
-        // Once, for servers from before these worlds: the endless parkour gets a world of its own, and arenas beside the lobby become the lobby of the duels.
+        // For servers from before these worlds: the endless parkour comes with the parkour, and once, arenas beside the lobby become the lobby of the duels.
         plugin.getServer().getScheduler().runTaskLater(plugin, () -> {
             com.mcserver.discordbot.game.hub.HubStore values = new com.mcserver.discordbot.game.hub.HubStore(db);
-            if (!running("worlds") || values.get("built-worlds") != null) return;
+            if (!running("worlds")) return;
+            worlds.completeParkour(plugin.getServer().getConsoleSender()); // every start: a failed attempt is made up for
+            if (values.get("built-worlds") != null) return;
             values.put("built-worlds", "1");
-            if (worlds.has("parkour") && !worlds.has("endless")) worlds.createOnly("endless", plugin.getServer().getConsoleSender());
             if (running("arenas") && arenas.hasHubArenas() && !worlds.has("duels")) worlds.createOnly("duels", plugin.getServer().getConsoleSender());
         }, 100);
         plugin.getServer().getPluginManager().registerEvents(courses, plugin);

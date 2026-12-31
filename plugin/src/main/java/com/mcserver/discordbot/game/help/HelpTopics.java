@@ -46,6 +46,7 @@ public final class HelpTopics {
                     of("crates", "crate"),
                     of("backpacks", "enderchest"),
                     of("workstations", "workbench", "anvil", "smithing", "stonecutter", "loom", "cartography", "grindstone"),
+                    of("recipes", "recipes"),
                     of("unlocks", "unlocks"),
                     of("orders", "order"),
                     of("panel", "panel"))),

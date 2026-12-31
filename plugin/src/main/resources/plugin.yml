@@ -510,6 +510,10 @@ commands:
     description: "Open a grindstone"
     usage: "/grindstone"
     permission: cubora.workstations
+  recipes:
+    description: "The crafting recipes of this server"
+    usage: "/recipes"
+    permission: cubora.recipes
   panel:
     description: "Show or hide the panel at the side of your screen"
     usage: "/panel"
@@ -924,6 +928,8 @@ permissions:
       cubora.backpack: true
       cubora.backpack.large: true
       cubora.workstations: true
+      cubora.recipes: true
+      cubora.recipes.admin: true
       cubora.panel: true
       cubora.orders: true
       cubora.orders.admin: true
@@ -1433,6 +1439,12 @@ permissions:
   cubora.workstations:
     description: "Open workstations by command"
     default: true
+  cubora.recipes:
+    description: "Look at the recipes of this server"
+    default: true
+  cubora.recipes.admin:
+    description: "Make and remove recipes"
+    default: op
   cubora.panel:
     description: "Hide or show the on-screen panel"
     default: true

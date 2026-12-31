@@ -192,6 +192,10 @@ public final class ClansModule implements CommandExecutor, TabCompleter, Listene
         return settings.getBoolean("clans.chat-tag") ? book.tagOf(player) : "";
     }
 
+    public java.util.Collection<Clan> all() {
+        return book.all();
+    }
+
     ClanBook book() {
         return book;
     }
