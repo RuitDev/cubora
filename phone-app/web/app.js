@@ -107,6 +107,7 @@ function home(problem) {
       } }, paste, h('button.primary', {}, 'Connect'))),
     wrong,
     android && getApp(),
+    h('p.small', {}, h('a', { href: 'https://github.com/RuitDev/cubora', target: '_blank', rel: 'noopener' }, '★ Like Cubora? Star it on GitHub')),
     !installed && installHint(),
     inApp && h('button', { id: 'update', onclick: () => lookForUpdate() }, 'Look for an update'));
 }

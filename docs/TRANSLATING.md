@@ -36,6 +36,8 @@ The file is long. Do 300 lines at a time, give them to me as one code block, and
 - **On Discord (the easiest):** join [our server](https://discord.gg/YEbB3juR5r), open a ticket, say which language it is and drag the file in. We do the rest.
 - **On GitHub:** make a folder on your computer named with your language code and put the file in it. Codes: `hu` Hungarian, `de` German, `es` Spanish, `fr` French, `pl` Polish, `pt_br` Brazilian Portuguese. Small letters. Open [the upload page](https://github.com/RuitDev/cubora/upload/main/translations), drag the folder onto it, and press **Propose changes**, then **Create pull request**. Write which language it is, and how well you checked it.
 
+**Your name:** send it on GitHub and your account is listed among the project's contributors once it is accepted, and we add you to [the list of translators](../translations/README.md). On Discord, tell us your GitHub name if you want the same.
+
 **You do this once.** When Cubora gets new texts, we translate them into your language and keep it complete. You are welcome to correct them. Your name goes into the changelog as a thank you.
 
 That is all. Tell us on the [Cubora Discord](https://discord.gg/YEbB3juR5r) which language you take, so two people don't do the same one.

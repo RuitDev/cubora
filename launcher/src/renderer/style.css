@@ -544,3 +544,13 @@ input[type=time] { background: var(--ground); border: 1px solid var(--edge); bor
 .guide-bubble strong { font-size: 16px; }
 .guide-face { width: 56px; height: 56px; padding: 6px; border-radius: 50%; border: 2px solid var(--grass); background: var(--raised); flex: none; }
 .guide-face img { width: 100%; height: 100%; display: block; }
+
+/* Blocky letters, chosen on the first start or the Launcher page. Pixelify Sans, SIL Open Font License (fonts/OFL.txt). */
+@font-face { font-family: "Pixelify Sans"; font-weight: 400; src: url(fonts/pixelify-sans-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF,U+2000-206F,U+20AC,U+2190-21BB,U+2212; }
+@font-face { font-family: "Pixelify Sans"; font-weight: 700; src: url(fonts/pixelify-sans-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF,U+2000-206F,U+20AC,U+2190-21BB,U+2212; }
+@font-face { font-family: "Pixelify Sans"; font-weight: 400; src: url(fonts/pixelify-sans-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02BA,U+1E00-1EFF,U+20A0-20CF; }
+@font-face { font-family: "Pixelify Sans"; font-weight: 700; src: url(fonts/pixelify-sans-latin-ext-700-normal.woff2) format("woff2"); unicode-range: U+0100-02BA,U+1E00-1EFF,U+20A0-20CF; }
+@font-face { font-family: "Pixelify Sans"; font-weight: 400; src: url(fonts/pixelify-sans-cyrillic-400-normal.woff2) format("woff2"); unicode-range: U+0400-045F,U+0490-0491,U+04B0-04B1; }
+@font-face { font-family: "Pixelify Sans"; font-weight: 700; src: url(fonts/pixelify-sans-cyrillic-700-normal.woff2) format("woff2"); unicode-range: U+0400-045F,U+0490-0491,U+04B0-04B1; }
+:root[data-font="pixel"] body { font-variant-ligatures: none; font-family: "Pixelify Sans", system-ui, sans-serif; font-size: 16px; }
+nav button.star { color: var(--amber); }

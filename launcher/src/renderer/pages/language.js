@@ -13,15 +13,19 @@ function languageChoices() {
 
 function translateNote() {
   return h('div.translate',
-    h('p', 'Is your language missing, or is something said badly? Translate Cubora into your own language and send it to us. You only need a web browser.'),
-    h('div.row', link('translating', 'Help translate Cubora'), link('community', 'Ask for a language on our Discord'), link('project', 'The project on GitHub')));
+    h('h2', 'Your language, your name'),
+    h('p', 'Send one file to Claude or another AI, get Cubora in your language, and your name on the project on GitHub. No programming, you only need a web browser.'),
+    h('div.row', link('translating', 'Show me the steps'), link('community', 'Ask for a language on our Discord'), link('project', 'The project on GitHub')));
 }
 
 function languagePage() {
   return h('section.welcome',
     h('img.start-banner', { src: 'banner.jpg', alt: '' }),
-    h('h1', 'Choose your language'),
+    h('h1', 'Welcome to Cubora'),
     languageChoices(),
+    h('h2', 'Choose the look'),
+    themeChoices((changes) => act(null, () => call('setPreferences', changes))),
+    fontChoices((changes) => act(null, () => call('setPreferences', changes))),
     h('div.row', h('button.primary.big', {
       id: 'language-continue',
       onclick: (event) => act(event, async () => {

@@ -1089,6 +1089,7 @@ public final class GameplayModule {
             if (args.length == 1 && args[0].equalsIgnoreCase("about")) {
                 Msg.info(sender, "Cubora by Ruit and contributors, https://github.com/RuitDev/cubora");
                 Msg.info(sender, "Free software under the AGPL, version 3 or later, without any warranty. The source code is at that address.");
+                Msg.info(sender, "Like Cubora? A star there helps others find it.");
                 return true;
             }
             if (!sender.hasPermission("cubora.admin")) {
