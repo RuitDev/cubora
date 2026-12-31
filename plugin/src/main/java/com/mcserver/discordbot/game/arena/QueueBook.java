@@ -8,30 +8,40 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Who waits for which arena, first come first served. A player waits for one arena at a time. Pure, main thread only. */
+/** Who waits for which arena, first come first served. A player can wait for several. Pure, main thread only. */
 public final class QueueBook {
 
     private final Map<Long, LinkedHashSet<UUID>> lines = new HashMap<>();
-    private final Map<UUID, Long> where = new HashMap<>();
+    private final Map<UUID, LinkedHashSet<Long>> where = new HashMap<>();
 
     /** Puts a player at the end of a line, leaving any other line. */
     public void join(UUID player, long arena) {
-        Long now = where.get(player);
-        if (now != null && now == arena) return;
+        if (in(player, arena)) return;
         leave(player);
+        also(player, arena);
+    }
+
+    /** Puts a player at the end of a line too. Whichever starts first takes them out of the others. */
+    public void also(UUID player, long arena) {
         lines.computeIfAbsent(arena, k -> new LinkedHashSet<>()).add(player);
-        where.put(player, arena);
+        where.computeIfAbsent(player, k -> new LinkedHashSet<>()).add(arena);
     }
 
-    /** The arena the player waited for, or null. */
-    public Long leave(UUID player) {
-        Long arena = where.remove(player);
-        if (arena != null) lines.get(arena).remove(player);
-        return arena;
+    /** Leaves every line, and returns which they were. */
+    public Set<Long> leave(UUID player) {
+        Set<Long> all = where.remove(player);
+        if (all == null) return Set.of();
+        for (long arena : all) lines.get(arena).remove(player);
+        return all;
     }
 
-    public Long of(UUID player) {
-        return where.get(player);
+    /** The arenas the player waits for. */
+    public Set<Long> of(UUID player) {
+        return where.getOrDefault(player, new LinkedHashSet<>());
+    }
+
+    public boolean in(UUID player, long arena) {
+        return of(player).contains(arena);
     }
 
     public Set<UUID> waiting(long arena) {

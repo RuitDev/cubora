@@ -126,8 +126,9 @@ public final class ExtraModules {
         integer(r, "troll.lag-seconds", 10, 2, 60, "How long fake lag lasts.");
         integer(r, "troll.cooldown-seconds", 3, 0, 3600, "Seconds before the same player can be pranked again.");
 
-        module(r, "sounds", "Own sounds", "Players hear sounds you recorded in the launcher, such as your own oink: /sounds.");
+        module(r, "sounds", "Own sounds", "Make the sounds of the game yourself, such as your own oink: /sounds.");
         bool(r, "sounds.required", false, "Players who do not want the sounds can not play here.");
+        bool(r, "sounds.anyone", true, "Every player can record a sound with /sounds. Off: only operators.");
         integer(r, "sounds.record-seconds", 90, 20, 600, "Be the sounds: how long the drawn player has to record.");
         integer(r, "sounds.pause-seconds", 40, 5, 3600, "Be the sounds: how long the game runs at least before the next sound stops it.");
         r.define(SettingDefinition.string("sounds.address", "sounds", "", 300, null, "Web address of the sound pack. Only needed behind a proxy such as Velocity."));

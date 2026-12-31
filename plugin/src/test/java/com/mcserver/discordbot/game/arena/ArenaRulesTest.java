@@ -73,11 +73,15 @@ class ArenaRulesTest {
         q.join(C, 1);
         q.join(B, 2);
         assertEquals(2, q.size(1));
-        assertEquals(2L, q.of(B));
+        assertEquals(Set.of(2L), q.of(B));
         assertEquals(List.of(A), q.take(1, 1));
-        assertNull(q.of(A));
+        assertEquals(Set.of(), q.of(A));
         assertEquals(List.of(C), q.clear(1));
         assertEquals(List.of(), q.take(9, 5));
+        q.also(A, 1);
+        q.also(A, 2);
+        assertEquals(List.of(B, A), q.take(2, 5));
+        assertEquals(0, q.size(1), "whoever plays waits nowhere any more");
     }
 
     @Test

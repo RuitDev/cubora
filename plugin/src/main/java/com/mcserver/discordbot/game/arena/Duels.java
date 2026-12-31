@@ -43,6 +43,11 @@ final class Duels {
             return kit != null && kit.style == DuelKit.Style.ASK;
         }
 
+        /** Without the way of fighting. */
+        String game() {
+            return kit != null ? kit.label : fire != null ? "Fireball" : "Bridge";
+        }
+
         String label() {
             String what = kit != null ? kit.label : fire != null ? "Fireball, " + fire.label : "Bridge";
             return asks() ? what + (old ? ", 1.8 combat" : ", modern combat") : what;
@@ -75,6 +80,8 @@ final class Duels {
     /** Way of fighting each player chose last. */
     private final Map<UUID, Boolean> styles = new HashMap<>();
     private final Map<UUID, Long> called = new HashMap<>();
+    /** What each player switched on in {@code /q}. */
+    private final Map<UUID, Set<String>> picks = new HashMap<>();
     private final Map<UUID, Last> last = new HashMap<>();
 
     Duels(Plugin plugin, ArenasModule arenas, SettingsService settings, Grounds grounds) {
@@ -108,10 +115,11 @@ final class Duels {
     }
 
     void gone(Player p) {
-        queue.values().remove(p.getUniqueId());
+        drop(p.getUniqueId());
         asked.remove(p.getUniqueId());
         styles.remove(p.getUniqueId());
         last.remove(p.getUniqueId());
+        picks.remove(p.getUniqueId());
         Bridge b = bridges.get(p.getUniqueId());
         if (b != null) b.quit(p);
     }
@@ -163,21 +171,26 @@ final class Duels {
     }
 
     int waiting() {
-        return queue.size();
+        return new java.util.HashSet<>(queue.values()).size();
     }
 
     int waiting(java.util.function.Predicate<String> what) {
-        return (int) queue.keySet().stream().filter(c -> what.test(c.kit() != null ? "kit " + c.id() : c.fire() != null ? "fire" : BRIDGE)).count();
+        return (int) queue.entrySet().stream().filter(e -> what.test(e.getKey().kit() != null ? "kit " + e.getKey().id() : e.getKey().fire() != null ? "fire" : BRIDGE)).map(Map.Entry::getValue).distinct().count();
     }
 
     void stopWaiting(UUID player) {
-        queue.values().remove(player);
+        drop(player);
     }
 
-    /** What the player waits for, or null. */
-    String waitsFor(UUID player) {
-        for (Map.Entry<Choice, UUID> e : queue.entrySet()) if (e.getValue().equals(player)) return e.getKey().label();
-        return null;
+    /** Out of every line; a player can wait for several. */
+    private void drop(UUID player) {
+        queue.values().removeIf(player::equals);
+    }
+
+    /** What the player waits for. */
+    List<String> waitsFor(UUID player) {
+        List<Choice> all = queue.entrySet().stream().filter(e -> e.getValue().equals(player)).map(Map.Entry::getKey).toList();
+        return all.size() == 1 ? List.of(all.get(0).label()) : all.stream().map(Choice::game).distinct().toList();
     }
 
     /** @param target whom to challenge, or null @param before the screen this was opened from, or null */
@@ -187,10 +200,12 @@ final class Duels {
             return;
         }
         Map<String, Integer> waits = new HashMap<>();
+        Set<String> counted = new java.util.HashSet<>(); // somebody may wait for the same kit with both ways of fighting
         queue.forEach((choice, u) -> {
-            if (!u.equals(p.getUniqueId())) waits.merge(choice.fire() == null ? choice.id() : FireKit.FIREBALL.id(), 1, Integer::sum);
+            String id = choice.fire() == null ? choice.id() : FireKit.FIREBALL.id();
+            if (!u.equals(p.getUniqueId()) && counted.add(id + u)) waits.merge(id, 1, Integer::sum);
         });
-        DuelScreen main = DuelScreen.main(duel(), bridgeDuel(), practice(), fireball(), waits, waitsFor(p.getUniqueId()), target);
+        DuelScreen main = DuelScreen.main(duel(), bridgeDuel(), practice(), fireball(), waits, arenas.waitsFor(p), target);
         if (main.options().isEmpty()) Msg.info(p, "Every kind of duel is switched off.");
         else DuelDraw.open(p, main, before, this::command);
     }
@@ -277,7 +292,7 @@ final class Duels {
 
     private void queue(Player p, Choice choice) {
         if (refused(p)) return;
-        queue.values().remove(p.getUniqueId());
+        arenas.stopWaiting(p);
         UUID waits = queue.get(choice);
         Player other = waits == null ? null : Bukkit.getPlayer(waits);
         String theirs = other == null ? null : arenas.refusal(other);
@@ -289,13 +304,104 @@ final class Duels {
         if (other != null) Msg.info(other, "You don't wait for a duel any more: " + theirs);
         queue.put(choice, p.getUniqueId());
         Clickable.button(p, "You wait for an opponent: " + choice.label(), "[Cancel]", "/duels leave");
-        long now = System.currentTimeMillis();
-        if (!settings.getBoolean("arenas.announce") || now - called.getOrDefault(p.getUniqueId(), 0L) < CALL_MILLIS) return;
-        called.values().removeIf(at -> now - at >= CALL_MILLIS);
-        called.put(p.getUniqueId(), now);
+        if (!mayCall(p)) return;
         for (Player o : Bukkit.getOnlinePlayers()) {
             if (o != p && arenas.refusal(o) == null) Clickable.button(o, p.getName() + " looks for an opponent: " + choice.label(), "[Fight]", "/duels queue " + choice.id() + (choice.old() ? " old" : " modern"));
         }
+    }
+
+    // ---- /q: waiting for several games at once
+
+    /** What can be waited for: the kits, bridge and fireball, and the games of the arenas. */
+    private List<Wait> waits() {
+        List<Wait> out = new ArrayList<>();
+        if (duel()) for (DuelKit k : DuelKit.values()) if (k != DuelKit.OWN) out.add(new Wait(k.id(), k.label, k.style == DuelKit.Style.ASK
+                ? List.of(new Choice(k, null, false), new Choice(k, null, true)) : List.of(new Choice(k, null, k.style == DuelKit.Style.OLD)), null));
+        if (bridgeDuel()) out.add(new Wait(BRIDGE, "Bridge", List.of(new Choice(null, null, true)), null));
+        if (fireball()) out.add(new Wait("fireball", "Fireball", java.util.Arrays.stream(FireKit.values()).map(k -> new Choice(null, k, true)).toList(), null));
+        for (GameKind g : arenas.lines()) out.add(new Wait(g.id(), g.label, List.of(), g));
+        return out;
+    }
+
+    /** One line of {@code /q}: every way to play it, or a game of the arenas. */
+    private record Wait(String id, String label, List<Choice> choices, GameKind game) { }
+
+    List<String> queueWords() {
+        List<String> out = new ArrayList<>(List.of("all", "leave"));
+        for (Wait w : waits()) out.add(w.id());
+        return out;
+    }
+
+    /** {@code /q}, {@code /q all}, {@code /q leave} or {@code /q <game> <game> ...}. */
+    void several(Player p, String[] args) {
+        if (!p.hasPermission(ArenasModule.PLAY)) {
+            Msg.err(p, "You don't have permission to play in arenas.");
+        } else if (args.length == 0) {
+            if (!refused(p)) choose(p);
+        } else if (args[0].equalsIgnoreCase("leave")) {
+            leave(p);
+        } else {
+            Set<String> wanted = new java.util.HashSet<>();
+            for (String word : args) wanted.add(word.toLowerCase(Locale.ROOT));
+            List<Wait> found = waits().stream().filter(w -> wanted.contains("all") || wanted.contains(w.id())).toList();
+            if (found.isEmpty()) Msg.err(p, "There is no such game. /q shows them all.");
+            else line(p, found);
+        }
+    }
+
+    private void choose(Player p) {
+        List<Wait> all = waits();
+        if (all.isEmpty()) {
+            Msg.info(p, "Every kind of duel is switched off.");
+            return;
+        }
+        Set<String> mine = picks.computeIfAbsent(p.getUniqueId(), u -> new java.util.HashSet<>());
+        long chosen = all.stream().filter(w -> mine.contains(w.id())).count();
+        com.mcserver.discordbot.game.gui.Dialogs.Screen screen = com.mcserver.discordbot.game.gui.Dialogs.screen("What do you want to play?")
+                .text("Switch on all you like. The first one that is ready starts.").columns(3);
+        if (chosen > 0) screen.button("Start waiting (" + chosen + ")", org.bukkit.Material.CLOCK, v -> line(v, waits().stream().filter(w -> mine.contains(w.id())).toList()));
+        screen.button("Everything", org.bukkit.Material.NETHER_STAR, v -> line(v, waits()));
+        if (arenas.waits(p)) screen.button("Stop waiting", org.bukkit.Material.BARRIER, this::leave);
+        for (Wait w : all) {
+            screen.toggle(w.label(), mine.contains(w.id()), v -> {
+                if (!mine.remove(w.id())) mine.add(w.id());
+                choose(v);
+            });
+        }
+        screen.open(p);
+    }
+
+    /** Fights somebody who waits already, or stands in all of these lines. */
+    private void line(Player p, List<Wait> wanted) {
+        if (refused(p) || wanted.isEmpty()) return;
+        arenas.stopWaiting(p);
+        List<Choice> choices = new ArrayList<>();
+        for (Wait w : wanted) choices.addAll(w.choices());
+        java.util.Collections.shuffle(choices);
+        for (Choice c : choices) {
+            Player other = queue.get(c) == null ? null : Bukkit.getPlayer(queue.get(c));
+            if (other == null || arenas.refusal(other) != null) continue;
+            begin(other, p, c);
+            return;
+        }
+        for (Choice c : choices) queue.put(c, p.getUniqueId());
+        for (Wait w : wanted) if (w.game() != null) arenas.also(p, w.game());
+        String what = wanted.size() > 3 ? wanted.size() + " games" : String.join(", ", wanted.stream().map(Wait::label).toList());
+        Clickable.button(p, "You wait for: " + what, "[Cancel]", "/q leave");
+        if (!mayCall(p)) return;
+        String words = wanted.size() == waits().size() ? "all" : String.join(" ", wanted.stream().map(Wait::id).toList());
+        for (Player o : Bukkit.getOnlinePlayers()) {
+            if (o != p && arenas.refusal(o) == null) Clickable.button(o, p.getName() + " wants to play: " + what, "[Play]", "/q " + words);
+        }
+    }
+
+    /** Not everyone hears of the same player again and again. */
+    private boolean mayCall(Player p) {
+        long now = System.currentTimeMillis();
+        if (!settings.getBoolean("arenas.announce") || now - called.getOrDefault(p.getUniqueId(), 0L) < CALL_MILLIS) return false;
+        called.values().removeIf(at -> now - at >= CALL_MILLIS);
+        called.put(p.getUniqueId(), now);
+        return true;
     }
 
     private void challenge(Player p, Choice choice, String name) {
@@ -347,7 +453,8 @@ final class Duels {
         } else if (m != null) {
             m.leave(p);
             Msg.ok(p, "You left the arena.");
-        } else if (queue.values().remove(p.getUniqueId())) {
+        } else if (arenas.waits(p)) {
+            arenas.stopWaiting(p);
             Msg.ok(p, "You don't wait any more.");
         } else {
             Msg.err(p, "You are not in a duel.");
@@ -384,7 +491,8 @@ final class Duels {
 
     private void begin(Player a, Player b, Choice choice) {
         List<UUID> ids = List.of(a.getUniqueId(), b.getUniqueId());
-        queue.values().removeAll(ids);
+        arenas.stopWaiting(a);
+        arenas.stopWaiting(b);
         ids.forEach(u -> CombatStyle.force(u, choice.old()));
         if (choice.kit() == null) {
             bridge(List.of(a, b), choice);

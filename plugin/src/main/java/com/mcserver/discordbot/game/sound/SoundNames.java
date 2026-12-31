@@ -13,6 +13,9 @@ import java.util.Map;
 /** The sounds that can be recorded: the launcher's own list, launcher/src/main/core/sound-list.json. */
 final class SoundNames {
 
+    /** One heading of the list, with its sounds. */
+    record Group(String name, List<One> sounds) { }
+
     /** @param events the sounds of the game it stands for; the first one exists in every version */
     record One(String id, String name, List<String> events) {
         String event() {
@@ -20,6 +23,7 @@ final class SoundNames {
         }
     }
 
+    private final List<Group> groups = new ArrayList<>();
     private final List<One> all = new ArrayList<>();
     private final Map<String, One> byEvent = new HashMap<>();
 
@@ -35,13 +39,16 @@ final class SoundNames {
     private SoundNames(DataArray groups) {
         for (int i = 0; i < groups.length(); i++) {
             DataArray sounds = groups.getObject(i).getArray("sounds");
+            List<One> here = new ArrayList<>();
             for (int j = 0; j < sounds.length(); j++) {
                 DataObject o = sounds.getObject(j);
                 List<String> events = o.getArray("events").stream(DataArray::getString).toList();
                 One one = new One(o.getString("id"), o.getString("name"), events);
                 all.add(one);
+                here.add(one);
                 for (String event : events) byEvent.put(event, one);
             }
+            this.groups.add(new Group(groups.getObject(i).getString("group"), here));
         }
     }
 
@@ -52,5 +59,15 @@ final class SoundNames {
 
     List<One> all() {
         return all;
+    }
+
+    List<Group> groups() {
+        return groups;
+    }
+
+    /** Null for an id that is not in the list. */
+    One byId(String id) {
+        for (One one : all) if (one.id().equals(id)) return one;
+        return null;
     }
 }

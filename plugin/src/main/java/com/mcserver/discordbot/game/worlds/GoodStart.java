@@ -16,10 +16,13 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Finds a new world a good place to begin: open, even ground next to a village on the plains, or else on any plains.
+ * Finds a new world a good place to begin: open, even ground in one of several kinds of land, by chance, and plains
+ * with a village when that land is too far away.
  * Minecraft itself may start on top of a tree, in a gorge or in a snowy forest. Main thread; it makes some land.
  */
 public final class GoodStart {
@@ -35,7 +38,31 @@ public final class GoodStart {
     /** As even as a place has to be. */
     private static final int EVEN = 6;
 
+    /** A kind of land to begin in: next to a village of its own, or in it anywhere. */
+    private record Land(Structure village, String biome) { }
+
+    /** Names, because which of them exist goes by the version. */
+    private static final List<String> LANDS = List.of("CHERRY_GROVE", "MEADOW", "BEACH", "FLOWER_FOREST", "SUNFLOWER_PLAINS", "SAVANNA", "FOREST", "BIRCH_FOREST", "TAIGA");
+
     private GoodStart() { }
+
+    private static Land any() {
+        ThreadLocalRandom chance = ThreadLocalRandom.current();
+        return switch (chance.nextInt(6)) {
+            case 0 -> new Land(Structure.VILLAGE_PLAINS, null);
+            case 1 -> new Land(Structure.VILLAGE_SAVANNA, null);
+            case 2 -> new Land(Structure.VILLAGE_TAIGA, null);
+            default -> new Land(null, LANDS.get(chance.nextInt(LANDS.size())));
+        };
+    }
+
+    private static Biome biome(String name) {
+        try {
+            return (Biome) Biome.class.getField(name).get(null);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return Biome.PLAINS;
+        }
+    }
 
     /** The server's own first world, before anybody ever joined. A seed somebody chose keeps its own start. */
     public static void firstWorld(Plugin plugin) {
@@ -59,39 +86,47 @@ public final class GoodStart {
     /** @param far whether the start may move to another part of the map */
     static void find(World w, boolean far) {
         Location start = w.getSpawnLocation();
-        Location village = far ? village(w, start) : null;
-        Location at = village == null ? null : even(w, village, BESIDE, NEAR);
+        Location at = null;
+        if (far) {
+            Land land = any();
+            Location there = land.village() != null ? village(w, start, land.village()) : biome(w, start, biome(land.biome()));
+            if (there != null) at = even(w, there, land.village() != null ? BESIDE : 0, NEAR);
+        }
         if (at == null && far) {
-            Location plains = plains(w, start);
+            Location village = village(w, start, Structure.VILLAGE_PLAINS);
+            if (village != null) at = even(w, village, BESIDE, NEAR);
+        }
+        if (at == null && far) {
+            Location plains = biome(w, start, Biome.PLAINS);
             if (plains != null) at = even(w, plains, 0, OPEN_SEARCH);
         }
         if (at == null) at = even(w, start, 0, OPEN_SEARCH);
         if (at != null) w.setSpawnLocation(at);
     }
 
-    private static Location village(World w, Location from) {
+    private static Location village(World w, Location from, Structure kind) {
         try {
-            StructureSearchResult found = w.locateNearestStructure(from, Structure.VILLAGE_PLAINS, VILLAGE_SEARCH, false);
+            StructureSearchResult found = w.locateNearestStructure(from, kind, VILLAGE_SEARCH, false);
             return found == null ? null : found.getLocation();
         } catch (RuntimeException | LinkageError e) {
             return null; // a world without villages
         }
     }
 
-    private static Location plains(World w, Location from) {
+    private static Location biome(World w, Location from, Biome kind) {
         try {
-            return w.locateNearestBiome(from, Biome.PLAINS, PLAINS_SEARCH);
+            return w.locateNearestBiome(from, kind, PLAINS_SEARCH);
         } catch (LinkageError e) {
-            return newer(w, from); // this way of asking is gone from newer versions
+            return newer(w, from, kind); // this way of asking is gone from newer versions
         } catch (RuntimeException e) {
             return null;
         }
     }
 
     /** The same question for Minecraft 1.21 and later, which the oldest version we build for does not know. */
-    private static Location newer(World w, Location from) {
+    private static Location newer(World w, Location from, Biome kind) {
         try {
-            Object found = World.class.getMethod("locateNearestBiome", Location.class, int.class, Biome[].class).invoke(w, from, PLAINS_SEARCH, new Biome[] {Biome.PLAINS});
+            Object found = World.class.getMethod("locateNearestBiome", Location.class, int.class, Biome[].class).invoke(w, from, PLAINS_SEARCH, new Biome[] {kind});
             return found == null ? null : (Location) Class.forName("org.bukkit.util.BiomeSearchResult").getMethod("getLocation").invoke(found);
         } catch (ReflectiveOperationException | LinkageError e) {
             return null;

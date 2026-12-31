@@ -227,6 +227,23 @@ public class LifeStore {
         return out[0];
     }
 
+    /** A heart that was crafted: the item is gone already, so this only counts it. */
+    public Result gain(String season, UUID uuid, String name, Rules rules, long now) {
+        Result[] out = new Result[1];
+        db.transaction(() -> {
+            Entry e = open(Mode.HEARTS, season, uuid, name, rules, now);
+            if (e.amount() >= rules.max()) {
+                out[0] = new Result(Status.FULL, e, null);
+                return;
+            }
+            Entry next = with(e, e.amount() + 1, "", rules, now);
+            write(Mode.HEARTS, season, next);
+            log(Mode.HEARTS, season, "CRAFTED", uuid.toString(), uuid, 1, now);
+            out[0] = new Result(Status.OK, next, null);
+        });
+        return out[0];
+    }
+
     public List<Entry> top(Mode mode, String season, int limit) {
         return db.query("SELECT uuid, name, amount, kills, COALESCE(out_at, 0), out_by, regen_at FROM mc_life_pools WHERE mode = ? AND season = ?"
                 + " ORDER BY amount DESC, kills DESC, name LIMIT ?", LifeStore::read, mode.name(), season, limit);

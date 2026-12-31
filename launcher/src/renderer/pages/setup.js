@@ -10,11 +10,11 @@ function usualExtras() {
     'adminutils', 'moderation', 'staff', 'reports', 'appeals', 'activity', 'groups'];
 }
 
-/** Nobody gets this one together with everything else: it changes how all fights work. */
-const NOT_IN_ALL = ['oldcombat'];
+/** Nobody gets these together with everything else: one changes how all fights work, one covers a part of the screen. */
+const NOT_IN_ALL = ['oldcombat', 'panel'];
 
 const newDraft = () => ({
-  step: 0, several: false, one: 'survival', picked: new Set(['survival']), openGroup: 'survival', own: [], plotLimit: 0, seed: '',
+  step: 0, vanilla: false, several: false, one: 'survival', picked: new Set(['survival']), openGroup: 'survival', own: [], plotLimit: 0, seed: '',
   wantBot: null, language: 'en', world: null, onlineMode: false, passwords: true, bedrock: true, java: null, javaFor: null, found: null, setup: null, shared: null,
   me: '', name: 'My server', moderation: true, keepInventory: false,
   // What opens when: { mode: open | later | locked, minutes }.
@@ -39,7 +39,7 @@ const STEPS = {
   finish: { title: 'Ready to install', body: finishStep, ready: () => draft.eula && Boolean(draft.version && draft.name.trim()) && !nameIsBad(draft.owner) && !playersIsBad(draft.maxPlayers), next: () => 'Install' },
 };
 
-const steps = () => (draft.found ? ['found', 'bot', 'finish'] : draft.shared ? ['turns', 'finish'] : draft.setup ? ['received', 'players', 'bot', 'finish'] : ['shape', 'players', 'customize', 'bot', 'finish']);
+const steps = () => (draft.found ? ['found', 'bot', 'finish'] : draft.shared ? ['turns', 'finish'] : draft.setup ? ['received', 'players', 'bot', 'finish'] : draft.vanilla ? ['shape', 'players', 'bot', 'finish'] : ['shape', 'players', 'customize', 'bot', 'finish']);
 
 function startSetup(found = null) {
   draft = newDraft();
@@ -211,7 +211,8 @@ function pickAll(on) {
 
 function shapeStep() {
   const amount = (several, id, title, text) => h('button.card', {
-    type: 'button', id, role: 'radio', 'aria-checked': String(draft.several === several), onclick: () => {
+    type: 'button', id, role: 'radio', 'aria-checked': String(!draft.vanilla && draft.several === several), onclick: () => {
+      draft.vanilla = false;
       if (several && !draft.several) draft.picked = new Set([draft.one]);
       if (!several && draft.several) {
         draft.one = [...draft.picked][0] || 'survival';
@@ -221,6 +222,13 @@ function shapeStep() {
       render();
     },
   }, h('strong', title), h('span.help', text));
+  // Minecraft as it is. Everything of Cubora stays off, and can be switched on later like on any other server.
+  const vanilla = h('button.card', {
+    type: 'button', id: 'vanilla', role: 'radio', 'aria-checked': String(draft.vanilla), onclick: () => {
+      Object.assign(draft, { vanilla: true, several: false, one: 'survival', own: [], picked: new Set(['survival']) });
+      render();
+    },
+  }, h('strong', 'Plain Minecraft'), h('span.help', 'Vanilla survival. No extras.'));
   const addOwn = async () => {
     const made = await ownMode(draft.openGroup);
     if (!made) return;
@@ -231,9 +239,10 @@ function shapeStep() {
   };
   return h('div.form',
     h('div.types.amount', { role: 'radiogroup', 'aria-label': 'How many worlds?' },
-      amount(false, 'one-world', 'One world', 'Everyone plays in it.'), amount(true, 'more-worlds', 'Several worlds', 'Players choose in a lobby.')),
+      amount(false, 'one-world', 'One world', 'Everyone plays in it.'), amount(true, 'more-worlds', 'Several worlds', 'Players choose in a lobby.'), vanilla),
+    draft.vanilla && h('p.hint', 'No money, no server level, no vein miner, no menus: just Minecraft with your friends. You can switch anything on later, on the Features page.'),
     draft.several && h('div.line.pick-all', h('span.help', draft.picked.size > 1 ? `${draft.picked.size} chosen` : 'Choose at least two'), allOnOff('modes', pickAll)),
-    modeTiles({
+    !draft.vanilla && modeTiles({
       list: modes(), chosen: isPicked, open: draft.openGroup, onpick: pickMode, onopen: (id) => { draft.openGroup = id; render(); },
       extra: [
         draft.openGroup !== 'games' && h('button.card.add', { type: 'button', id: 'mode-own', onclick: addOwn }, h('strong', '+ Your own mode')),
@@ -412,8 +421,8 @@ function playersStep() {
       !draft.onlineMode && h('div.sub', line('password-login', 'key', 'Password login (strongly recommended)', 'passwords')),
       !draft.onlineMode && !draft.passwords && h('p.hint.warn', 'Without passwords anyone can join under your name.'),
       line('anti-cheat', 'shield', 'Anti-cheat', 'antiCheat', ANTI_CHEAT_HELP),
-      !draft.setup && line('keep-inventory', 'keep', 'Keep inventory', 'keepInventory', 'Everyone keeps their items and XP when they die.'),
-      !draft.setup && line('moderation', 'moderation', 'Moderation', 'moderation', 'Mute and warn, a chat filter, reports from players, and AutoMod for Discord. Good when strangers can join.'),
+      !draft.setup && !draft.vanilla && line('keep-inventory', 'keep', 'Keep inventory', 'keepInventory', 'Everyone keeps their items and XP when they die.'),
+      !draft.setup && !draft.vanilla && line('moderation', 'moderation', 'Moderation', 'moderation', 'Mute and warn, a chat filter, reports from players, and AutoMod for Discord. Good when strangers can join.'),
       h('div.line', h('span.titled', glyph('difficulty'), h('strong', 'Difficulty')), segment('difficulty', 'Difficulty', draft.difficulty, [['peaceful', 'Peaceful'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], (difficulty) => { draft.difficulty = difficulty; render(); }))));
 }
 
@@ -610,14 +619,15 @@ async function install(event) {
   const { root, version, memoryMb, name, maxPlayers, difficulty, whitelist, owner, eula, found, features, setup, shared, me } = draft;
   const { world, onlineMode, passwords, bedrock, language, wantBot } = draft;
   const fresh = !(found || setup || shared);
+  const plain = fresh && draft.vanilla;
   const options = {
     discordBuild: draft.discordBuild ? { guild: draft.discordGuild, fresh: draft.discordFresh, uses: draft.discordUses } : undefined,
     onlineMode, passwordLogin: passwords, bedrock, world: world?.folder,
     root, version, memoryMb, name, maxPlayers, difficulty, whitelist, owner, eula, from: found?.from,
     plotLimit: fresh ? draft.plotLimit : undefined, seed: fresh && hasSurvival() ? draft.seed : undefined,
-    moderation: fresh ? draft.moderation : undefined, closeMain: fresh && !hasSurvival(), noLobby: fresh && alone(),
-    language: fresh ? language : undefined, rules: fresh ? chosenRules() : undefined,
-    worlds: fresh ? chosenWorlds() : [], features: fresh ? [...features] : [], antiCheat: draft.antiCheat,
+    moderation: fresh ? draft.moderation && !plain : undefined, closeMain: fresh && !hasSurvival(), noLobby: fresh && alone(),
+    language: fresh ? language : undefined, rules: fresh && !plain ? chosenRules() : undefined,
+    worlds: fresh ? chosenWorlds() : [], features: fresh && !plain ? [...features] : [], antiCheat: draft.antiCheat,
     setup: setup || undefined, shared: shared ? { place: shared.place, me } : undefined,
   };
   // A bot that was checked and then turned down is not wanted.
