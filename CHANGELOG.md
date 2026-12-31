@@ -8,6 +8,9 @@
 - **Mods**: a server for your own Fabric, NeoForge or Forge mods, from files or from Modrinth. Cubora's features and the Discord bot do not work on it, and the setup says so.
 - One world or several is a page of its own now, with a picture of where players go.
 
+### Discord
+- **Voice by distance**: talk on Discord with the players near you in Minecraft. Switch it on with `/voice nearby` or in the launcher's Discord settings, join the **Nearby voice** channel, and the bot moves you together with whoever is close. Players need nothing but Discord and a linked account. It is off until you switch it on.
+
 ## [1.0.0-beta.17] - 2026-12-31
 
 A page for players without a server, plain Minecraft in the setup, and moving a server you already have. Everything since beta 14 is in it. Still a **beta**: keep backups.

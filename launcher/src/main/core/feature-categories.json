@@ -122,7 +122,7 @@
     {"id":"starboard","name":"Starboard","text":"Messages with many stars get a channel of their own: /starboard."},
     {"id":"events","name":"Events","text":"Dates with sign-up and a reminder: /event."},
     {"id":"applications","name":"Applications","text":"Forms for people who want to help you: /application."},
-    {"id":"voice","name":"Voice rooms","text":"Whoever joins the lobby gets a voice room of their own: /voice."},
+    {"id":"voice","name":"Voice rooms","text":"Whoever joins the lobby gets a voice room of their own: /voice. Or talk with whoever is near you in Minecraft."},
     {"id":"statusboard","name":"Server status","text":"A message and channels that show who is on: /statusboard."}
   ]},
   {"id":"link","name":"Discord and Minecraft","text":"What connects your Discord with the game.","bot":true, "features": [

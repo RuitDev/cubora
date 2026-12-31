@@ -60,7 +60,7 @@ public class VoiceCommand extends ListenerAdapter implements BotCommand, SlashCa
 
     @Override public String getName() { return "voice"; }
     @Override public String getDescription() { return "Temporary voice rooms: set the lobby, and control your own room"; }
-    @Override public String getUsage() { return "/voice <setup|name|limit|lock|unlock|kick|claim|transfer>"; }
+    @Override public String getUsage() { return "/voice <setup|nearby|name|limit|lock|unlock|kick|claim|transfer>"; }
     @Override public String getExample() { return "/voice limit users:4"; }
     @Override public String getCategory() { return "Community"; }
 
@@ -77,6 +77,10 @@ public class VoiceCommand extends ListenerAdapter implements BotCommand, SlashCa
                         new OptionData(OptionType.CHANNEL, "category", "Category for new rooms (default: the lobby's)", false),
                         new OptionData(OptionType.STRING, "name", "Room name; {name} is the owner (default: {name}'s room)", false)
                                 .setMaxLength(90)),
+                new SubcommandData("nearby", "Talk only with the players near you in Minecraft").addOptions(
+                        new OptionData(OptionType.BOOLEAN, "on", "On or off", true),
+                        new OptionData(OptionType.INTEGER, "blocks", "How far you hear each other (default: 32)", false)
+                                .setRequiredRange(NearbyRules.MIN_BLOCKS, NearbyRules.MAX_BLOCKS)),
                 new SubcommandData("name", "Rename your room").addOptions(
                         new OptionData(OptionType.STRING, "text", "New name", true).setMaxLength(VoiceRules.MAX_NAME)),
                 new SubcommandData("limit", "Set how many people fit in your room").addOptions(
@@ -118,6 +122,27 @@ public class VoiceCommand extends ListenerAdapter implements BotCommand, SlashCa
         Interactions.reply(event, text);
     }
 
+    private void nearby(SlashCommandInteractionEvent event, Guild guild, Member member) {
+        if (!Staff.isManager(member)) {
+            Interactions.reply(event, "You need the Manage Server permission to set up voice rooms.");
+            return;
+        }
+        boolean on = event.getOption("on", false, OptionMapping::getAsBoolean);
+        List<String> missing = on ? NearbyVoice.missing(guild) : List.of();
+        if (!missing.isEmpty()) {
+            Interactions.reply(event, "Give me these permissions first: " + String.join(", ", missing));
+            return;
+        }
+        long blocks = event.getOption("blocks", 0L, OptionMapping::getAsLong);
+        if (blocks > 0) config.set(guild.getId(), NearbyRules.BLOCKS, String.valueOf(blocks));
+        config.setFlag(guild.getId(), NearbyRules.SWITCH, on);
+        audit.record(guild.getId(), member.getId(), "voice.nearby", "", on ? "on" : "off");
+        Interactions.reply(event, on
+                ? "Voice by distance is on. In a few seconds there is a voice channel called **Nearby voice**. Whoever joins it, and has linked their"
+                        + " Minecraft account with `/link`, talks with the players near them. Alone, nobody hears you."
+                : "Voice by distance is off. I take its channels away.");
+    }
+
     private String owner(String channelId) {
         return db.queryOne("SELECT owner_id FROM dc_temp_voice WHERE channel_id = ?", r -> r.getString(1), channelId);
     }
@@ -130,6 +155,10 @@ public class VoiceCommand extends ListenerAdapter implements BotCommand, SlashCa
         String sub = event.getSubcommandName() == null ? "" : event.getSubcommandName();
         if (sub.equals("who")) {
             who(event, guild, member);
+            return;
+        }
+        if (sub.equals("nearby")) {
+            nearby(event, guild, member);
             return;
         }
         if (sub.equals("setup")) {

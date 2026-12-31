@@ -184,7 +184,7 @@ What the bot does on your Discord server.
 | Starboard | Messages with many stars get a channel of their own: /starboard. | `starboard` |
 | Events | Dates with sign-up and a reminder: /event. | `events` |
 | Applications | Forms for people who want to help you: /application. | `applications` |
-| Voice rooms | Whoever joins the lobby gets a voice room of their own: /voice. | `voice` |
+| Voice rooms | Whoever joins the lobby gets a voice room of their own: /voice. Or talk with whoever is near you in Minecraft. | `voice` |
 | Server status | A message and channels that show who is on: /statusboard. | `statusboard` |
 
 ## Discord and Minecraft

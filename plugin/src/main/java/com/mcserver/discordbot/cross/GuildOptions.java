@@ -27,6 +27,7 @@ import com.mcserver.discordbot.guild.status.StatusBoardCommand;
 import com.mcserver.discordbot.guild.tickets.TicketDesk;
 import com.mcserver.discordbot.guild.tickets.TicketForm;
 import com.mcserver.discordbot.guild.verify.VerifyRules;
+import com.mcserver.discordbot.guild.voice.NearbyRules;
 import com.mcserver.discordbot.guild.voice.VoiceCommand;
 import com.mcserver.discordbot.settings.FeatureList;
 import com.mcserver.discordbot.settings.ModuleRegistry;
@@ -151,7 +152,9 @@ public final class GuildOptions {
             group("applications", "Applications", "Forms are made with /application on Discord.",
                     channel(ApplicationCommand.REVIEW_CHANNEL, "Channel where staff decide", "", Use.POST)),
             group("voice", "Voice rooms", "The lobby is made with /voice setup on Discord.",
-                    text(VoiceCommand.NAME_TEMPLATE, "Name of a new room", "{name} is the member.", "{name}'s room", 90)),
+                    text(VoiceCommand.NAME_TEMPLATE, "Name of a new room", "{name} is the member.", "{name}'s room", 90),
+                    on(NearbyRules.SWITCH, "Voice by distance", "The bot makes a channel called Nearby voice. Linked players who join it talk with whoever is near them in Minecraft.", false),
+                    number(NearbyRules.BLOCKS, "How far players hear each other, in blocks", "", NearbyRules.DEFAULT_BLOCKS, NearbyRules.MIN_BLOCKS, NearbyRules.MAX_BLOCKS)),
             group("statusboard", "Server status", "The message is posted with /statusboard on Discord.",
                     number(StatusBoardCommand.MINUTES, "Minutes between updates", "", 5, 2, 1440)),
             group("mcfeeds", "News from the game", "Where the bot posts what happens in Minecraft. News for staff needs a channel that only staff can read.", feeds()),
