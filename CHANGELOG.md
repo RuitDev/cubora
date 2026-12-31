@@ -5,8 +5,14 @@
 ### Setting up
 - **Run on my PC** first asks what kind of server you want: **Vanilla**, **Cubora** or **Mods**.
 - **Vanilla** is normal Minecraft with small extras such as `/home`, `/tpa`, `/trade` and friends. Each has its own switch, and with all of them off it is pure Minecraft. It replaces **Plain Minecraft**.
-- **Mods**: a server for your own Fabric, NeoForge or Forge mods, from files or from Modrinth. Cubora's features and the Discord bot do not work on it, and the setup says so.
+- **Mods**: a server for a modpack from Modrinth in one click, or for your own Fabric, NeoForge or Forge mods. Most of Cubora's features do not work on it, and the setup says so.
 - One world or several is a page of its own now, with a picture of where players go.
+
+### Servers with mods
+- Friends get the same mods: they add your address on the Play page of their launcher and press **Get the mods**. When you change the mods, they get the change by themselves.
+- **Save them as one file** makes a modpack for friends with another launcher.
+- A small Discord bot: the chat both ways, who joins, dies or gets an advancement, and commands such as `/online`, `/start`, `/kick`.
+- `!home`, `!tpa`, `!spawn` and `!back` in the chat.
 
 ## [1.0.0-beta.17] - 2026-12-31
 

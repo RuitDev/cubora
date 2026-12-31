@@ -38,6 +38,7 @@ function playPage() {
         h('button.primary', { id: 'play-add' }, 'Add'))),
     // Where somebody is on comes first.
     [...plays].sort((a, b) => (b.now?.players || 0) - (a.now?.players || 0)).map(playCard),
+    modFilePanel(),
     plays.length > 0 && onPhonePanel(),
     ownWorldsPanel());
 }
@@ -52,6 +53,7 @@ function playCard(one) {
     h('div.about', h('strong', raw(one.name)), said,
       on && now.who.length > 0 && h('span', raw(now.who.join(', '))),
       h('span.help', raw([one.address, on && now.version, on && `${now.ms} ms`].filter(Boolean).join(' · ')))),
+    modsOf(one),
     h('label.tell', toggle({ id: `tell-${one.id}`, checked: one.tell, label: 'Tell me when somebody comes on', onchange: (e) => act(null, () => call('tellPlay', one.id, e.target.checked)) }),
       'Tell me when somebody comes on'),
     h('div.row',
@@ -61,6 +63,63 @@ function playCard(one) {
       h('button.small', { id: `address-${one.id}`, onclick: (event) => act(event, async () => { await call('copy', one.address); notice('ok', 'The address is copied.'); }) }, 'Copy the address'),
       h('button.small', { id: `ask-${one.id}`, title: 'The link opens on any phone or computer and shows who is on and how to join.', onclick: (event) => act(event, async () => { await call('copyPlay', one.id); notice('ok', 'The link is copied. Send it to a friend.'); }) }, 'Invite a friend'),
       h('button.small', { id: `drop-${one.id}`, onclick: (event) => act(event, () => call('removePlay', one.id)) }, 'Remove')));
+}
+
+const MODS_TRUST = {
+  title: 'Get the mods of this server?',
+  text: 'They come from modrinth.com and run on your computer. Only do this for servers of people you trust. When the owner changes the mods, you get the change by yourself. Close Minecraft and its launcher first.',
+  yes: 'Get the mods',
+};
+
+/** What to say after the mods came. */
+function modsCame(done) {
+  if (!done) return;
+  if (done.missing.length || done.left) {
+    notice('warn', `Some mods are not on Modrinth${done.missing.length ? `: ${done.missing.join(', ')}` : ''}. Ask the owner to send you the mods as a file, and open it on this page.`);
+  } else notice('ok', 'Done. Open the Minecraft launcher and choose the entry that ends in (Cubora), next to the Play button.');
+}
+
+const getMods = (one, ask) => async (event) => {
+  const button = { currentTarget: event.currentTarget };
+  if (!ask || await confirmFirst(MODS_TRUST)) modsCame(await act(button, () => call('getMods', one.id)));
+};
+
+/** For a server with mods: the same ones in the user's own Minecraft. */
+function modsOf(one) {
+  const { games, gettingMods } = app.state;
+  const game = games.find((each) => each.id === one.id);
+  const mods = one.now?.mods;
+  if (!mods && !game) return null;
+  const old = game && mods && mods.stamp !== game.stamp;
+  return h('div.line.wide', { id: `mods-${one.id}` },
+    game ? h('p', h('span', old ? 'The owner changed the mods.' : 'You have the mods. In the Minecraft launcher choose '), !old && h('b', raw(`${game.name} (Cubora)`)))
+      : h('p', `This server has mods: ${LOADER_NAMES[mods.loader]} for Minecraft ${mods.minecraft}. You need the same ones to join.`),
+    h('div.row',
+      mods && (!game || old) && h('button.primary', { id: `get-mods-${one.id}`, disabled: gettingMods, onclick: getMods(one, !game) }, game ? 'Update the mods' : 'Get the mods'),
+      game && dropGameButton(game)));
+}
+
+const LOADER_NAMES = { fabric: 'Fabric', neoforge: 'NeoForge', forge: 'Forge' };
+
+function dropGameButton(game) {
+  return h('button.small', { id: `drop-game-${game.id}`, disabled: app.state.gettingMods, onclick: async (event) => {
+    const button = { currentTarget: event.currentTarget };
+    if (await confirmFirst({ title: `Remove the mods of ${game.name}?`, text: 'Its game folder is deleted, with singleplayer worlds and screenshots made in it. The Minecraft you had before stays as it is.', yes: 'Remove', danger: true })) act(button, () => call('removeGame', game.id));
+  } }, 'Remove the mods');
+}
+
+/** Mods that came as a file, for when a server can not tell them by itself. */
+function modFilePanel() {
+  const { games, plays, gettingMods } = app.state;
+  const loose = games.filter((game) => !plays.some((one) => one.id === game.id));
+  return h('div.panel.lines', { id: 'mod-files' },
+    h('div.line', h('div', h('strong', 'A friend sent you mods as a file?'), h('p.help', 'A file that ends in .mrpack. The mods get a place of their own in your Minecraft launcher.')),
+      h('button', { id: 'open-mods', disabled: gettingMods, onclick: async (event) => {
+        const button = { currentTarget: event.currentTarget };
+        if (await confirmFirst({ ...MODS_TRUST, title: 'Open a file with mods?', text: 'The mods in it run on your computer. Only open files from people you trust. Close Minecraft and its launcher first.', yes: 'Choose the file' })) modsCame(await act(button, () => call('getModsFrom')));
+      } }, 'Open the file')),
+    gettingMods && h('div.row', h('button', { id: 'stop-mods', onclick: () => call('cancel') }, 'Cancel')),
+    loose.map((game) => h('div.line', h('div', h('strong', raw(`${game.name} (Cubora)`)), h('p.help', `${game.loader} for Minecraft ${game.minecraft}, ${game.mods} mods`)), dropGameButton(game))));
 }
 
 /** The same list on the phone. */

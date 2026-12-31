@@ -44,7 +44,7 @@ On a school or work computer, ask whoever looks after it.
 2. Choose the kind of server:
    - **Vanilla:** normal Minecraft. The next page has small extras such as `/home`, `/tpa`, `/trade` and friends, each with its own switch. With all of them off it is pure Minecraft.
    - **Cubora:** all the game modes, menus and features of Cubora.
-   - **Mods:** your own Fabric, NeoForge or Forge mods. **Cubora features do not work there**, see [Servers with mods](#servers-with-mods).
+   - **Mods:** a modpack from Modrinth in one click, or your own Fabric, NeoForge or Forge mods. **Most Cubora features do not work there**, see [Servers with mods](#servers-with-mods).
 3. With **Cubora**, choose **One world**, or **Several worlds** with a lobby where players choose. Then press a category (Survival, Skyblock, Creative, Games) and the modes you want in it. **Your own mode** starts from one of them and adds challenges and features.
 4. **Server basics:** who can join, phones and consoles, keep inventory, moderation and the difficulty.
 5. With **Cubora**, **Customize survival:** whether the Nether, the End and each gear is open, opens on a later day or stays locked, and the extras, such as homes, a shop or land claims. Everything can be changed later.
@@ -63,12 +63,18 @@ After the setup, the **Players** page decides who may join and who is an operato
 
 ### Servers with mods
 
-A server with mods runs Fabric, NeoForge or Forge in place of Paper, and Cubora is a Paper plugin. So it has **no Cubora features**: no game modes, menus, `/home` or `/tpa`, no Discord bot, no password login, and phones and consoles can't join. The launcher still starts and stops it, makes backups, gives you an address for friends and looks after the players and settings.
+A server with mods runs Fabric, NeoForge or Forge in place of Paper, and Cubora is a Paper plugin. So **most Cubora features do not work there**: no game modes, menus, shops or ranks, no password login, and phones and consoles can't join. The launcher still starts and stops it, makes backups, gives you an address for friends and looks after the players and settings.
 
-- Choose what your mods are made for, and the Minecraft version they are made for. Neither can be changed later.
-- Add mods in the setup, or on the **Mods** page: your own `.jar` files, or from Modrinth, together with what they need. The page says when a mod is for something else or needs another one.
-- Everyone who plays needs the same loader and the same mods in their own Minecraft.
+- **A ready modpack:** search modrinth.com in the setup and press **Take it**, or open a `.mrpack` file. The launcher installs the right loader, the Minecraft version and every mod the server needs, and leaves out those that only work in a player's own game. Packs from CurseForge can't be used.
+- **My own mods:** choose what they are made for and the Minecraft version. Add `.jar` files in the setup or on the **Mods** page, or find them on Modrinth, together with what they need.
+- The loader and the Minecraft version can't be changed later, and a pack is not updated by itself.
 - It works from Minecraft 1.20.1 on (NeoForge from 1.20.2), wherever the loader has a version.
+
+**Friends get the same mods.** They add the address of the server on the **Play** page of their own launcher while it is on, and press **Get the mods**. Their Minecraft launcher then has a new entry with the mods, the settings of the pack and the server in its list; the Minecraft they had stays as it is. When you change the mods and restart, their launcher fetches the change by itself. The list travels inside the picture of the server (`server-icon.png`), in colours too close for the eye, so nothing has to be hosted. Mods that are not on Modrinth can't come this way: the Mods page names them, and **Save them as one file** makes a `.mrpack` with everything, which also opens in Modrinth App and Prism Launcher.
+
+**The Discord bot** of a server with mods is a small one. It joins the chat of the game with one channel, tells who joins, leaves, dies or gets an advancement, and knows `/online`, `/server`, `/start`, `/stop`, `/restart`, `/allow`, `/disallow`, `/kick`, `/ban`, `/unban` and `/console` (administrators only). It has no tickets, welcome, moderation or linked accounts, and does not build the Discord server. It runs in the launcher, so it is offline while the launcher is closed or when the server runs at a hosting provider. It needs a bot of its own, not one that another server of yours uses.
+
+**Small extras in the chat:** players write `!home`, `!sethome`, `!spawn`, `!tpa <name>`, `!tpaccept`, `!back` or `!help`, and operators `!setspawn`. The Mods page has a switch for them.
 
 On the same computer you join with the address `localhost`.
 

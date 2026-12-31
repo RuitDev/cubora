@@ -21,6 +21,12 @@ const load = require('./load');
 const loaders = require('./loaders');
 const memoryTable = require('./memory-table');
 const kit = require('./kit');
+const iconNote = require('./icon-note');
+const gameLines = require('./game-lines');
+const modpack = require('./modpack');
+const modsNote = require('./mods-note');
+const { ChatCommands } = require('./chat-commands');
+const { GameBot } = require('./game-bot');
 const mods = require('./mods');
 const modrinth = require('./modrinth');
 const ownWorld = require('./own-world');
@@ -41,7 +47,7 @@ const { Doze } = require('./doze');
 const { Requests } = require('./requests');
 const { ensureJava } = require('./java');
 const oldName = require('./old-name');
-const { UserError, download, sha256 } = require('./net');
+const { UserError, checksum, download, sha256 } = require('./net');
 const { Server, portIsFree } = require('./server');
 const { Turns } = require('./turns');
 
@@ -164,7 +170,7 @@ class GameServer extends EventEmitter {
    * @param {{ dataDir: string, version: string, bundledPlugin: string, protect: (text: string) => string,
    *   reveal: (text: string) => string, portUser: (port: number) => string | null, google?: object, bedrockSettings?: () => object | null }} app
    */
-  constructor(store, { dataDir, version, bundledPlugin, protect, reveal, portUser = () => null, google = null, bedrockSettings = () => null }) {
+  constructor(store, { dataDir, version, bundledPlugin, protect, reveal, portUser = () => null, botUser = () => null, google = null, bedrockSettings = () => null }) {
     super();
     this.bedrockSettings = bedrockSettings;
     this.store = store;
@@ -174,6 +180,7 @@ class GameServer extends EventEmitter {
     this.protect = protect;
     this.reveal = reveal;
     this.portUser = portUser;
+    this.botUser = botUser;
     this.server = new Server();
     this.turns = new Turns(this, { google });
     this.busy = null;
@@ -191,7 +198,7 @@ class GameServer extends EventEmitter {
     this.server.on('state', (state) => {
       if (state !== 'running') this.rules = {};
       if (state === 'stopped' || state === 'starting') {
-        this.botOnline = false;
+        this.botOnline = Boolean(this.gameBot?.online); // the bot of a server with mods does not go off with it
         this.toldAddress = null;
         this.bedrockReady = false;
         this.bedrockRestart = false;
@@ -206,17 +213,22 @@ class GameServer extends EventEmitter {
       if (state === 'starting') this.soundsGiven = sounds.stamp(this.store.serverDir);
       this.changed();
     });
+    this.chatCommands = new ChatCommands({
+      server: this.server, places: () => this.store.data.places, save: (places) => this.store.set({ places }),
+      isOperator: (name) => this.people().operators.some((one) => one.toLowerCase() === name.toLowerCase()),
+    });
     this.server.on('players', () => { this.emptySince = Date.now(); this.changed(); });
     this.server.on('record', (id) => this.emit('record', id));
     this.server.on('sound-turn', (kind, text) => this.emit('sound-turn', kind, text));
     this.botOnline = false; // the running plugin has said that its bot is in a Discord server
     this.server.on('line', (line) => {
       this.requests.hear(line);
+      if (this.loader) this.hearGame(line);
       if (!this.saidReady && READY.test(line)) {
         this.saidReady = true;
         this.emit('said-ready');
       }
-      if (!this.botOnline && BOT_ONLINE.test(line)) {
+      if (!this.loader && !this.botOnline && BOT_ONLINE.test(line)) {
         this.botOnline = true;
         this.tellAddress();
         this.firstDiscordBuild().catch((error) => this.complain(error));
@@ -300,6 +312,11 @@ class GameServer extends EventEmitter {
       updates: this.updates,
       paper: { version: data.paper.version, build: data.paper.build, java: data.paper.javaMinimum },
       loader: data.loader ? { id: data.loader, name: loaders.find(data.loader).name } : null,
+      pack: data.pack && { name: data.pack.name, number: data.pack.number },
+      friendMods: data.friendMods,
+      chatCommands: data.chatCommands,
+      botPlace: data.botPlace,
+      botProblem: this.gameBot?.problem || null,
       plugin: data.plugin,
       bedrock: { ...this.bedrock(), ready: Boolean(this.bedrockReady), coming: Boolean(this.bedrockComing), waiting: data.pendingBedrock ? data.pendingBedrock.on : null, stale: data.bedrockStale, restart: Boolean(this.bedrockRestart) },
       antiCheat: this.antiCheat(),
@@ -894,7 +911,7 @@ class GameServer extends EventEmitter {
   // ---- setup ---------------------------------------------------------------------------------------
 
   /** Checks what the setup asked for, before anything is written. */
-  plan({ root, version, name, worlds: wanted, features: chosen, memoryMb, maxPlayers, difficulty, whitelist, owner, eula, from, setup, moderation, closeMain, noLobby, mainName, language, onlineMode, passwordLogin, bedrock: phones, antiCheat, world, rules, plotLimit, seed, loader, mods: modFiles }) {
+  plan({ root, version, name, worlds: wanted, features: chosen, memoryMb, maxPlayers, difficulty, whitelist, owner, eula, from, setup, moderation, closeMain, noLobby, mainName, language, onlineMode, passwordLogin, bedrock: phones, antiCheat, world, rules, plotLimit, seed, loader, mods: modFiles, pack }) {
     if (eula !== true) throw new UserError('Minecraft servers can only run once you agree to the Minecraft EULA.');
     if (typeof root !== 'string' || !path.isAbsolute(root)) throw new UserError('Choose a folder for the server.');
     const player = String(owner || '').trim();
@@ -903,6 +920,8 @@ class GameServer extends EventEmitter {
     // Nothing of Cubora runs there, so nothing of it may wait for the first start.
     if (loader) {
       loaders.find(loader);
+      // The pack decides what runs it.
+      if (pack && !pack.file) throw new UserError('Choose the modpack again.');
       if (from || setup) throw new UserError('Set this server up without mods.');
       [wanted, chosen, moderation, closeMain, language, passwordLogin, phones, antiCheat, rules] = [];
     }
@@ -940,7 +959,7 @@ class GameServer extends EventEmitter {
     pending.pendingMainName = !theirs && !from && !pending.pendingCloseMain && pendingWorlds.length && String(mainName || '').trim() ? worlds.cleanName(mainName) : null;
     if (from && version && !/^\d+(\.\d+)+$/.test(version)) throw new UserError('Choose a Minecraft version.');
     return {
-      root, version, loader: loader || null, mods: loader ? (modFiles || []).map(String) : [], from: from || null, name: label, settings, memoryMb: this.checkMemory(memoryMb), ...pending,
+      root, version, loader: loader || null, mods: loader ? (modFiles || []).map(String) : [], pack: loader && pack ? { file: String(pack.file), version: pack.version || null } : null, from: from || null, name: label, settings, memoryMb: this.checkMemory(memoryMb), ...pending,
       owner: player || null, bedrock: phones === true && !from, antiCheat: antiCheat === true && !from, world: world || null,
       pendingCommands: player ? [`whitelist add ${player}`, `op ${player}`] : [],
     };
@@ -972,7 +991,8 @@ class GameServer extends EventEmitter {
       const minimum = await this.javaMinimum(version);
       const javaPath = await ensureJava(minimum, path.join(this.dataDir, 'java'), options('java'));
       this.store.set({ javaPath });
-      const installed = await this.installPaper(version, options(this.program));
+      const packed = plan.pack ? await this.placePack(plan.pack, version, options('modpack')) : null;
+      const installed = await this.installPaper(version, options(this.program), packed?.build);
       this.emit('progress', { step: plan.loader ? 'mods' : 'plugin', done: 0, total: 0 });
       const plugin = plan.loader ? null : await this.placeBundledPlugin();
       // The address and port a hosting provider gave do not exist on this computer.
@@ -981,7 +1001,7 @@ class GameServer extends EventEmitter {
       if (bot) this.keepToken(bot);
       if (discordBuild) this.store.set({ pendingDiscordBuild: { guild: String(discordBuild.guild), fresh: discordBuild.fresh === true, uses: Array.isArray(discordBuild.uses) ? discordBuild.uses.map(String) : undefined } });
       this.store.set({
-        installed: true, paper: installed, plugin, javaPath, memoryMb: plan.memoryMb, owner: plan.owner,
+        installed: true, paper: installed, plugin, pack: packed && { version: plan.pack.version, name: packed.name, number: packed.number, mods: packed.mods }, javaPath, memoryMb: plan.memoryMb, owner: plan.owner,
         // Cubora's own choices stay when the server already had it.
         pendingProfile: found?.hasCubora || plan.loader ? null : VANILLA,
         pendingSettings: plan.pendingSettings, pendingWorlds: plan.pendingWorlds, pendingInWorlds: plan.pendingInWorlds, pendingCommands: plan.pendingCommands, pendingGames: plan.pendingGames, pendingArenas: plan.pendingArenas || '', pendingCloseMain: plan.pendingCloseMain, pendingNoLobby: plan.pendingNoLobby, pendingMainName: plan.pendingMainName,
@@ -1105,9 +1125,10 @@ class GameServer extends EventEmitter {
     await this.applyAntiCheat().catch((error) => this.complain(error));
     await this.applyBedrock().catch((error) => this.complain(error)); // the others can still play
     this.borrowBedrock();
+    if (this.loader) await this.tellFriendsMods().catch(() => {}); // they can still get the mods as a file
     const env = { ...process.env };
     delete env.CUBORA_TOKEN;
-    const token = this.token();
+    const token = this.loader ? null : this.token();
     if (token) env.CUBORA_TOKEN = token;
     env.CUBORA_SHARED = path.join(this.dataDir, 'shared'); // who linked their Discord on one server is known on the others
     this.server.start({ java: javaPath, args: [...storeFlags(), ...this.arguments()], cwd: this.store.serverDir, env });
@@ -1343,6 +1364,8 @@ class GameServer extends EventEmitter {
     // One that made worlds or waited for the line in vain says nothing about the next start.
     if (this.plainStart && this.saidReady) this.store.set({ startMs: Date.now() - startedAt });
     this.notice('ok', 'The server is ready. Players can join now.');
+    this.gameBot?.write('🟢 The server is on.');
+    this.gameBot?.show();
     this.emit('ready');
     this.changed();
   }
@@ -1440,6 +1463,8 @@ class GameServer extends EventEmitter {
   }
 
   afterExit({ code, expected, uptimeMs, ready }) {
+    if (ready) this.gameBot?.write(expected ? '🔴 The server is off.' : '🔴 The server went off by itself.');
+    this.gameBot?.show();
     if (expected) {
       if (this.doze) this.endSleep('The server was stopped again.');
       if (!this.restarting && !this.goingToSleep) this.handBack();
@@ -1910,12 +1935,13 @@ class GameServer extends EventEmitter {
   }
 
   async connectBot(token) {
-    this.needCubora();
     const result = await discord.check(token);
+    if (this.loader) this.ownBot(result.bot.id);
     result.bot.name = await discord.dress(result.token, result.bot.name);
     this.keepToken(result);
+    this.startGameBot();
     this.changed();
-    return { bot: result.bot, missing: result.missing, restart: this.server.state !== 'stopped' };
+    return { bot: result.bot, missing: result.missing, restart: !this.loader && this.server.state !== 'stopped' };
   }
 
   async checkBot() {
@@ -1965,7 +1991,8 @@ class GameServer extends EventEmitter {
   }
 
   forgetBot() {
-    this.store.set({ token: null, bot: null });
+    this.store.set({ token: null, bot: null, botPlace: null });
+    this.startGameBot();
     this.changed();
   }
 
@@ -2259,6 +2286,169 @@ class GameServer extends EventEmitter {
         await fs.promises.rm(folder, { recursive: true, force: true });
       }
     });
+  }
+
+  // ---- servers with mods: the pack, what friends need, the bot and the chat ------------------------
+
+  /** Puts the modpack into the new server, and keeps the file: friends may get one made from it. */
+  async placePack({ file, version }, minecraft, options) {
+    const told = modpack.read(file);
+    if (told.loader !== this.loader || told.minecraft !== minecraft) throw new UserError('Choose the modpack again.');
+    const { serverDir } = this.store;
+    // From an attempt that was interrupted, perhaps with another pack.
+    await fs.promises.rm(path.join(serverDir, 'mods'), { recursive: true, force: true });
+    await fs.promises.mkdir(path.join(serverDir, 'mods'), { recursive: true });
+    const mine = this.packFile();
+    if (path.resolve(file) !== path.resolve(mine)) await fs.promises.copyFile(file, mine);
+    return { ...told, version, mods: await modpack.onServer(mine, serverDir, options) };
+  }
+
+  packFile() {
+    return path.join(this.store.data.root, 'modpack.mrpack');
+  }
+
+  /** The mods players need too, apart from those of the pack: which Modrinth has, and which it does not. */
+  async friendsMods() {
+    const { pack, paper: { version } } = this.store.data;
+    const all = this.addons.list(this.pluginDir(), version).filter((one) => one.on);
+    const of = new Set(pack?.mods);
+    const own = all.filter((one) => !(of.has(one.file) && (pack.version || fs.existsSync(this.packFile()))));
+    const here = new Set(all.map((one) => one.file));
+    const files = [];
+    for (const one of own) {
+      const file = path.join(this.pluginDir(), one.file);
+      const { server } = mods.about(file, this.loader);
+      if (!server) files.push({ ...one, path: file, sha1: await checksum(file, 'sha1') });
+    }
+    const known = files.length ? await modrinth.byHash(files.map((one) => one.sha1)) : new Map();
+    const sides = known.size ? await modrinth.sides([...known.values()].map((one) => one.project)) : new Map();
+    const found = files.map((one) => ({ ...one, modrinth: known.get(one.sha1) || null })).filter((one) => sides.get(one.modrinth?.project)?.client !== 'unsupported');
+    return { found: found.filter((one) => one.modrinth), missing: found.filter((one) => !one.modrinth), without: (pack?.mods || []).filter((name) => !here.has(name)) };
+  }
+
+  /** Writes into the picture of the server which mods it has, for the launchers of friends. The server reads it when it starts. */
+  async tellFriendsMods() {
+    const { pack, paper: installed } = this.store.data;
+    const { found, missing, without } = await this.friendsMods();
+    // A pack that is not on Modrinth has to come as a file, with everything in it.
+    const lost = pack && !pack.version ? [pack.name] : [];
+    const note = modsNote.write({
+      loader: this.loader, minecraft: installed.version, build: installed.build, pack: pack?.version || null,
+      mods: found.map((one) => one.modrinth.version), without: without.map(modsNote.markOf), missing: [...lost, ...missing.map((one) => one.name)],
+    });
+    const icon = this.file('server-icon.png');
+    const now = await fs.promises.readFile(icon).catch(() => fs.promises.readFile(path.join(__dirname, 'server-icon.png')));
+    const next = iconNote.write(now, note);
+    if (next) await fs.promises.writeFile(icon, next);
+    this.store.set({ friendMods: { mods: found.length + (pack ? pack.mods.length - without.length : 0), missing: [...lost, ...missing.map((one) => one.name)].slice(0, 20), silent: !next } });
+  }
+
+  /** All of it as one file, for friends with any launcher that knows modpacks. */
+  saveModsFile(target, address) {
+    this.needInstalled();
+    return this.job('modsfile', async (options) => {
+      const { pack, name, paper: installed } = this.store.data;
+      const { found, missing, without } = await this.friendsMods();
+      return modpack.make(target, {
+        name, loader: this.loader, minecraft: installed.version, build: installed.build, pack: pack ? this.packFile() : null, without,
+        files: found.map((one) => one.modrinth), jars: missing.map((one) => one.path), address, signal: options('modsfile').signal,
+      });
+    });
+  }
+
+  setChatCommands(on) {
+    if (!this.loader) throw new UserError('Unknown setting.');
+    this.store.set({ chatCommands: on });
+    this.changed();
+  }
+
+  hearGame(line) {
+    const what = gameLines.read(line, this.server.players);
+    if (!what) return;
+    if (this.store.data.chatCommands && this.server.state === 'running') {
+      if (what.kind === 'join') this.chatCommands.hello(what.name);
+      if (what.kind === 'chat') this.chatCommands.hear(what.name, what.text, this.server.players).catch(() => {}); // the server went off meanwhile
+    }
+    if (what.kind === 'chat' && /^![a-z]+( \S+)?$/i.test(what.text)) return; // not for Discord
+    this.gameBot?.happened(what);
+    if (['join', 'leave'].includes(what.kind)) this.gameBot?.show();
+  }
+
+  /** Two bots with one token would answer the same commands. */
+  ownBot(id) {
+    if (this.botUser(id)) throw new UserError(`${this.botUser(id)} already uses this bot. Make another one on Discord’s page for this server.`);
+  }
+
+  /** Starts the bot of a server with mods, or a new one when something about it changed. */
+  startGameBot() {
+    const before = this.gameBot;
+    this.gameBot = null;
+    before?.close().catch(() => {});
+    this.botOnline = this.loader ? false : this.botOnline;
+    const { loader, installed, bot, botPlace } = this.store.data;
+    if (!loader || !installed || !bot || !botPlace || this.quitting) return;
+    const token = this.token();
+    if (!token) return;
+    const mine = new GameBot({
+      token, app: bot.id, ...botPlace, game: this.forBot(), tell: (text) => this.notice('warn', `Discord bot: ${text}`),
+      changed: () => {
+        if (this.gameBot !== mine) return;
+        this.botOnline = mine.online;
+        this.changed();
+      },
+    });
+    this.gameBot = mine;
+  }
+
+  /** What the bot can do with this server. Each answers with a text. */
+  forBot() {
+    const on = () => this.server.state === 'running' && this.ready;
+    const names = () => [...this.server.players.keys()];
+    const later = (work) => { work.catch((error) => { this.complain(error); this.gameBot?.write(`⚠️ ${error instanceof UserError ? error.message : 'That did not work.'}`); }); };
+    return {
+      status: () => (on() ? `Minecraft with ${this.server.players.size} online` : 'Minecraft: off'),
+      online: () => (!on() ? 'The server is off.' : names().length ? `${names().length} playing: ${names().join(', ')}` : 'Nobody is playing.'),
+      about: () => {
+        const { name, online, tunnel, paper: { version }, loader, pack } = this.store.data;
+        return [`**${name}** is ${on() ? 'on' : 'off'}.`, `Minecraft ${version} with ${loaders.find(loader).name}`, pack && `Modpack: ${pack.name} ${pack.number}`, online && tunnel?.address && `Address: ${tunnel.address}`].filter(Boolean).join('\n');
+      },
+      power: (what) => {
+        if (this.busy) throw new UserError('The server is busy. Try again in a minute.');
+        const off = this.server.state === 'stopped';
+        if (what === 'start' && !off) return 'The server is on already.';
+        if (what !== 'start' && this.server.state !== 'running') return off ? 'The server is off.' : 'The server is starting. Try again in a minute.';
+        later({ start: () => this.start(), stop: () => this.stop(), restart: () => this.restart() }[what]());
+        return { start: 'It starts now.', stop: 'It stops now.', restart: 'It restarts now.' }[what];
+      },
+      player: (action, name) => this.player(action, name),
+      show: (command) => { if (on() && this.server.players.size) this.server.command(command); },
+      console: async (line) => {
+        if (this.server.state !== 'running') throw new UserError('The server is off.');
+        const heard = [];
+        const hear = (text) => { const one = gameLines.answer(text); if (one) heard.push(one); };
+        this.server.on('line', hear);
+        try {
+          this.server.command(line);
+          await new Promise((resolve) => { setTimeout(resolve, ANSWER_MS * 2); });
+        } finally {
+          this.server.off('line', hear);
+        }
+        return heard.length ? `\`\`\`\n${heard.join('\n').replace(/`/g, '’').slice(0, 1800)}\n\`\`\`` : 'Done.';
+      },
+    };
+  }
+
+  /** Where the bot of a server with mods writes. Without a channel it finds or makes one. */
+  async setBotPlace(guild, channel) {
+    if (!this.loader) throw new UserError('Unknown setting.');
+    const token = this.savedToken();
+    const place = (await discord.servers(token)).find((one) => one.id === guild);
+    if (!place) throw new UserError('The bot is not on this Discord server. Invite it first.');
+    const chosen = channel ? (await discord.channels(token, guild)).find((one) => one.id === channel) : await discord.chatChannel(token, guild);
+    if (!chosen) throw new UserError('Unknown Discord server or channel.');
+    this.store.set({ botPlace: { guild, channel: chosen.id, name: `#${chosen.name}, ${place.name}`.slice(0, 120) } });
+    this.startGameBot();
+    this.changed();
   }
 
   // ---- resource pack -------------------------------------------------------------------------------

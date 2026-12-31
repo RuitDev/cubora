@@ -26,7 +26,7 @@ const PAGES = {
   join: { draw: joinPage, name: 'How friends join', group: 'friends', open: () => { checkAddress(); readTunnels(); } },
   share: { draw: sharePage, name: 'Share', group: 'friends', cubora: true, open: () => { readShared(); readPeople(); readSyncedFolders(); } },
   sounds: { draw: soundsPage, name: 'Own sounds', group: 'game', cubora: true },
-  discord: { draw: discordPage, name: 'Discord bot', group: 'game', cubora: true, open: openDiscordPage },
+  discord: { draw: discordPage, name: 'Discord bot', group: 'game', open: openDiscordPage },
   console: { draw: consolePage, name: 'Console', group: 'server' },
   backups: { draw: backupsPage, name: 'Backups', group: 'server' },
   settings: { draw: settingsPage, name: 'Server settings', group: 'server', open: () => !app.state.updates && !app.state.busy && act(null, () => call('checkUpdates')) },

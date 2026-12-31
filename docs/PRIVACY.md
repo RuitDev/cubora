@@ -15,7 +15,7 @@ Only when a feature needs it. Like any website, they see your internet address.
 | papermc.io, adoptium.net (azul.com when it is down) | Downloading the Minecraft server and Java |
 | fabricmc.net, neoforged.net, minecraftforge.net | The server program for mods, only for a server with mods |
 | github.com | Updates, and the programs of playit and Cloudflare |
-| modrinth.com | Searching and downloading plugins and mods |
+| modrinth.com | Searching and downloading plugins, mods and modpacks. For a server with mods the launcher also asks there, by checksum, which of its mods Modrinth has |
 | Mojang | Player names, skins and signing in to your server. The launcher also asks for the skin of a name you type, and fetches the game's own sounds when you record one |
 | discord.com | Your own bot, if you connect one. It passes chat and events between your server and your Discord. The launcher also gets the bot's pictures from cdn.discordapp.com |
 | mc-heads.net | Pictures of player heads on Discord. Discord loads them from a link with the skin, id or name of the player; your computer does not |

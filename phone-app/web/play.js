@@ -10,6 +10,7 @@ const PLAYS_KEPT = 'cubora-plays';
 const PLAYS_MOST = 30;
 const SERVER = /^(?=.{1,253}(:|$))[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?)*(:\d{1,5})?$/;
 const BEDROCK_PORT = 19132;
+const MODS = /^(Fabric|NeoForge|Forge) \d+(\.\d+)+$/;
 
 /** An address as people type it, or null. */
 function cleanAddress(text) {
@@ -21,16 +22,16 @@ function cleanAddress(text) {
 function readPlays(text) {
   return String(text || '').split(',').slice(0, PLAYS_MOST).map((one) => {
     try {
-      const [address, name, bedrock] = one.split('~').map((part) => decodeURIComponent(part));
+      const [address, name, bedrock, mods] = one.split('~').map((part) => decodeURIComponent(part));
       const clean = cleanAddress(address);
-      return clean && { address: clean, name: (name || clean).trim().slice(0, 60), bedrock: cleanAddress(bedrock) || '' };
+      return clean && { address: clean, name: (name || clean).trim().slice(0, 60), bedrock: cleanAddress(bedrock) || '', ...(MODS.test(mods || '') && { mods }) };
     } catch {
       return null;
     }
   }).filter(Boolean);
 }
 
-const writePlays = (plays) => plays.map((one) => [one.address, one.name, one.bedrock].map((part) => encodeURIComponent(part || '').replace(/~/g, '%7E')).join('~')).join(',');
+const writePlays = (plays) => plays.map((one) => [one.address, one.name, one.bedrock, one.mods].slice(0, one.mods ? 4 : 3).map((part) => encodeURIComponent(part || '').replace(/~/g, '%7E')).join('~')).join(',');
 
 /** The new ones at the end; a known address takes the newer name. */
 const joinPlays = (plays, more) => [...plays.map((one) => more.find((other) => other.address === one.address) || one), ...more.filter((one) => !plays.some((other) => other.address === one.address))].slice(0, PLAYS_MOST);

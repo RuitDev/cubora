@@ -9,7 +9,7 @@ const END = 0x06054b50;
 const MAX_ENTRY = 1024 * 1024;
 
 /** Opens `file`, hands `work` a function that returns the text of one entry or null, and closes it again. */
-function withZip(file, work) {
+function withZip(file, work, { most = MAX_ENTRY } = {}) {
   const handle = fs.openSync(file, 'r');
   try {
     const { size } = fs.fstatSync(handle);
@@ -34,10 +34,10 @@ function withZip(file, work) {
     }
     return work((name) => {
       const entry = entries.get(name);
-      if (!entry || entry.packed > MAX_ENTRY) return null;
+      if (!entry || entry.packed > most) return null;
       const local = read(entry.at, 30);
       const data = read(entry.at + 30 + local.readUInt16LE(26) + local.readUInt16LE(28), entry.packed);
-      return (entry.method === 8 ? zlib.inflateRawSync(data, { maxOutputLength: MAX_ENTRY }) : data).toString('utf8');
+      return (entry.method === 8 ? zlib.inflateRawSync(data, { maxOutputLength: most }) : data).toString('utf8');
     }, entries);
   } finally {
     fs.closeSync(handle);
