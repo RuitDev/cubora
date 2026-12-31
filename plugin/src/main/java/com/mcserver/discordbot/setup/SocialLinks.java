@@ -46,6 +46,7 @@ public final class SocialLinks {
 
                         **Download it**
                         https://github.com/RuitDev/cubora
+                        ⭐ Like it? Give it a star there. It is free, and it helps others find it.
 
                         **Ask us, or tell us what is missing**
                         https://discord.gg/YEbB3juR5r

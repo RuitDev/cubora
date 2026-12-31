@@ -269,6 +269,7 @@ function memoryField(value, change, players, { version = app.state.paper?.versio
   return h('div.field.memory', h('span.label', 'Memory for the server',
     tip(`This computer has ${total} GB. ${who} and Minecraft need about ${system} GB, so up to ${server} GB can go to the server. More than recommended does not make it faster.`)),
     h('div.row', slider, output, h('span.help', estimate)),
+    h('p.help', `This computer has ${total} GB of memory. Give the server at most ${server} GB if you also play on it.`),
     tooMuch,
     h('details.fold', { open: Boolean(app.values.memoryDetails), ontoggle: (event) => { app.values.memoryDetails = event.currentTarget.open; } }, h('summary', 'Details'),
       h('div.facts',
