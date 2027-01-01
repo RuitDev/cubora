@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.0-beta.20] - 2027-01-01
+
+Your server's files, its lag and its history, in the launcher. Everything of beta 19 is in it too: new worlds no longer stop the server. Still a **beta**: keep backups.
+
 ### Launcher
 - **Files**: look around in the server's folder and change its files. Settings files (`.yml`, `.properties`, `.toml`) open as a simple form with switches, or as text. The launcher warns about mistakes before it saves and keeps the last ten versions of every file. You can also add, rename and delete files.
 - **Problems and lag**: **Find the lag** watches the server for ten seconds and says which plugin, or which part of Minecraft, takes the time, where the crowded places are and what to do. The same page counts what goes wrong often, searches the logs of all days, and copies a report for someone who helps with one button.
