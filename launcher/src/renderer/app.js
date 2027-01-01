@@ -29,6 +29,9 @@ const PAGES = {
   sounds: { draw: soundsPage, name: 'Own sounds', group: 'game', cubora: true },
   discord: { draw: discordPage, name: 'Discord bot', group: 'game', open: openDiscordPage },
   console: { draw: consolePage, name: 'Console', group: 'server' },
+  files: { draw: filesPage, name: 'Files', group: 'server', open: () => readFolder() },
+  logs: { draw: logsPage, name: 'Problems and lag', group: 'server', open: readProblems },
+  history: { draw: historyPage, name: 'History', group: 'server', open: readEvents },
   backups: { draw: backupsPage, name: 'Backups', group: 'server' },
   settings: { draw: settingsPage, name: 'Server settings', group: 'server', open: () => !app.state.updates && !app.state.busy && act(null, () => call('checkUpdates')) },
   phone: { draw: phonePage, name: 'Phone control', group: 'server', open: readPhone },
@@ -178,7 +181,7 @@ async function speak() {
 }
 
 window.cubora.on('state', (state) => {
-  const typing = document.activeElement?.closest?.('.settings, .setup') && ['text', 'number', 'password'].includes(document.activeElement.type);
+  const typing = document.activeElement?.closest?.('.settings, .setup, .file-page') && ['text', 'number', 'password'].includes(document.activeElement.type);
   const started = app.state?.server?.state !== 'running' && state.server?.state === 'running';
   const installing = app.state?.installing !== state.installing;
   const botCame = !app.state?.botOnline && state.botOnline;

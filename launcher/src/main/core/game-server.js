@@ -42,12 +42,17 @@ const stats = require('./stats');
 const world = require('./world');
 const worlds = require('./worlds');
 const community = require('./community');
+const configForm = require('./config-form');
 const crash = require('./crash');
 const schedule = require('./schedule');
 const { Doze } = require('./doze');
 const { Requests } = require('./requests');
 const { ensureJava } = require('./java');
+const history = require('./history');
+const lag = require('./lag');
+const logs = require('./logs');
 const oldName = require('./old-name');
+const serverFiles = require('./server-files');
 const { UserError, checksum, download, sha256 } = require('./net');
 const { Server, portIsFree } = require('./server');
 const guard = require('./guard');
@@ -2705,6 +2710,131 @@ class GameServer extends EventEmitter {
     return load.parse(await this.server.ask(['cubora load'], load.isLoadLine, { idleMs: 100, firstMs: 3000 }));
   }
 
+  // ---- files, logs, lag and history ----------------------------------------------------------------
+
+  listFiles(folder) {
+    this.needInstalled();
+    return serverFiles.list(this.store.serverDir, folder);
+  }
+
+  /** A text file, with its settings as a form where it has some, and when older versions of it were replaced. */
+  readFile(file) {
+    this.needInstalled();
+    const found = serverFiles.read(this.store.serverDir, file);
+    return { ...found, fields: configForm.fields(file, found.text), versions: serverFiles.versions(this.store.serverDir, this.oldFiles(), file) };
+  }
+
+  readOldFile(file, at) {
+    return serverFiles.readVersion(this.store.serverDir, this.oldFiles(), file, at);
+  }
+
+  oldFiles() {
+    return path.join(this.store.data.root, 'launcher-data', 'old-files');
+  }
+
+  writeFile(file, text, changed) {
+    this.needFiles();
+    const at = serverFiles.write(this.store.serverDir, this.oldFiles(), file, text, changed);
+    this.filesChanged();
+    return at;
+  }
+
+  makeFolder(folder, name) {
+    this.needFiles();
+    serverFiles.makeFolder(this.store.serverDir, folder, name);
+  }
+
+  renameFile(file, name) {
+    this.needFiles();
+    this.needLoose(file);
+    const now = serverFiles.rename(this.store.serverDir, file, name);
+    this.filesChanged();
+    return now;
+  }
+
+  async addFiles(folder, sources) {
+    this.needFiles();
+    const count = await serverFiles.add(this.store.serverDir, folder, sources);
+    this.filesChanged();
+    return count;
+  }
+
+  /** The path of what is about to be moved to the bin of the computer. */
+  fileToRemove(file) {
+    this.needFiles();
+    this.needLoose(file);
+    return serverFiles.inside(this.store.serverDir, file);
+  }
+
+  /** Not while a backup, an update or the like works on the same files. */
+  needFiles() {
+    this.needInstalled();
+    if (this.busy) throw new UserError('The launcher is working on this server. Wait until it is done.');
+  }
+
+  needLoose(file) {
+    if (this.server.state !== 'stopped' && serverFiles.onlyWhenOff(this.store.serverDir, file)) throw new UserError('The server is using this. Stop the server first.');
+  }
+
+  filesChanged() {
+    this.turns.touch();
+    this.changed();
+  }
+
+  listLogs() {
+    this.needInstalled();
+    return logs.list(this.store.serverDir);
+  }
+
+  searchLogs(wanted) {
+    this.needInstalled();
+    return logs.search(this.store.serverDir, wanted);
+  }
+
+  logAround(name, line) {
+    return logs.around(this.store.serverDir, name, line);
+  }
+
+  logProblems() {
+    this.needInstalled();
+    return logs.problems(this.store.serverDir);
+  }
+
+  /** Watches the running server for ten seconds and says what makes it slow. */
+  async findLag() {
+    this.needCubora();
+    if (this.server.state !== 'running') throw new UserError('Start the server first.');
+    const found = lag.parse(await this.server.ask(['cubora lag json'], lag.isLagLine, { idleMs: 50, firstMs: 60_000 }));
+    if (found?.busy) throw new UserError('It is already being measured. Try again in a few seconds.');
+    if (!found) throw new UserError(this.server.state === 'running' ? 'The server did not answer. It hangs, or its Cubora is too old: update Cubora in the server settings.' : 'The server went off while it was measured.');
+    const values = properties.read(this.file('server.properties'));
+    this.lastLag = { ...found, at: Date.now(), ...lag.advise(found, { viewDistance: Number(values['view-distance']) || 10, simulationDistance: Number(values['simulation-distance']) || 10 }) };
+    return this.lastLag;
+  }
+
+  /** Who came, left and did what, from the logs, the launcher and Cubora. */
+  async readHistory(wanted) {
+    this.needInstalled();
+    const events = [...await history.fromLogs(this.store.serverDir), ...history.fromLauncher(this.store.data.root)];
+    if (!this.loader && this.server.state === 'running') {
+      // Only what is new, since every answer also goes into the log of the server.
+      const after = this.cuboraHistory?.at(-1)?.id || 0;
+      const fresh = history.fromCubora(await this.server.ask([`cubora history ${after}`], history.isHistoryLine, { idleMs: 300, firstMs: 3000 }));
+      const known = this.cuboraHistory || [];
+      const last = known.at(-1)?.id || 0; // two pages may have asked at once
+      this.cuboraHistory = [...known, ...fresh.filter((one) => one.id > last).sort((a, b) => a.id - b.id)];
+    }
+    if (this.cuboraHistory) {
+      events.push(...this.cuboraHistory.map(({ id, ...one }) => one));
+    }
+    return history.pick(events, wanted);
+  }
+
+  /** Writes down what somebody did in the launcher, or on a phone. */
+  note(who, action, args) {
+    history.note(this.store.data.root, who, action, args);
+  }
+
   /** What someone who works on the server or on Cubora wants to see. */
   developerInfo() {
     this.needInstalled();
@@ -2726,7 +2856,7 @@ class GameServer extends EventEmitter {
   }
 
   /** The text for someone who helps with a problem, with everything private taken out. */
-  report() {
+  async report() {
     const info = this.developerInfo();
     delete info['Java arguments'];
     delete info['Process id'];
@@ -2738,7 +2868,8 @@ class GameServer extends EventEmitter {
     const secrets = [this.token(), data.tunnel?.address, data.bedrockTunnel?.address,
       properties.read(this.file('server.properties'))['rcon.password']];
     const lines = this.server.lines.length ? this.server.lines : report.lastLog(this.store.serverDir);
-    return report.build({ info, plugins: installed, features: (data.features || []).filter((one) => one.status !== 'off').map((one) => one.id), lines, secrets });
+    return report.build({ info, plugins: installed, features: (data.features || []).filter((one) => one.status !== 'off').map((one) => one.id), lines, secrets,
+      problems: await logs.problems(this.store.serverDir, 3), lag: this.lastLag ? lag.asText(this.lastLag) : [] });
   }
 
   // ---- updates -------------------------------------------------------------------------------------

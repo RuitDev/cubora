@@ -14,6 +14,7 @@ import java.util.function.LongSupplier;
 public class AuditLog {
 
     public static final int MAX_DETAIL = 200;
+    public static final int MAX_ROWS = 300;
 
     public record Entry(long id, String actor, String action, String target, String detail, long createdAt) { }
 
@@ -43,7 +44,7 @@ public class AuditLog {
 
     /** Newest first. {@code target} null = every row. Blocking. */
     public List<Entry> recent(String target, int limit) {
-        int n = Math.max(1, Math.min(100, limit));
+        int n = Math.max(1, Math.min(MAX_ROWS, limit));
         if (target == null) {
             return db.query("SELECT id, actor, action, target, detail, created_at FROM mc_audit ORDER BY id DESC LIMIT ?", AuditLog::map, n);
         }

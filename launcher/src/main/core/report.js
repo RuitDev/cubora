@@ -63,7 +63,7 @@ function lastLog(serverDir) {
   }
 }
 
-function build({ info, plugins = [], features = [], lines = [], secrets = [], home }) {
+function build({ info, plugins = [], features = [], lines = [], secrets = [], problems = [], lag = [], home }) {
   const text = [
     'Cubora problem report',
     '',
@@ -72,6 +72,8 @@ function build({ info, plugins = [], features = [], lines = [], secrets = [], ho
     `Plugins: ${plugins.join(', ') || 'none'}`,
     `Features on: ${features.join(', ') || 'not known yet'}`,
     '',
+    ...(lag.length ? ['The last time the lag was measured:', ...lag, ''] : []),
+    ...(problems.length ? ['What went wrong most often in the last logs:', ...problems.filter((one) => !CHAT.test(one.text)).slice(0, 12).map((one) => `${one.count}× ${one.text}`), ''] : []),
     `The last ${KEPT_LINES} lines of the console, without chat:`,
     ...lines.filter((line) => !CHAT.test(line)).slice(-KEPT_LINES),
   ].join('\n');

@@ -150,7 +150,7 @@ test('nothing of Cubora waits on a server with mods, and nothing of it can be sw
   assert.deepEqual([modded.snapshot().loader, modded.snapshot().plugin, modded.arguments().slice(-3)], [{ id: 'forge', name: 'Forge' }, null, ['-jar', 'x.jar', '--nogui']]);
   for (const work of [() => modded.setBedrock(true), () => modded.setAntiCheat(true), () => modded.setPasswordLogin(true), () => modded.updatePlugin()]) await assert.rejects(work(), /do not work on a server with mods/);
   assert.equal(modded.developerInfo().Forge, '52.0.4');
-  assert.ok(modded.report().includes('Forge'));
+  assert.ok((await modded.report()).includes('Forge'));
 });
 
 test('the console of Minecraft, Fabric and Forge is understood, and chat can not pretend', () => {
