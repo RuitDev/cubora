@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Launcher
+- **Sleep when nobody plays** can now be chosen while phones and consoles can join. Only Java players (or you, with **Wake it up**) can wake such a server, and the launcher says so where you choose it and while it sleeps. If you had chosen a sleep time before letting phones in, it now applies.
+
 ## [1.0.0-beta.20] - 2027-01-01
 
 Your server's files, its lag and its history, in the launcher. Everything of beta 19 is in it too: new worlds no longer stop the server. Still a **beta**: keep backups.

@@ -1183,11 +1183,13 @@ class GameServer extends EventEmitter {
 
   // ---- sleeping and the daily restart --------------------------------------------------------------
 
-  /** Why this server can not sleep, or null. Nobody may be locked out by it. */
+  /**
+   * Why this server can not sleep, or null. Phones and consoles are no reason: they can not wake it (only the server
+   * itself answers them), and the launcher says so wherever sleeping is chosen or happens.
+   */
   whyNoSleep() {
     if (this.loader) return 'mods'; // their games ask the server for its mods while joining
     if (this.store.data.shared) return 'shared';
-    if (this.store.data.installed && this.bedrock().on) return 'bedrock'; // they come another way, which only the server itself can answer
     return null;
   }
 
