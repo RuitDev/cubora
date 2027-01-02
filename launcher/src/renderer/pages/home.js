@@ -19,7 +19,8 @@ function homePage() {
     thanksCard(),
     troublePanel(),
     server.asleep && (app.state.bedrock.on
-      ? h('p.hint.warn', { id: 'asleep' }, h('strong', 'Phone and console players cannot wake the server.'), ' Nobody is on, so it sleeps. A Java player wakes it by joining, or press Wake it up.')
+      ? h('p.hint.warn', { id: 'asleep' }, h('strong', 'Phone and console players cannot wake the server by joining.'),
+        app.state.wakeCommand ? ' Nobody is on, so it sleeps. They type /wake in your Discord, a Java player joins, or you press Wake it up.' : ' Nobody is on, so it sleeps. A Java player wakes it by joining, or press Wake it up.')
       : h('p.hint', { id: 'asleep' }, 'Nobody is on, so the server sleeps. Friends can join at any time: it wakes up by itself.')),
     sharedHint(),
     waitingWorlds.length > 0 && server.state === 'stopped' && h('p.hint', `${waitingWorlds.length === 1 ? 'One world is' : `${waitingWorlds.length} worlds are`} made at the next start${app.state.waitingNoLobby ? '' : ', and a lobby where players choose between them'}. This can take some minutes.`),

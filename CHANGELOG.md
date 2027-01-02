@@ -3,7 +3,8 @@
 ## [Unreleased]
 
 ### Launcher
-- **Sleep when nobody plays** can now be chosen while phones and consoles can join. Only Java players (or you, with **Wake it up**) can wake such a server, and the launcher says so where you choose it and while it sleeps. If you had chosen a sleep time before letting phones in, it now applies.
+- **Sleep when nobody plays** can now be chosen while phones and consoles can join. Phones and consoles cannot wake such a server by joining, and the launcher says so where you choose it and while it sleeps. If you had chosen a sleep time before letting phones in, it now applies.
+- **/wake on Discord**: while the server sleeps, the launcher answers for your bot, and anyone on your Discord server can wake it.
 
 ## [1.0.0-beta.20] - 2027-01-01
 
