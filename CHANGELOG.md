@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Launcher
+- **Sleep when nobody plays** can now be chosen while phones and consoles can join. Phones and consoles cannot wake such a server by joining, and the launcher says so where you choose it and while it sleeps. If you had chosen a sleep time before letting phones in, it now applies.
+- **/wake on Discord**: while the server sleeps, the launcher answers for your bot, and anyone on your Discord server can wake it.
+
 ## [1.0.0-beta.20] - 2027-01-01
 
 Your server's files, its lag and its history, in the launcher. Everything of beta 19 is in it too: new worlds no longer stop the server. Still a **beta**: keep backups.

@@ -160,6 +160,10 @@ function bedrockPanel() {
   return h('div.panel.bedrock', { id: 'bedrock' },
     h('div.line', h('h2', 'Phones and consoles', tip('Minecraft on phones, tablets, consoles and from the Windows store is the Bedrock edition. This lets them join your server too.')),
       toggle({ id: 'bedrock-on', checked: wanted, disabled: bedrock.coming || (Boolean(busy) && !wanted), label: 'Let phones and consoles join', onchange: (event) => act(null, () => call('setBedrock', event.target.checked)).then(() => render()) })),
+    wanted && app.state.sleepAfter > 0 && !app.state.noSleep && h('p.hint.warn', { id: 'bedrock-sleep' },
+      h('strong', 'Phone and console players cannot wake a sleeping server by joining.'),
+      app.state.wakeCommand ? ' They type /wake in your Discord, a Java player joins, or you press Wake it up.'
+        : ' To them it looks off until a Java player joins, or you press Wake it up. Connect your Discord bot, and they can type /wake there.'),
     bedrock.coming && [h('p', 'Geyser and Floodgate are being downloaded. They translate between the two editions.'), workLine()],
     running && bedrock.waiting === true && restart('Downloaded. It works after a restart of the server.'),
     running && bedrock.waiting === false && restart('It is switched off after a restart of the server.'),

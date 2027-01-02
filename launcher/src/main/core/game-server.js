@@ -27,6 +27,7 @@ const modpack = require('./modpack');
 const modsNote = require('./mods-note');
 const { ChatCommands } = require('./chat-commands');
 const { GameBot } = require('./game-bot');
+const { WakeBot } = require('./wake-bot');
 const mods = require('./mods');
 const modrinth = require('./modrinth');
 const ownWorld = require('./own-world');
@@ -334,6 +335,7 @@ class GameServer extends EventEmitter {
       friendMods: data.friendMods,
       chatCommands: data.chatCommands,
       botPlace: data.botPlace,
+      wakeCommand: Boolean(data.bot && data.token) && !data.loader,
       botProblem: this.gameBot?.problem || null,
       plugin: data.plugin,
       bedrock: { ...this.bedrock(), ready: Boolean(this.bedrockReady), coming: Boolean(this.bedrockComing), waiting: data.pendingBedrock ? data.pendingBedrock.on : null, stale: data.bedrockStale, restart: Boolean(this.bedrockRestart), refused: this.bedrockRefused || null },
@@ -1183,11 +1185,13 @@ class GameServer extends EventEmitter {
 
   // ---- sleeping and the daily restart --------------------------------------------------------------
 
-  /** Why this server can not sleep, or null. Nobody may be locked out by it. */
+  /**
+   * Why this server can not sleep, or null. Phones and consoles are no reason: they can not wake it (only the server
+   * itself answers them), and the launcher says so wherever sleeping is chosen or happens.
+   */
   whyNoSleep() {
     if (this.loader) return 'mods'; // their games ask the server for its mods while joining
     if (this.store.data.shared) return 'shared';
-    if (this.store.data.installed && this.bedrock().on) return 'bedrock'; // they come another way, which only the server itself can answer
     return null;
   }
 
@@ -1239,6 +1243,7 @@ class GameServer extends EventEmitter {
       this.doze = doze;
       this.asleep = true;
       this.emit('asleep');
+      this.startWakeBot();
       this.notice('ok', 'Nobody was on, so the server sleeps now. It wakes up when somebody joins.');
     });
     // It runs again quickly after this, and players do not wait for it.
@@ -1263,16 +1268,39 @@ class GameServer extends EventEmitter {
   async leaveSleep() {
     if (!this.asleep) return;
     this.asleep = false;
+    this.stopWakeBot();
     await this.doze.leave();
   }
 
   /** Nobody waits any more: they were let in, or are told why not. */
   async endSleep(text = null) {
     const { doze } = this;
+    this.stopWakeBot();
     this.doze = null;
     this.asleep = false;
     if (text) await doze?.close(text);
     else doze?.release();
+  }
+
+  /** /wake on Discord, for those who can not wake the server by joining it. */
+  startWakeBot() {
+    const { bot } = this.store.data;
+    const token = bot && this.token();
+    if (!token) return;
+    this.wakeBot = new WakeBot({
+      token, app: bot.id, tell: (text) => this.notice('warn', `Discord bot: ${text}`),
+      wake: (name) => {
+        if (this.asleep && this.busy) return 'The server is busy. Try again in a minute.';
+        this.wakeFor(name);
+        return 'The server is waking up. Join in about a minute.';
+      },
+    });
+  }
+
+  stopWakeBot() {
+    const bot = this.wakeBot;
+    this.wakeBot = null;
+    bot?.close().catch(() => {});
   }
 
   // ---- requests for access, see access.js ----------------------------------------------------------

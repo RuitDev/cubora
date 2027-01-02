@@ -227,7 +227,9 @@ A new, empty server is about 260 MB: Paper and the Minecraft server it is built 
 Both are under **Server settings**, **Rest**, and off until you want them.
 
 - **Sleep when nobody plays:** after 5 to 60 minutes without players the server stops and frees its memory. It stays in everyone's server list as asleep. Whoever joins wakes it up and waits at "Logging in" until it is on, usually less than a minute. Nobody is locked out, but the launcher has to stay open. The Discord bot sleeps too.
-- It can't sleep while phones and consoles can join, because they could not wake it, or while friends run it in turns.
+- **Phone and console players cannot wake a sleeping server by joining.** To them it looks off until a Java player joins, or you press **Wake it up** (also from a paired phone). The launcher warns about this when both are on.
+- **/wake on Discord:** if your bot is connected in the launcher, it answers while the server sleeps. Anyone on your Discord server can type `/wake` to start it, also phone and console players.
+- It can't sleep on a server with mods, or while friends run it in turns.
 - **Restart every day:** at a time you choose. Players are told 5 minutes and 1 minute before.
 
 ## When it crashes

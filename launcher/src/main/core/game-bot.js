@@ -67,8 +67,8 @@ class GameBot {
    * @param {{ token: string, app: string, guild: string, channel: string, game: object, changed: () => void, tell: (text: string) => void,
    *   Socket?: typeof WebSocket, call?: typeof api, waits?: number[] }} options `game` does what the commands say, see GameServer
    */
-  constructor({ token, app, guild, channel, game, changed, tell, Socket = globalThis.WebSocket, call = api, waits = [5, 15, 60, 300] }) {
-    Object.assign(this, { token, app, guild, channel, game, changed, tell, Socket, call, waits });
+  constructor({ token, app, guild, channel, game, changed, tell, wake, Socket = globalThis.WebSocket, call = api, waits = [5, 15, 60, 300], intents = INTENTS }) {
+    Object.assign(this, { token, app, guild, channel, game, changed, tell, wake, Socket, call, waits, intents });
     this.online = false;
     this.closed = false;
     this.tries = 0;
@@ -99,7 +99,7 @@ class GameBot {
         clearInterval(this.beat);
         this.beat = setInterval(beat, d.heartbeat_interval);
         this.beat.unref?.();
-        send(2, { token: this.token, intents: INTENTS, properties: { os: process.platform, browser: 'cubora', device: 'cubora' }, presence: this.presence() });
+        send(2, { token: this.token, intents: this.intents, properties: { os: process.platform, browser: 'cubora', device: 'cubora' }, presence: this.presence() });
       } else if (op === 1) send(1, last);
       else if (op === 11) answered = true;
       else if (op === 7 || op === 9) socket.close(4000);
