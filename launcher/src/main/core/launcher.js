@@ -235,7 +235,7 @@ class Launcher extends EventEmitter {
   preferences() {
     const saved = this.store.data.app || {};
     const language = this.languages.some((one) => one.id === saved.language) ? saved.language : null; // null: not chosen yet
-    return { theme: themes.theme(saved.theme).id, accent: ACCENT.test(saved.accent) ? saved.accent : '', language, tray: saved.tray === true, friendsRecord: saved.friendsRecord !== false, liveKey: LIVE_KEYS.includes(saved.liveKey) ? saved.liveKey : '', font: saved.font === 'pixel' ? 'pixel' : '' };
+    return { theme: themes.theme(saved.theme).id, accent: ACCENT.test(saved.accent) ? saved.accent : '', language, tray: saved.tray === true, discordStatus: saved.discordStatus !== false, friendsRecord: saved.friendsRecord !== false, liveKey: LIVE_KEYS.includes(saved.liveKey) ? saved.liveKey : '', font: saved.font === 'pixel' ? 'pixel' : '' };
   }
 
   setPreferences(changes) {
@@ -262,6 +262,7 @@ class Launcher extends EventEmitter {
     }
     if (changes?.friendsRecord !== undefined) next.friendsRecord = changes.friendsRecord === true;
     if (changes?.tray !== undefined) next.tray = changes.tray === true;
+    if (changes?.discordStatus !== undefined) next.discordStatus = changes.discordStatus === true;
     this.store.data.app = next;
     this.store.save();
     this.changed();

@@ -10,6 +10,12 @@ async function readAutostart() {
   } catch { /* the switch is then not offered */ }
 }
 
+function discordPanel(on, set) {
+  return h('div.panel.lines', { id: 'discord-status' },
+    h('label.line', h('span', h('strong', 'Show Cubora on Discord'), tip('Your Discord profile says you are playing Cubora, only while this window is in front. In the background it shows nothing, so your other games and screen shares keep their own names.')),
+      toggle({ id: 'discord-status-on', checked: on, label: 'Show Cubora on Discord', onchange: (e) => set({ discordStatus: e.target.checked }) })));
+}
+
 function trayPanel(tray, set) {
   const { autostart } = app.values;
   return h('div.panel.lines', { id: 'tray' },
@@ -69,6 +75,7 @@ function launcherPage() {
       h('button', { id: 'guide-again', onclick: () => { saveGuide({ off: false, seen: [], open: null }); go(app.state.open ? 'home' : startPage()); } }, 'Show it again')),
     widgetPanel(),
     trayPanel(preferences.tray, set),
+    discordPanel(preferences.discordStatus, set),
     app.state.open && h('div.panel.line', h('strong', 'Tour of every page'),
       h('button', { id: 'tour-again', onclick: () => startTour() }, 'Show it again')),
     canUpdate && h('div.panel.line', h('div', h('strong', 'Update the launcher'), tip('It closes and opens again. Your servers stay as they are.')),

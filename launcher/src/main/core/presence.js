@@ -1,6 +1,7 @@
 'use strict';
 
-/* "Playing Cubora" on the Discord profile of whoever has the launcher open (Discord Rich Presence). */
+/* "Playing Cubora" on the Discord profile (Discord Rich Presence), only while the launcher is in front: */
+/* in the background it must not stand in for the game being played, or name a screen share.            */
 
 const net = require('node:net');
 const path = require('node:path');
@@ -29,10 +30,33 @@ const activity = (since) => ({
   buttons: [{ label: 'Get Cubora', url: 'https://github.com/RuitDev/cubora' }],
 });
 
-/** Keeps the status up while the launcher runs; Discord may be opened later or closed. Returns how to stop. */
-function start({ id = APP_ID, paths = sockets(), retryMs = 60_000 } = {}) {
-  if (!id) return () => {};
+/** How long the window may be behind another one before the status is taken down. */
+const AWAY_MS = 15_000;
+
+/**
+ * Puts the status up and takes it down: update(wanted, shown, focused) is called whenever one of them changes.
+ * Hidden, minimized or switched off takes it down at once, another window in front after a little while.
+ */
+function follow({ begin = (since) => start({ since }), awayMs = AWAY_MS } = {}) {
   const since = Date.now();
+  let stop = null;
+  let timer = null;
+  const down = () => {
+    stop?.();
+    stop = null;
+  };
+  return (wanted, shown, focused) => {
+    clearTimeout(timer);
+    timer = null;
+    if (!wanted || !shown) down();
+    else if (focused) stop ||= begin(since);
+    else if (stop) timer = setTimeout(down, awayMs);
+  };
+}
+
+/** Keeps the status up until stopped; Discord may be opened later or closed. Returns how to stop. */
+function start({ id = APP_ID, paths = sockets(), retryMs = 60_000, since = Date.now() } = {}) {
+  if (!id) return () => {};
   let socket = null;
   let timer = null;
   let stopped = false;
@@ -61,4 +85,4 @@ function start({ id = APP_ID, paths = sockets(), retryMs = 60_000 } = {}) {
   };
 }
 
-module.exports = { start, frame };
+module.exports = { start, follow, frame };
