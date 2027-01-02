@@ -356,6 +356,7 @@ const actions = {
     applyTheme(saved.theme);
     useLanguage();
     applyTray();
+    applyPresence();
     if (changes?.liveKey !== undefined && !applyLiveKey()) {
       launcher.setPreferences({ liveKey: '' });
       throw new UserError('These keys are taken by another program. Choose other ones.');
@@ -613,6 +614,13 @@ function applyLiveKey() {
   return !key || globalShortcut.register(key, () => send('live-key'));
 }
 
+const discordStatus = presence.follow();
+/** "Playing Cubora" on Discord goes with the window: see core/presence.js. */
+function applyPresence() {
+  const shown = Boolean(window && !window.isDestroyed() && window.isVisible() && !window.isMinimized());
+  discordStatus(!quitting && launcher.preferences().discordStatus, shown, shown && window.isFocused());
+}
+
 /** An icon next to the clock, for as long as the launcher may go on without its window. */
 function applyTray() {
   const wanted = launcher.preferences().tray;
@@ -760,8 +768,10 @@ function createWindow(hidden) {
     event.preventDefault();
     askToQuit();
   });
+  for (const event of ['show', 'hide', 'minimize', 'restore', 'focus', 'blur']) window.on(event, applyPresence);
   window.on('closed', () => {
     window = null;
+    applyPresence();
     desktopWidget.close(); // the widget goes with the launcher
     visitWindows?.close();
   });
@@ -829,7 +839,6 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
   app.whenReady().then(() => {
-    presence.start();
     // Otherwise Chromium downloads a dictionary from Google.
     session.defaultSession.setSpellCheckerLanguages([]);
     session.defaultSession.setSpellCheckerEnabled(false);
@@ -850,6 +859,7 @@ if (!app.requestSingleInstanceLock()) {
     applyTheme(launcher.preferences().theme);
     useLanguage();
     applyTray();
+    applyPresence();
     applyLiveKey();
     launcher.recoverShared();
     launcher.friends.check(); // the addresses may have been deleted on the website meanwhile

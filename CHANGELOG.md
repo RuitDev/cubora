@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Launcher
+- Discord shows Cubora only while the launcher's window is in front. In the background it no longer takes the place of the game you play, or names your screen share. It can be switched off on the **Launcher** page (**Show Cubora on Discord**).
+
 ## [1.0.0-beta.20] - 2027-01-01
 
 Your server's files, its lag and its history, in the launcher. Everything of beta 19 is in it too: new worlds no longer stop the server. Still a **beta**: keep backups.
